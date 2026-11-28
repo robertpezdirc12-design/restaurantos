@@ -1,0 +1,105 @@
+name: Vizualni smoke — screenshot ključnih zaslonov
+
+# Dnevni VIZUALNI pregled: aplikacija se zgradi, požene kot produkcija
+# (standalone) in se pomeri prek Playwrighta —9 ključnih zaslonov se
+# zajame v PNG in naloži kot artifact. Zapira vrzel, ki jo noben drug
+# workflow ne pokriva: web-smoke preverja HTTP kode in statiko, NE pa to,
+# ali se zaslon sploh znova izriše (regresija rendera, prazna stran,
+# React crash, pokvarjen hidratacijski vnos) — take napake so ostale
+# neopazne do ročnega pregleda.
+#
+# Runner: enaka variabla kot vsi drugi (CI_RUNNER_LABELS || ubuntu-latest).
+# OPOZORILO za preklop na self-hosted: `playwright install --with-deps`
+# rabi apt/sudo na stroju — brez nameščenih odvisnosti bo job padel in
+# sprožil alarm (kar je prav — signal je »stroj ni pripravljen«).
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # dnevno06:00 UTC (08:00 po Ljubljani) — za web-smoke (05:30)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write # alarm ob napaki (#16)
+
+concurrency:
+  group: visual-smoke
+  cancel-in-progress: false
+
+jobs:
+  shots:
+    runs-on: ${{ vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      # v171 PIN: checkout PRED klicem ./.github/actions/ci-alarm (action
+      # živi v delovnem prostoru) — brez njega bi bil alarmni korak
+      # naložljiv.
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Odvisnosti (zamrznjen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Prisma tipi (generate — build jih rabi, brez povezave v bazo)
+        run: bunx prisma generate --schema prisma/schema.prisma
+
+      - name: Produkcijski build
+        run: bun run build
+
+      - name: Playwright + Chromium
+        run: |
+          set -euo pipefail
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Poženi standalone strežnik in počakaj
+        run: |
+          set -euo pipefail
+          node scripts/prepare-standalone.cjs
+          nohup env NODE_ENV=production bun .next/standalone/server.js > /tmp/visual-server.log 2>&1 &
+          echo "server pid $!"
+          for i in $(seq 1 60); do
+            if curl -sf --max-time 2 http://127.0.0.1:3000/ > /dev/null; then
+              echo "strežnik odgovarja po ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "strežnik ni pripravil v60 s"
+          tail -40 /tmp/visual-server.log || true
+          exit 1
+
+      - name: Zajem screenshotov (9 zaslonov) + preverjanje
+        run: node scripts/visual-smoke.cjs
+
+      # Artifact se naloži TUDI ob padcu (if: always) — pomanjkajoč/prazen
+      # screenshot je prvi dokaz za alarm spodaj.
+      - name: Naloži screenshot-e
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-shots
+          path: .visual-shots/
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Enak življenjski cikel alarmov kot ostali (audit okt-2026 #16).
+      - name: Alarm ob napaki
+        if: failure()
+        uses: ./.github/actions/ci-alarm
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          scope: 'dnevni vizualni pregled zaslonov (visual smoke)'
+          hint: 'Rdeč visual smoke = zasloni se ne znajo več izrisati. Poglej artifact visual-shots (kateri PNG manjka ali je pod3000 bajti), v logu koraka »Zajem« preveri pageerror (nerazrešena napaka React — regresija rendera) ali pa je padel sam build (regresija kode pred deployom). Screenshot-i so read-only dokaz — popravi kodo, ne workflowa.'
+
+      - name: Zapri alarm ob uspehu
+        if: success()
+        uses: ./.github/actions/ci-alarm-close
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          scope: 'dnevni vizualni pregled zaslonov (visual smoke)'

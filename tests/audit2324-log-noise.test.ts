@@ -153,7 +153,7 @@ describe('B. №23 — sonda: stikalo je živo, brez njega loga ni', () => {
 describe('C. №24 — canary obstaja in je vezan na dejanski signal', () => {
   test('workflowi so natanko pet delivery + ena canary izjema', () => {
     expect(workflowFiles().slice().sort()).toEqual(
-      ['ci-canary.yml', 'ci.yml', 'neon-backup.yml', 'prod-smoke.yml', 'sync.yml', 'vercel-ops.yml', 'web-smoke.yml'].sort(),
+      ['ci-canary.yml', 'ci.yml', 'neon-backup.yml', 'prod-smoke.yml', 'sync.yml', 'vercel-ops.yml', 'visual-smoke.yml', 'web-smoke.yml'].sort(),
     )
   })
 

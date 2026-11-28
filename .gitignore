@@ -106,3 +106,6 @@ download/PUSH-NAVODILA-v*.md
 # zastareli posneti artefakti (2026-11-28: brez referenc, odklopljeni iz indeksa)
 deployed-site-snapshot.html
 vercel-deployments.json
+
+# artifact direktorij vizualnega smoke-a (bere ga workflow, ne git)
+.visual-shots/
