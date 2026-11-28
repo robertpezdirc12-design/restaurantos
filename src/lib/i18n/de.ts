@@ -168,6 +168,7 @@ export const de: Record<string, string> = {
   'pay.title': 'Rechnung bezahlen',
   'pay.loading': 'Wird geladen …',
   'pay.notFound': 'Dieser Link existiert nicht oder ist abgelaufen.',
+  'pay.notFoundHint': 'Dieser Link ist abgelaufen oder existiert nicht mehr. Bitte das Personal um einen neuen Link zur Rechnung.',
   'pay.errorRetry': 'Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut.',
   'pay.errorSessionInvalid': 'Die Zahlung kann nicht bestätigt werden — bitte informieren Sie das Personal.',
   // Issue #3 §B (P2): Stripe verify fail-closed (502) — honest message for the guest

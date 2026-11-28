@@ -358,6 +358,7 @@ export const sl: Record<string, string> = {
   'pay.title': 'Plačilo računa',
   'pay.loading': 'Nalagam …',
   'pay.notFound': 'Povezava ne obstaja ali je potekla.',
+  'pay.notFoundHint': 'Povezava je potekla ali ne obstaja več. Prosi osebje za novo povezavo do računa.',
   'pay.errorRetry': 'Plačilo ni uspelo. Poskusite znova.',
   'pay.errorSessionInvalid': 'Plačila ni mogoče potrditi — prosimo, obvestite osebje.',
   // Issue #3 §B (P2): Stripe verify fail-closed (502) — pošteno sporočilo za gosta

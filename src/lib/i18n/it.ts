@@ -168,6 +168,7 @@ export const it: Record<string, string> = {
   'pay.title': 'Pagamento del conto',
   'pay.loading': 'Caricamento …',
   'pay.notFound': 'Questo link non esiste o è scaduto.',
+  'pay.notFoundHint': 'Questo link è scaduto o non esiste più. Chiedi al personale un nuovo link per il conto.',
   'pay.errorRetry': 'Pagamento non riuscito. Riprova.',
   'pay.errorSessionInvalid': 'Impossibile confermare il pagamento — avvisa il personale.',
   // Issue #3 §B (P2): Stripe verify fail-closed (502) — honest message for the guest
