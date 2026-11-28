@@ -110,6 +110,34 @@ describe('cron dead-man — odločitve skripte proti fixture odzivom', () => {
     expect(r.out).toMatch(/nima nobenega schedule runa/)
   })
 
+  // GRACE (2026-11-28): nov schedule workflow (visual-smoke, zlit21:48 s prvim
+  // cronom06:00 naslednji dan) še NI mogel imeti schedule runa — brez grace bi
+  // canary rdečel vso noč in vsako uro odpiral alarm za pristno stanje.
+  test('zelen: nov schedule workflow v grace obdobju (brez schedule runa, datoteka sveža)', () => {
+    const cron = writeJson('cron-empty-grace.json', { workflow_runs: [] })
+    const age = writeJson('age-young.json', { ageHours: 2.5 })
+    const r = runCanary({
+      CANARY_CRON_WORKFLOWS: 'visual-smoke.yml',
+      CANARY_CRON_FILE: cron,
+      CANARY_FILE_AGE_FILE: age,
+    })
+    expect(r.code).toBe(0)
+    expect(r.out).toMatch(/OK: visual-smoke\.yml še nima schedule runa/)
+    expect(r.out).toMatch(/grace 26 h/)
+  })
+
+  test('rdeč: grace potekel (datoteka stara40h, še vedno brez schedule runa)', () => {
+    const cron = writeJson('cron-empty-expired.json', { workflow_runs: [] })
+    const age = writeJson('age-old.json', { ageHours: 40 })
+    const r = runCanary({
+      CANARY_CRON_WORKFLOWS: 'visual-smoke.yml',
+      CANARY_CRON_FILE: cron,
+      CANARY_FILE_AGE_FILE: age,
+    })
+    expect(r.code).toBe(1)
+    expect(r.out).toMatch(/nima nobenega schedule runa/)
+  })
+
   test('rdeč: zaključen cancelled run ne sme ostati tih (lastni alarm se ni mogel izvesti)', () => {
     const cron = writeJson('cron-cancelled.json', {
       workflow_runs: [

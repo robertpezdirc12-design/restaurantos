@@ -89,6 +89,32 @@ async function getJson(endpoint, fixtureEnv, label) {
   return res.json()
 }
 
+/** Starost (h) zadnje spremembe workflow datoteke — GRACE za nov schedule
+ * workflow (v tem bloku, glej zgoraj). Napaka/pomanjkanje → null (konzervativno:
+ * alarm ostane, kot pred grace-om). Kliče se SAMO v produkciji (brez fixture). */
+async function workflowFileAgeH(wf) {
+  try {
+    const res = await fetch(
+      `${API}/repos/${REPO}/commits?path=${encodeURIComponent('.github/workflows/' + wf)}&per_page=1`,
+      {
+        headers: {
+          Authorization: `Bearer ${TOKEN}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'restaurantos-ci-canary',
+        },
+      },
+    )
+    if (!res.ok) return null
+    const arr = await res.json()
+    const t = Array.isArray(arr) && arr[0]?.commit?.committer?.date
+      ? Date.parse(arr[0].commit.committer.date)
+      : NaN
+    return Number.isFinite(t) ? (NOW_MS - t) / 3600000 : null
+  } catch {
+    return null
+  }
+}
+
 const commits = await getJson(`/repos/${REPO}/commits?sha=${encodeURIComponent(BRANCH)}&per_page=1`, 'CANARY_COMMITS_FILE', 'commits')
 /* Glava veje JE SEZNAM, ne posamezen zapis: `/commits?sha=…` vrne `[{ sha, … }]`.
  * Izmerjeno 23. 10. (`gh api … --jq 'type'` → `array`); neobstoječa veja vrne
@@ -170,6 +196,32 @@ for (const wf of cronWfs) {
   )
   const newest = cr && Array.isArray(cr.workflow_runs) ? cr.workflow_runs[0] : null
   if (!newest) {
+    /* GRACE (2026-11-28): NOV schedule workflow še ni mogel imeti schedule
+     * runa — prvi cron stik je lahko do24h po zlitju (dnevni interval; primer:
+     * visual-smoke zlit21:48, prvi cron naslednji dan06:00). Brez grace bi
+     * canary rdečel vso noč in vsako uro odpiral alarm za PRISTNO stanje.
+     * Starost datoteke: fixture CANARY_FILE_AGE_FILE (testi) → sicer API
+     * (produkcija) → sicer null = OBSTOJEČE vedenje (alarm; D-del pin-i
+     * ostanejo nespremenjeni, ker fixture brez starosti grace ne dobi). */
+    let ageH = null
+    if (process.env.CANARY_FILE_AGE_FILE) {
+      try {
+        const age = JSON.parse(readFileSync(process.env.CANARY_FILE_AGE_FILE, 'utf8')).ageHours
+        if (typeof age === 'number' && Number.isFinite(age)) ageH = age
+      } catch {
+        ageH = null
+      }
+    } else if (!process.env.CANARY_CRON_FILE) {
+      ageH = await workflowFileAgeH(wf)
+    }
+    const graceH = Number(process.env.CANARY_CRON_GRACE_HOURS || 26)
+    if (ageH !== null && ageH < graceH) {
+      say(
+        `OK: ${wf} še nima schedule runa (datoteka spremenjena pred ${ageH.toFixed(1)} h ` +
+          `< grace ${graceH} h — prvi cron še ni mogel steči)`,
+      )
+      continue
+    }
     alarm(
       `načrtovan workflow ${wf} nima nobenega schedule runa — cron je onemogočen, ` +
         `datoteka manjka/premaknjena ali GitHub Actions ne izvajajo načrtovanja`,
