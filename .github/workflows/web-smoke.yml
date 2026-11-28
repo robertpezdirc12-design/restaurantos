@@ -27,7 +27,10 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
-      BASE: https://restaurantos-theta.vercel.app
+      # Ena resnica za domeno: če se spremeni, nastavi repo variable
+      # PROD_BASE_URL (GitHub → Settings → Actions → Variables) — brez urejanja
+      # te datoteke. Fallback = veljavna domena na dan 2026-11-28.
+      BASE: ${{ vars.PROD_BASE_URL || 'https://restaurantos-theta.vercel.app' }}
     steps:
       # v171 PIN: checkout PRED klicem ./.github/actions/ci-alarm (action
       # živi v delovnem prostoru) — brez njega bi bil alarmneti korak

@@ -144,6 +144,65 @@ if (open.length > 0) {
  * tih samo zaključen run, ki je dejansko tekel: `success` ali `failure`. */
 const SELF_ALARMING = new Set(['success', 'failure'])
 
+/* ═══ Cron dead-man (2026-11-28) ═══
+ * Push analiza zgoraj gleda SAMO rune, ki jih sproži push na main. Za
+ * NAČRTOWANE rune (prod-smoke, neon-backup, web-smoke) velja enaka luknja kot
+ * za push rune okt-2026: če se run SPLOH NE ZAČNE (izčrpana kvota runnerjev,
+ * onemogočen cron, pokvarjena/premaknjena datoteka), ga `if: failure()` ne
+ * more videti — in tudi push analiza ga ne, ker to ni push run. Rezultat:
+ * mesece miren rdeč ali tiho mrtev nadzor, brez enega mesaja.
+ * Canary zato dodatno preverja seznam iz `CANARY_CRON_WORKFLOWS` (datoteke
+ * workflowov, ločene z vejico): zadnji schedule run mora OBSTOJATI, biti
+ * zaključen (ali še sveže teči) in biti mlajši od `CANARY_CRON_MAX_HOURS`.
+ * Zakaj je seznam vezan na env: testni režim (fixture prek `CANARY_*_FILE`)
+ * ga ne nastavi, zato se obstoječe fiksature in odločitve D-dela ne spremenijo
+ * — nov signal je vklopljen samo tam, kjer je res potreben: v workflowu. */
+const cronWfs = (process.env.CANARY_CRON_WORKFLOWS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+const CRON_MAX_H = Number(process.env.CANARY_CRON_MAX_HOURS || 36)
+for (const wf of cronWfs) {
+  const cr = await getJson(
+    `/repos/${REPO}/actions/workflows/${encodeURIComponent(wf)}/runs?event=schedule&per_page=1`,
+    'CANARY_CRON_FILE',
+    `schedule runi ${wf}`,
+  )
+  const newest = cr && Array.isArray(cr.workflow_runs) ? cr.workflow_runs[0] : null
+  if (!newest) {
+    alarm(
+      `načrtovan workflow ${wf} nima nobenega schedule runa — cron je onemogočen, ` +
+        `datoteka manjka/premaknjena ali GitHub Actions ne izvajajo načrtovanja`,
+    )
+  }
+  const no = newest.run_number ?? newest.number
+  const ageH = (NOW_MS - Date.parse(newest.created_at)) / 3600000
+  if (newest.status !== 'completed') {
+    const ageMin = Math.round(ageH * 60)
+    if (ageMin > STALL_MIN) {
+      alarm(
+        `${wf}: schedule run #${no} je '${newest.status}' že ${ageMin} min (prag ${STALL_MIN} min) ` +
+          `— najverjetneje ni dobil runnerja (prazna kvota) in čaka v vrsti`,
+      )
+    }
+    say(`OK: ${wf} schedule run #${no} je še v teku (${ageMin} min)`)
+    continue
+  }
+  if (!SELF_ALARMING.has(newest.conclusion)) {
+    alarm(
+      `${wf}: schedule run #${no} je zaključen z '${newest.conclusion}' — tak run ne izvede ` +
+        `svojih 'if: failure()' korakov, zato njegov lastni alarm nikoli ne zaživi`,
+    )
+  }
+  if (ageH > CRON_MAX_H) {
+    alarm(
+      `${wf}: zadnji schedule run #${no} je star ${ageH.toFixed(1)} h (prag ${CRON_MAX_H} h) — ` +
+        `cron najverjetneje ne teče; zadnji zaključen run je bil predolgo nazaj`,
+    )
+  }
+  say(`OK: ${wf} schedule run #${no} (${newest.conclusion}, star ${ageH.toFixed(1)} h)`)
+}
+
 const newestPerWorkflow = new Map()
 for (const r of mine) {
   const key = r.name || String(r.workflow_id ?? 'neimenovan')

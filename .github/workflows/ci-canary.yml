@@ -67,6 +67,11 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           CANARY_BRANCH: main
           CANARY_STALL_MINUTES: '20'
+          # Cron dead-man: seznam workflow datotek, ki jih canary dodatno preverja
+          # (zadnji schedule run mora obstajati in biti zaključen). Brez tega
+          # push analiza zgoraj cron runov sploh ne vidi — če se dnevni run
+          # NE ZAČNE (kvota runnerjev, okt-2026), nihče ne opazi.
+          CANARY_CRON_WORKFLOWS: 'prod-smoke.yml,neon-backup.yml,web-smoke.yml'
         run: |
           set -euo pipefail
           node scripts/ci-canary-check.mjs
