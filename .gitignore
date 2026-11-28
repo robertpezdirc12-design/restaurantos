@@ -97,3 +97,6 @@ upload/
 *.zscripts-log
 download/restaurantos-v*.bundle
 download/PUSH-NAVODILA-v*.md
+
+# eslint cache (build artefakt — nikoli v git; lekcija: 228 KB se je menjal s vsakim lintom)
+.eslint-cache
