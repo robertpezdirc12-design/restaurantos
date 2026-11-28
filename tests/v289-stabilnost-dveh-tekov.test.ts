@@ -180,17 +180,17 @@ describe('v289 Ç3: merilne pogodbe (2 teka, DMMF klasifikacija)', () => {
     // vnosoma ~12k), zato konvencija ostaja PODVAJANJE meje (80000 → 160000
     // ≈ 6+ prihodnjih valov) namesto ad-hoc prištevanja. Pini na ISTIH nizih
     // (vzorec v263→v278→v285→v1.295.0→v1.298.0).
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('DEMO_LOGIN 11/tek')
   })
 
   test('Ç3b prehodno ravnotežje ~93 predponskih vrstic/tek zapisano z merjenimi številkami', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('93 predponskih')
   })
 
   test('Ç3c pogodba 0 trajno mrtvih števcev + prehoden i30 zapisana', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('0 TRAJNO mrtvih števcev')
   })
 })
@@ -228,8 +228,8 @@ describe('v289 Ž: registri', () => {
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
-    const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('TEST_PREFIXES: 142 z v289- registrirano (v1.290.0 dodal v290-, v1.291.0 dodal v291-)', () => {

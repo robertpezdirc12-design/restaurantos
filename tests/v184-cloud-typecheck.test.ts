@@ -453,7 +453,9 @@ describe('D — invarianta obnove klientov', () => {
 })
 
 describe('E — dokumentacija in popravek dnevnika', () => {
-  const dnevnik = readFileSync('worklog.md', 'utf8')
+  // v1.310.0: glava dnevnika = aktivni del + arhiv (delitev po v1.305.0);
+  // 'Task ID: v1.183.0' in izmerjeni nizi (_npx,40268 ms) so v arhivu.
+  const dnevnik = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
   const glava = dnevnik.slice(0, dnevnik.indexOf('Task ID: v1.183.0'))
 
   it('E1 dnevnik v1.184.0 ima izmerjen vzrok, ne domneve', () => {

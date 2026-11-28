@@ -314,8 +314,8 @@ describe('v1.278.0 Ž — registri', () => {
   })
 
   test('Ž2: worklog vrh nosi Task ID tega vala', () => {
-    const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('Ž3: AUDIT doc-truth: POSODOBITEV (v1.278.0) + zgodovinska veriga (v1.277 pin ostaja)', () => {

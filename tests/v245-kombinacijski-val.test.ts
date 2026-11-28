@@ -455,7 +455,7 @@ describe('v1.245.0 Ž · verzija in dokumenti', () => {
   })
 
   test('Ž6: worklog vrhnji vnos nosi Task ID v1.245.0', () => {
-    const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 })

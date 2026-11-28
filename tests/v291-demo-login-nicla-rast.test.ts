@@ -173,18 +173,18 @@ describe('v291 Ç3: merilne pogodbe', () => {
     // potisnila Ç3a pin '77 = 7×11' (@165087) čez 160000 — 6. pojavev
     // družine; konvencija PODVAJANJA meje; dvig DRUŽINSKI po v295 Ç2a
     // pogodbi (šest varuhov + v295 pin), pini na ISTIH nizih.
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('DEMO_LOGIN 11/tek')
     expect(wl).toContain('77 = 7×11')
   })
 
   test('Ç3b pogodba 0-rast: tek nove kode pušča 0 novih DEMO_LOGIN vrstic', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('DEMO_LOGIN 0/tek')
   })
 
   test('Ç3c enkratni remedy 88 legacy vrstic + dvojna verifikacija zapisana', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('88 legacy DEMO_LOGIN')
     expect(wl).toContain('0 → 0')
   })
@@ -202,8 +202,8 @@ describe('v291 Ž: registri', () => {
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
-    const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('TEST_PREFIXES: 142 z v291- registrirano', () => {

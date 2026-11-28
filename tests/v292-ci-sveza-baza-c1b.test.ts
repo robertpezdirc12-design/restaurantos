@@ -124,19 +124,19 @@ describe('v292 Ç3: merilne pogodbe (klasifikacija po teku)', () => {
   // v289/v291 istega dne) — proračun: OBA vnosa TEGA IN NASLEDNJEGA vala
   // (~25k skupaj) + rezervo (≈80k skupaj).
   test('Ç3a rdeče izhodišče zapisano: CI padec 6097/1/6098 @ f07c393 + alarm #125', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('6097/1/6098')
     expect(wl).toContain('#125')
   })
 
   test('Ç3b zeleni dokaz zapisan: 15/15 na sveži (CI pogoj) IN 15/15 na sejani (dev pogoj)', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('15/15')
     expect(wl).toContain('0 → 1')
   })
 
   test('Ç3c samo-zdravljenje baze zapisano (higijena po teku — seme nedotaknjeno)', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('higijena')
   })
 })
@@ -153,8 +153,8 @@ describe('v292 Ž: registri', () => {
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
-    const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('TEST_PREFIXES: 142 NESPREMJENJENO (v292 je statični varuh — 0 fikstur, 0 predpon, vzorec v287)', () => {

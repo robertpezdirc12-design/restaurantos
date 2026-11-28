@@ -503,7 +503,10 @@ describe('v1.216.0 — Č3: registri', () => {
   })
 
   it('worklog nosi vnos tega vala na vrhu', () => {
-    const wl = read('worklog.md')
+    // v1.310.0: delitev (aktivni del + ARCHIVE) — v1.216/v1.215 vnosa in R4b
+    // (v1.303/1.304) so v arhivu; sestavek active+archive = izvorni dnevnik,
+    // vrstni red zapisov in okno180000 zato ostaneta nespremenjena.
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
     expect(wl.indexOf('Task ID: v1.216.0-update-check')).toBeLessThan(wl.indexOf('Task ID: v1.215.0-ci-alarm-lifecycle'))
     // v1.263.0 §37 finalna-verifikacija: okno povečano (novejši vnosi glave potiskajo R4b globlje)
     // v1.285.0: okno 62000 → 76000 (vnos ~7,6 kB je potisnil prvi R4b na 67203 — prvi končni

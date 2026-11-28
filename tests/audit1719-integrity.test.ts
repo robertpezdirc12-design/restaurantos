@@ -264,6 +264,8 @@ describe('№20 — scanner pokrije Markdown in 6-mestni PIN', () => {
     expect(hits).toEqual([])
 
     expect(read('DEPLOYMENT-STATUS.md')).toContain('[PIN ODSTRANJEN')
-    expect(read('worklog.md')).toContain('[PIN ODSTRANJEN')
+    // v1.310.0: arhiviranje — zgodovina je razdeljena na worklog.md (aktivni del)
+    // in worklog-ARCHIVE.md (stari); niz živi v arhivu, zato beremo oba dela.
+    expect(read('worklog.md') + read('worklog-ARCHIVE.md')).toContain('[PIN ODSTRANJEN')
   })
 })

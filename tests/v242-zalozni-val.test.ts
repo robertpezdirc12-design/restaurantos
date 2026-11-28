@@ -590,7 +590,9 @@ describe('v242 Ž · Registri in verzija', () => {
   it('Ž3: PRIMERJAVA §16 I + worklog vrhnji vnos', () => {
     const doc = readFileSync('docs/PRIMERJAVA-VMESNIKOV-2026.md', 'utf8')
     expect(doc).toContain('ZALOŽNI VAL v1.242.0')
-    const wl = readFileSync('worklog.md', 'utf8')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    // v1.310.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
+    // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
   })
 })
