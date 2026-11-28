@@ -1,0 +1,97 @@
+name: Web smoke — produkcija (HTTP kot uporabnik)
+
+# Dnevni HTTP pregled produkcije kot UPORABNIK v brskalniku: strani, javni
+# API, manifest, PWA ikone. prod-smoke.yml preverja SAMO DB (Neon SELECT) —
+# ta workflow zapre vrzel "ali stran sploh odgovarja, s pravo kodo in
+# vsebino". Peskovnik agenta nima dostopa do vercel.app (mrežni whitelist) —
+# GitHub runner ga ima, zato je to DEJANSKI test z uporabniškega zornega kota.
+#
+# Naslov: restaurantos-theta.vercel.app (domena projekta restaurantos,
+# verified v Vercel). restavracije-theta.vercel.app NI med domenami projekta.
+
+on:
+  schedule:
+    - cron: '30 5 * * *' # dnevno05:30 UTC (07:30 po Ljubljani) — za prod-smoke (05:00)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write # alarm ob napaki (#16)
+
+concurrency:
+  group: web-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ${{ vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    env:
+      BASE: https://restaurantos-theta.vercel.app
+    steps:
+      # v171 PIN: checkout PRED klicem ./.github/actions/ci-alarm (action
+      # živi v delovnem prostoru) — brez njega bi bil alarmneti korak
+      # naložljiv.
+      - uses: actions/checkout@v5
+
+      - name: HTTP poti (kot uporabnik v brskalniku)
+        run: |
+          set -uo pipefail
+          fail=0
+          check() {
+            local path="$1" want="$2" pattern="${3:-}" code
+            code=$(curl -sS -o /tmp/web-smoke-body -w '%{http_code}' --max-time 30 "$BASE$path" 2>/dev/null) \
+              || { echo "FAIL $path — curl napaka"; fail=1; return; }
+            if [ "$code" != "$want" ]; then echo "FAIL $path — $code (pričakovano $want)"; fail=1; return; fi
+            if [ -n "$pattern" ] && ! grep -q "$pattern" /tmp/web-smoke-body; then
+              echo "FAIL $path — vsebina ne vsebuje »$pattern«"; fail=1; return
+            fi
+            echo "OK   $path — $code"
+          }
+
+          # strani (SSR + statika)
+          check / 200 "RestaurantOS"
+          check /setup 200 "RestaurantOS"
+          check /manifest.webmanifest 200 "RestaurantOS"
+          check /robots.txt 200
+
+          # javni API — produkcija je povezana z Neon, zato pričakujemo JSON
+          # s poljem status (»ok« preverimo ločeno spodaj).
+          check /api/health 200 '"status"'
+
+          # PWA ikone (v1.310: nove iz Fige) — preverimo tudi PNG magic bytes
+          check /pwa-icon-512.png 200
+          magic512=$(head -c 4 /tmp/web-smoke-body | od -An -tx1 | tr -d ' \n')
+          if [ "$magic512" != "89504e47" ]; then echo "FAIL pwa-icon-512.png — ni PNG ($magic512)"; fail=1; fi
+          check /pwa-icon-192.png 200
+          check /apple-touch-icon.png 200
+
+          # health status = ok (DB povezava + shema) — mrtvi človek za HTTP+DB
+          body=$(curl -sS --max-time 30 "$BASE/api/health")
+          echo "health: $body"
+          if ! echo "$body" | grep -q '"status":"ok"'; then
+            echo "FAIL /api/health — status ni ok (ali DB ali shema)"
+            fail=1
+          fi
+
+          if [ "$fail" = "0" ]; then
+            echo "✅ WEB SMOKE OK — produkcija odgovarja kot uporabnik"
+          else
+            exit 1
+          fi
+
+      # Enak življenjski cikel alarmov kot prod-smoke (audit okt-2026 #16).
+      - name: Alarm ob napaki
+        if: failure()
+        uses: ./.github/actions/ci-alarm
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          scope: 'dnevni HTTP pregled produkcije (web smoke)'
+          hint: 'Rdeč web smoke = produkcija NE odgovarja kot uporabnik: preveri (1) ali je zadnji Vercel deployment READY/PROMOTED, (2) /api/health telo v logu (»ok« pomeni Neon+shema zdrava), (3) ali so poti404 (slab deploy statike) ali5xx (aplikacija). Sam curl je read-only — ne popravljaj prek tega workflowa.'
+
+      - name: Zapri alarm ob uspehu
+        if: success()
+        uses: ./.github/actions/ci-alarm-close
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          scope: 'dnevni HTTP pregled produkcije (web smoke)'
