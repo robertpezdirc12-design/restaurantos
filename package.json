@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
     "build": "next build",
-    "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
+    "start": "node scripts/prepare-standalone.cjs && NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "lint": "NODE_OPTIONS=--max-old-space-size=2560 eslint .",
     "test": "bun test --timeout 20000",
     "typecheck": "tsc --noEmit",
