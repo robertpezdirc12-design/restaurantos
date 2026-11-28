@@ -84,7 +84,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: visual-shots
-          path: .visual-shots/
+          # POT BREZ PIKE: upload-artifact@v4 privzeto izključuje skrite
+          # (dot-predpone) datoteke — `.visual-shots/` bi bil tiho izpuščen
+          # (warn +0 artefaktov; potrjeno v prvem teku46184335120).
+          path: visual-shots/
           if-no-files-found: warn
           retention-days: 7
 

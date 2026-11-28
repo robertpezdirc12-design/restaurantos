@@ -108,4 +108,6 @@ deployed-site-snapshot.html
 vercel-deployments.json
 
 # artifact direktorij vizualnega smoke-a (bere ga workflow, ne git)
+# — ime BREZ pike (upload-artifact@v4 skrite poti izključuje)
+visual-shots/
 .visual-shots/

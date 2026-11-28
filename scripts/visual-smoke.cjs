@@ -21,7 +21,10 @@ const path = require('path')
 const fs = require('fs')
 
 const BASE = process.env.VISUAL_SMOKE_BASE || 'http://127.0.0.1:3000'
-const OUT = path.join(__dirname, '..', '.visual-shots')
+// IME BREZ PIKE: upload-artifact@v4 privzeto izključuje skrite (dot) poti —
+// `.visual-shots/` bi bil tiho izpuščen (warn +0 artefaktov, kar se je
+// zgodilo v prvem teku 46184335120).
+const OUT = path.join(__dirname, '..', 'visual-shots')
 const MIN_BYTES = 3000
 
 const ROUTES = [
