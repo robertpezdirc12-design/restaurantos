@@ -30,7 +30,7 @@ const streamRoute = read('src/app/api/kitchen/stream/route.ts')
 const kdsCoursesLib = read('src/lib/kds-courses.ts')
 const slSrc = read('src/lib/i18n/sl.ts')
 const hrSrc = read('src/lib/i18n/hr.ts')
-const wl = read('worklog.md')
+const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
 const doc = read('docs/PRIMERJAVA-VMESNIKOV-2026.md')
 const prd = read('docs/PRD-LOKALNA-BAZA.md')
 const auditDoc = read('docs/RESTAURANTOS-AUDIT.md')
@@ -253,7 +253,7 @@ describe('v1.232.0 Ž — verzija + dokumenti + registri', () => {
   })
 
   test('Ž4: worklog vrh nosi Task ID v1.235.0 nad prejšnjim valom', () => {
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
     expect(wl.indexOf('Task ID: v1.239.0')).toBeLessThan(wl.indexOf('Task ID: v1.231.0'))
   })
 

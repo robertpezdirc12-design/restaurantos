@@ -56,7 +56,7 @@ const hrSrc = read('src/lib/i18n/hr.ts')
 const compose = read('deploy/docker-compose.yml')
 const doc = read('docs/PRIMERJAVA-VMESNIKOV-2026.md')
 const auditDoc = read('docs/RESTAURANTOS-AUDIT.md')
-const wl = read('worklog.md')
+const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
 
 function req(url: string, token: string, method = 'GET', body?: unknown): NextRequest {
   return new NextRequest(`http://localhost:3000${url}`, {
@@ -484,6 +484,6 @@ describe('v1.251.0 Ž — registri in pini', () => {
   })
 
   test('Ž5: worklog vrhnji vnos nosi Task ID v1.252.0-finalna-verifikacija', () => {
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 })

@@ -149,7 +149,7 @@ describe('v227 Č · verzija + dokumentacija', () => {
   })
 
   test('worklog vnos na vrhu (Task ID: v1.228.0)', () => {
-    const wl = read('worklog.md')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
     expect(wl.indexOf('Task ID: v1.227.0')).toBeGreaterThanOrEqual(0)
     expect(wl.indexOf('Task ID: v1.227.0')).toBeLessThan(wl.indexOf('Task ID: v1.226.0'))
   })

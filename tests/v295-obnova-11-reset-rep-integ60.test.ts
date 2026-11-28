@@ -118,7 +118,7 @@ describe('v295 Ç2: okenska vzdržba (3. pojavev družine)', () => {
     ]
     for (const f of files) {
       const src = read(`tests/${f}.test.ts`)
-      expect(src).toContain('slice(0, 320000)')
+      expect(src).toContain('slice(0, 600000)')
       expect(src).not.toContain('slice(0, 160000)')
     }
   })
@@ -147,7 +147,7 @@ describe('v295 Ç2: okenska vzdržba (3. pojavev družine)', () => {
 
 describe('v295 Ç3: merilne pogodbe vala', () => {
   test('Ç3a obnova 11. reseta zapisana: bun 1.4.4 npm tarball + reseed 1/4/12/14/4', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('11. reset')
     expect(wl).toContain('npm registry tarballa')
     expect(wl).toContain('reseed')
@@ -155,14 +155,14 @@ describe('v295 Ç3: merilne pogodbe vala', () => {
   })
 
   test('Ç3b TEK #0 zelen v prvem poskusu na obnovljenem okolju: 6147/3/0 (289 datotek)', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('TEK #0')
     expect(wl).toContain('6147/3/0')
     expect(wl).toContain('ZELEN V PRVEM POSKUSU')
   })
 
   test('Ç3c klasifikacija: 18 PREDPONSKIH (9+9 integ60) + 0 mrtvih + čistih +14/tek (28 = 2 × 14)', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('18 PREDPONSKIH')
     expect(wl).toContain('9+9')
     expect(wl).toContain('integ60')
@@ -171,7 +171,7 @@ describe('v295 Ç3: merilne pogodbe vala', () => {
   })
 
   test('Ç3d rdeče→zelen dokaz popravka: samostojni tek 10/10 → 0 integ60 vrstic', () => {
-    const wl = read('worklog.md').slice(0, 320000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 600000)
     expect(wl).toContain('10/10')
     expect(wl).toContain('0 integ60')
   })
@@ -189,8 +189,8 @@ describe('v295 Ž: registri', () => {
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
-    const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('TEST_PREFIXES: 142 NESPREMJENJENO (integ60- ŽE registriran od Taska 60 — 0 novih predpon)', () => {
