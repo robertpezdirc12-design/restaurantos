@@ -358,7 +358,10 @@ describe('B. javna plošča terminov', () => {
   })
 
   it('B3: veljaven token → plošča s termini, politiko in imenom lokacije', async () => {
-    const res = await publicGET(req('GET', `/api/public/reservations?token=${widgetToken}&date=2026-11-15`))
+    // B3 kliče ŽIVO API (new Date() notri) — datum MORA biti dinamičen kot v C sklopu;
+    // zakoreninjen '2026-11-15' je postal preteklost po 15.11.2026 in API je vrnil
+    // 0 slotov (maxAdvanceDays/future filter) → time-bomb padec (CI 46154189685).
+    const res = await publicGET(req('GET', `/api/public/reservations?token=${widgetToken}&date=${DATE}`))
     const j = await body(res)
     expect(res.status).toBe(200)
     expect(j.restaurant).toBe(`${P}Lok A`)
