@@ -28,7 +28,9 @@ const dialog = read('src/components/ui/dialog.tsx')
 const alertDialog = read('src/components/ui/alert-dialog.tsx')
 const slSrc = read('src/lib/i18n/sl.ts')
 const hrSrc = read('src/lib/i18n/hr.ts')
-const wl = read('worklog.md')
+// v1.310.0: dnevnik je razdeljen (aktivni del + ARCHIVE) — celotna zgodovina
+// (v1.235/v1.234 vnosa, R4b, …) živi v obeh delih; sestavek = izvorni dnevnik.
+const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
 const doc = read('docs/PRIMERJAVA-VMESNIKOV-2026.md')
 const prd = read('docs/PRD-LOKALNA-BAZA.md')
 const auditDoc = read('docs/RESTAURANTOS-AUDIT.md')
@@ -149,7 +151,9 @@ describe('v1.235.0 Ž — registri', () => {
   })
 
   test('Ž2: worklog vrh nosi Task ID v1.235.0 nad prejšnjim valom', () => {
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    // v1.310.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
+    // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
     // vrstni red VNOSOV (glave Task ID), ne proze — omenjanje starih valov v novih vnosih sme biti (v1.297.0)
     expect(wl.indexOf('Task ID: v1.235.0-')).toBeLessThan(wl.indexOf('Task ID: v1.234.0-'))
   })

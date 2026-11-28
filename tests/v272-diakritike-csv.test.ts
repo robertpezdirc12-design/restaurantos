@@ -274,6 +274,8 @@ describe('v1.272.0 Ž — registri', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md')
-    expect(wl.slice(0, 400)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    // v1.310.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
+    // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
   })
 })

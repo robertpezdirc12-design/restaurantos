@@ -423,7 +423,9 @@ describe('v1.215.0 — Č3: registri', () => {
   })
 
   test('worklog nosi vnos vala', () => {
-    const w = read('worklog.md')
+    // v1.310.0: zgodovina je razdeljena (aktivni del + ARCHIVE) — vnos v1.215.0
+    // je v arhivu, zato beremo oba dela.
+    const w = read('worklog.md') + read('worklog-ARCHIVE.md')
     expect(w).toContain('Task ID: v1.215.0-ci-alarm-lifecycle')
   })
 })
