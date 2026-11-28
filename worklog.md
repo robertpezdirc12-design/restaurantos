@@ -5,6 +5,18 @@
 
 ---
 
+Task ID: v1.309.0-c-faza-delitev-workloga-zakljucek
+Agent: glavni agent (Arena)
+Task: Izvedba drugega »odlično nadaljuj« — delitev workloga izvedena in preizkušena, PR #128 MERGED, main zelen.
+
+Work Log:
+- DELITEV WORKLOGA (lastnikova odobritev prek ask_user): worklog.md = AKTIVNI DEL (header +10 najnovejših zapisov,41 KB) + worklog-ARCHIVE.md = ZGODOVINA (header +430 starejših zapisov,2,47 MB). Arhiv ohranja vse ključne nize: STARA pisava imena izdelka (9 vrstic v arhivu), v1.180.1 KANON (2), R4b (115), PIN ODSTRANJEN, _npx, vrstni red v1.216 pred v1.215 (STARI regex gate testov se ne sme prožiti z novimi vnosi — §D šteje točno14/10/1/3). Najnovejši aktivni vnos na vrhu (najnovejše zgoraj) — konvencija ohranjena.
+- TESTI (71 datotek prilagojenih, dve fazi): (a)8 ročnih (audit1719 PIN, v1801 §C+§D+ZGODOVINA+=ARCHIVE, v184 glava v1.183, v215 vnos v1.215, v216 vrstni red+R4b, v235 Ž2 indexOf) — branje obeh delov = byte-identičen izvorni dnevnik; (b)63 globalnih prek python enotnega vzorca: read('worklog.md') → + worklog-ARCHIVE.md, okna slice(0,400)→6000 (nov delovni vnos potisnil nadzorni-x — ista družina okna v263→…→v304), slice(0,320000)→600000 (v289–v295: okno zdaj sega čez delitev v1.304→pod v1.281); v169/v181 nepovezana okna povrnjena na400 (stranski učinek zamenjave, odkrit z review diffa).
+- CI (trije cikli, vsak z novim vzorcem): 46159122406 ✗ (v235/v242/v272 okna400 — moj vnos potisnil nadzorni-x) → 46160340550 ✗ (v294: prvotni pregled bralcev z `head -8` je zakril65 bralcev dnevnika) → 46161521457 ✓ (tests + typecheck-prod + neon-smoke). Lokalno tsc0 + lint0; datotečni testi zeleni (baza lokalno ni na voljo — Prisma request napake so okoljske).
+- PR #128 MERGED (7a355cb,2026-11-28T15:50:34Z): .eslint-cache higiena + DDL seznam + time-bomb issue13 + AuditLog odločitev (i) + delitev workloga +71 testov. main CI po mergeju ✓ 46161985718 (quality gate + sync + pages).
+- FIGMA (2. poskus po reconnectu): get_team_projects spet Invalid scope (team123456789 iz linked credential; app explicitly: »Do not repeat this exact call«) — KONEC ponavljanja; edina delujoča pot je neposredni Figma file URL (22-znakovni key) → get_file/get_images. PWA ikone ostanejo (cloche, scripts/gen-pwa-icons.cjs/sharp), zamenjava bo CI-varna takrat ko bo vir na voljo.
+- PREOSTANEK nespremenjen (B-razred, lastniško): preklic ghp_2Di4 (github.com/settings/tokens),4 DDL kliki (Shema migracije: receipt-display-policy, kds-ticket-sequence, kds-expo-fire, job-tip-points), Buildkite GitHub App (neon-smoke+sync,23. zaporedni fail), VERCEL_TOKEN_B64 (deploy-mode), OSS-11 znamka (Enterprise → Teme po znamki).
+
 Task ID: v1.309.0-varnostni-a-regresija-odlocitev-i
 Agent: glavni agent (Arena)
 Task: Izvedba »odlično nadaljuj« — A paket + B regresija zaključena; odločitev (i)/(iii) delegirana in izvedena.

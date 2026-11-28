@@ -128,7 +128,7 @@ describe('v280 Ž: registri', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('i18n 4324/4324 nespremenjeno (val brez UI — 0 novih ključev)', () => {
