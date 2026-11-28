@@ -123,12 +123,17 @@ describe('v1.154.0 — spodnje meje neposrednih odvisnosti (dep154-a)', () => {
     expect(cmp(declaredVersion(d.sharp), SHARP_FLOOR)).toBeGreaterThanOrEqual(0)
   })
 
-  test('eslint-config-next je pripet NA EKSAKTNO 16.1.3 (brez ^)', () => {
+  test('eslint-config-next je pripet NA EKSAKTNO 16.4.6 (brez ^)', () => {
     // Karat je dovolil, da se je ob naslednjem installu pripeljal drug config
     // in s seboj drugačen eslint-plugin-react-hooks → 73 napak lint-a brez
     // spremembe kode (v1.154.0). React Compiler refaktor je od v1.198.0
     // opravljen (N-27-4), pin ostane za deterministično orodja.
-    expect((pkg.devDependencies as Deps)['eslint-config-next']).toBe('16.1.3')
+    // v1.310: dvignjen16.1.3 →16.4.6 skupaj s next16.4.6 (Tier A val,
+    // PR #140) — zgodovinska nevarnost (spremenjen plugin) je danes
+    // nevtralizirana: eslint-plugin-react-hooks je v package.json
+    // zaščiten z overrides (REACT_HOOKS_PIN) in je bil novi config
+    // preverjen z lint0 napakami.
+    expect((pkg.devDependencies as Deps)['eslint-config-next']).toBe('16.4.6')
   })
 
   test('neuporabljene odvisnosti next-auth / next-intl / uuid niso več deklarirane', () => {
