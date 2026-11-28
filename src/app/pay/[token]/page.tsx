@@ -225,7 +225,10 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
           <WifiOff className="h-10 w-10 mx-auto text-stone-400" />
           <h1 className="mt-3 font-semibold text-stone-900">{pageErr.text}</h1>
           {linkGone ? (
-            <p className="mt-4 text-sm text-stone-500">{t('pay.notFoundHint')}</p>
+            // ponovna uporaba obstoječega ključa (isto besedilo, isti pomen:
+            // »prosi osebje za novo povezavo«) — brez novega ključa in brez
+            // posega v pin-e velikosti slovarja4324.
+            <p className="mt-4 text-sm text-stone-500">{t('pay.expiredNote')}</p>
           ) : (
             <Button className="mt-4 min-h-11 w-full" onClick={load}>
               <RefreshCw className="mr-2 h-4 w-4" />{t('guest.common.retry')}

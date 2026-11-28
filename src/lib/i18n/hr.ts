@@ -355,7 +355,6 @@ export const hr: Record<string, string> = {
   'pay.title': 'Plaćanje računa',
   'pay.loading': 'Učitavam …',
   'pay.notFound': 'Poveznica ne postoji ili je istekla.',
-  'pay.notFoundHint': 'Poveznica je istekla ili više ne postoji. Zatraži od osoblja novu poveznicu.',
   'pay.errorRetry': 'Plaćanje nije uspjelo. Pokušajte ponovno.',
   'pay.errorSessionInvalid': 'Plaćanje se ne može potvrditi — prosimo, obavijestite osoblje.',
   // Issue #3 §B (P2): Stripe verify fail-closed (502) — pošteno sporočilo za gosta

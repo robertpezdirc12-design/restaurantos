@@ -164,7 +164,6 @@ export const en: Record<string, string> = {
   'pay.title': 'Bill payment',
   'pay.loading': 'Loading …',
   'pay.notFound': 'This link does not exist or has expired.',
-  'pay.notFoundHint': 'This link has expired or no longer exists. Ask the staff for a new link to your bill.',
   'pay.errorRetry': 'Payment failed. Please try again.',
   'pay.errorSessionInvalid': 'The payment cannot be confirmed — please notify the staff.',
   // Issue #3 §B (P2): Stripe verify fail-closed (502) — honest message for the guest
