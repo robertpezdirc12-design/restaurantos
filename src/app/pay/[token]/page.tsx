@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, RefreshCw, CheckCircle2, WifiOff, CreditCard, Ban, Clock, PartyPopper, Smartphone } from 'lucide-react'
-import { GuestI18nProvider, useGuestT, GuestLanguageToggle, useGuestApiError } from '@/components/guest-i18n'
+import { GuestI18nProvider, useGuestT, GuestLanguageToggle, useGuestApiError, guestApiErrorKey } from '@/components/guest-i18n'
 import type { BrandThemeView } from '@/lib/brand-themes'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -210,15 +210,30 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
   }
 
   if (pageErr.error && !state) {
+    /* Trajna napaka (povezava ne obstaja/je potekla): ponovni poskus NE more
+     * pomagati — gumb "Poskusi znova" bi bil nemoten krog. Namesto njega gost
+     * dobi, kaj naj STORI (prosi osebje). Začasne napake (omrežje, strežnik)
+     * obdržijo retry, ker tam ponovni poskus res pomaga. */
+    const rawErr = pageErr.error.raw ?? ''
+    const errKey =
+      rawErr.trim() !== '' ? guestApiErrorKey(rawErr) : (pageErr.error.fallbackKey ?? null)
+    const linkGone = errKey === 'pay.notFound'
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-stone-50 p-6">
         <GuestLanguageToggle variant="light" className="fixed top-3 right-3 z-50" />
         <div className="max-w-sm w-full rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-sm">
           <WifiOff className="h-10 w-10 mx-auto text-stone-400" />
           <h1 className="mt-3 font-semibold text-stone-900">{pageErr.text}</h1>
-          <Button className="mt-4 min-h-11 w-full" onClick={load}>
-            <RefreshCw className="mr-2 h-4 w-4" />{t('guest.common.retry')}
-          </Button>
+          {linkGone ? (
+            // ponovna uporaba obstoječega ključa (isto besedilo, isti pomen:
+            // »prosi osebje za novo povezavo«) — brez novega ključa in brez
+            // posega v pin-e velikosti slovarja4324.
+            <p className="mt-4 text-sm text-stone-500">{t('pay.expiredNote')}</p>
+          ) : (
+            <Button className="mt-4 min-h-11 w-full" onClick={load}>
+              <RefreshCw className="mr-2 h-4 w-4" />{t('guest.common.retry')}
+            </Button>
+          )}
         </div>
       </div>
     )

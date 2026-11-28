@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { CheckCircle2, Info, Loader2, Printer, ShieldAlert, UtensilsCrossed } from 'lucide-react'
+import { CheckCircle2, Info, Loader2, Printer, ShieldAlert } from 'lucide-react'
 
 interface Status {
   isInitialized: boolean
@@ -132,9 +132,14 @@ export default function SetupPage() {
     <main data-screen="setup" className="min-h-screen bg-white py-8">
       <div className="mx-auto w-full max-w-xl px-4">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-lg">
-            <UtensilsCrossed className="h-7 w-7" aria-hidden="true" />
-          </div>
+          {/* Istа blagovna slika kot prijava + manifest/PWA (ena znamka povsod). */}
+          <img
+            src="/pwa-icon-512.png"
+            alt=""
+            width={56}
+            height={56}
+            className="h-14 w-14 rounded-2xl shadow-lg"
+          />
           <h1 className="text-2xl font-bold tracking-tight text-stone-800">Prva namestitev</h1>
           <p className="text-sm text-stone-600">Obrat poganja na tem računalniku; podatki ne zapustijo omrežja.</p>
         </div>

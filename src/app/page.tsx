@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { UtensilsCrossed, Loader2, MapPin, MonitorSmartphone, ChevronDown, ShieldCheck, KeyRound } from 'lucide-react'
+import { Loader2, MapPin, MonitorSmartphone, ChevronDown, ShieldCheck, KeyRound } from 'lucide-react'
 import { landingTab } from '@/lib/tab-permissions'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { I18nProvider, LanguageToggle, useI18n } from '@/components/i18n'
@@ -259,9 +259,16 @@ function LoginPageInner() {
       <div className="flex-1 flex items-center justify-center p-4">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-2">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-lg">
-              <UtensilsCrossed className="w-7 h-7" />
-            </div>
+            {/* Blagovna znamka — ENA slika povsod: ista datoteka kot manifest in
+                PWA ikona (Figma cloche). Ikona v zaznamku in ikona v prijavi sta
+                odslej natančno ista (dvojna znamka: vilice+žlička × cloche → ena). */}
+            <img
+              src="/pwa-icon-512.png"
+              alt=""
+              width={56}
+              height={56}
+              className="mx-auto w-14 h-14 rounded-2xl shadow-lg"
+            />
             <h1 className="text-2xl font-bold tracking-tight">RestaurantOS</h1>
             <p className="text-sm text-stone-500">{t('login.subtitle')}</p>
           </div>
