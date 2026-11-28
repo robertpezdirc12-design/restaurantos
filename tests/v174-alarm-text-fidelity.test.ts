@@ -113,7 +113,7 @@ describe('v1.174.0 — alarmni nizi so dejansko prebrani', () => {
     // število, ampak prisotnost: če bralec neha najti nize, ta test pade.
     expect(found.length).toBeGreaterThanOrEqual(16)
     expect([...new Set(found.map((f) => f.file))].sort()).toEqual(
-      ['ci-canary.yml', 'ci.yml', 'neon-backup.yml', 'prod-smoke.yml', 'sync.yml', 'vercel-ops.yml'].map((f) => `${WORKFLOWS}/${f}`),
+      ['ci-canary.yml', 'ci.yml', 'neon-backup.yml', 'prod-smoke.yml', 'sync.yml', 'vercel-ops.yml', 'web-smoke.yml'].map((f) => `${WORKFLOWS}/${f}`),
     )
     expect(found.filter((f) => f.key === 'hint').length).toBeGreaterThanOrEqual(6)
     for (const f of found) expect(f.value.trim().length).toBeGreaterThan(10)
