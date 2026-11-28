@@ -74,6 +74,16 @@ const PUBLIC_API_ROUTES: { methods: string[]; path: string; why: string }[] = [
   // vsebina); specifične route imajo prednost pred catch-all (Next resolucija).
   { methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'], path: '/api/[...path]', why: 'JSON 404 za neznane API poti — samo {error, path}, brez podatkov (Issue #91)' },
   { methods: ['GET', 'POST'], path: '/api/auth/demo-login', why: 'demo prijava — env DEMO_LOGIN_EMAIL pin + rate-limit 10/min po IP; GET vrne samo stanje vrat (brez imen/računov), zapre se z DEMO_LOGIN_ENABLED=0 ali DEMO_LOGIN_EXPIRES_AT (audit #7)' },
+  // v1.310.0 — prijava z Google (OAuth2): vse štiri poti so javne PO NAMENU
+  // (identitete še NI). Varovalke: CSRF state32B httpOnly timing-safe +
+  // enkratna poraba, rate-limit IP10/min, client_secret SAMO env, email_verified
+  // + active-only + sessionVersion, MFA politika zrcali login pot (TOTP /
+  // enrollment-only), audit LOGIN_GOOGLE_*. Brez novih i18n ključev.
+  { methods: ['GET'], path: '/api/auth/google', why: 'Google OAuth začetek — rate-limit 10/min po IP + CSRF state (32B httpOnly); preusmeri v Google consent, ne izda podatkov' },
+  { methods: ['POST'], path: '/api/auth/google', why: 'Google druga stopnja (TOTP) — pending piškotek 10 min, sveža MFA politika iz DB, mfaAttemptRateLimited + atomarni claimTotpCounter (RFC 6238)' },
+  { methods: ['GET'], path: '/api/auth/google/callback', why: 'Google OAuth callback — enkratna poraba state (timing-safe), client_secret env, email_verified + active-only, rate-limit; izda sejo/pending; enoten google_failed (anti-enumeration)' },
+  { methods: ['GET'], path: '/api/auth/google/pending', why: 'Google enroll most — pending piškotek + sessionVersion guard + SVEŽA enforcement politika; enrollment-only žeton 1 h; enkratna poraba piškotka' },
+  { methods: ['GET'], path: '/api/auth/google/status', why: 'ali je Google OAuth konfiguriran (samo boolean, brez skrivnosti) — skritje gumba na prijavi, disciplina demoOpen (Issue #7)' },
   { methods: ['GET'], path: '/api/auth/locations', why: 'izbira lokacije pred prijavo — samo imena aktivnih lokacij, rate-limit 30/min po IP + no-store (audit #9)' },
   // Vercel cron: Authorization: Bearer CRON_SECRET (timing-safe, v handle());
   // brez skrivnosti (dev) pusti le sejo admin/manager — varovalka v isti datoteki.

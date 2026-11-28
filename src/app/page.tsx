@@ -61,6 +61,16 @@ function LoginPageInner() {
   // stanje z `/api/setup/status` in samo na lokalnem profilu: na oblaku čarovnik
   // ne more delovati (brez HTTPS fronte), zato se Lastnik ne more zmoti.
   const [setupOpen, setSetupOpen] = useState(false)
+  // v1.310.0: prijava z Google — druga stopnja TOTP (račun z mfaEnabled je
+  // prek callbacka prispel na /?auth=google_mfa; pending piškotek drži identiteto)
+  const [googleMfa, setGoogleMfa] = useState(false)
+  const [googleMfaCode, setGoogleMfaCode] = useState('')
+  // v1.310.0: Google enroll korak — pred QR je ŠE PIN (pinStepUpOk na enroll)
+  const [googleEnroll, setGoogleEnroll] = useState(false)
+  const [googleEnrollPin, setGoogleEnrollPin] = useState('')
+  // v1.310.0: gumb je viden SAMO če je OAuth konfiguriran (kot demoOpen —
+  // gumb ne obeta nečesa, kar je zaprto). Privzeto skrit.
+  const [googleConfigured, setGoogleConfigured] = useState(false)
 
   useEffect(() => {
     // Issue #90 (QA): žeton živi v httpOnly piškotku — v localStorage ostane
@@ -72,6 +82,51 @@ function LoginPageInner() {
       router.replace('/dashboard')
       return
     }
+    // v1.310.0 — Google OAuth povratni parametri (/?auth=google_*): obdelamo
+    // ENKRAT in takoj spravimo iz URL-ja (osvežitev ne ponovi akcije).
+    // setState v effectu mora iti prek microtask (react-hooks v7 set-state-in-effect).
+    const authParam = new URLSearchParams(window.location.search).get('auth')
+    if (authParam) window.history.replaceState({}, '', window.location.pathname)
+    if (authParam === 'google_failed') queueMicrotask(() => setError(t('login.failed')))
+    if (authParam === 'google_mfa') queueMicrotask(() => setGoogleMfa(true))
+    if (authParam === 'google_enroll') {
+      void (async () => {
+        try {
+          const r = await fetch('/api/auth/google/pending')
+          const d = await r.json()
+          if (!r.ok || !d.token) { setError(t('login.failed')); return }
+          // v1.310.0: enroll endpoint zahteva ŠE TRENUTNI PIN (pinStepUpOk) —
+          // Google je bil prvi faktor, PIN ostane drugi dokaz identitete.
+          // Zato najprej PIN korak (googleEnroll), šele nato QR (startEnrollment).
+          setEnrollToken(String(d.token))
+          setEnrollEmployee(d.employee || null)
+          queueMicrotask(() => setGoogleEnroll(true))
+        } catch {
+          setError(t('login.connection'))
+        }
+      })()
+    }
+    if (authParam === 'google_ok') {
+      // seja je v httpOnly piškotku — ro_user (prikazni podatki) prinese /me,
+      // nato pristanje po vlogi (enako kot po PIN prijavi).
+      void (async () => {
+        try {
+          const r = await fetch('/api/auth/me')
+          const d = await r.json()
+          const emp = d?.employee
+          if (!r.ok || !emp?.id) { setError(t('login.failed')); return }
+          const { permissions: _gPerms, ...googleEmployeeForUi } = emp
+          localStorage.setItem('ro_user', JSON.stringify(googleEmployeeForUi))
+          localStorage.removeItem('ro_token')
+          localStorage.removeItem('ro_demo')
+          localStorage.removeItem('ro_bootstrap')
+          const landing = landingTab(String(emp.role || ''), Array.isArray(emp.permissions) ? emp.permissions : [])
+          router.push(landing.station ? `/dashboard?tab=${landing.tab}&station=${landing.station}` : `/dashboard?tab=${landing.tab}`)
+        } catch {
+          setError(t('login.connection'))
+        }
+      })()
+    }
     fetch('/api/auth/locations')
       .then((r) => r.json())
       .then((d) => setLocations(d.locations || []))
@@ -82,6 +137,11 @@ function LoginPageInner() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d && typeof d.enabled === 'boolean') setDemoOpen(d.enabled) })
       .catch(() => setDemoOpen(true))
+    // v1.310.0: stanje Google OAuth konfiguracije (privzeto skrit gumb)
+    fetch('/api/auth/google/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && typeof d.configured === 'boolean') setGoogleConfigured(d.configured) })
+      .catch(() => setGoogleConfigured(false))
     fetch('/api/setup/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setSetupOpen(!!d && d.isInitialized === false && d.mode === 'local'))
@@ -136,6 +196,55 @@ function LoginPageInner() {
       setError(t('login.connection'))
     } finally {
       setDemoBusy(false)
+    }
+  }
+
+  /** v1.310.0 — prijava z Google: enojni klik preusmeri na /api/auth/google
+   *  (država + consent), callback nastavi httpOnly sejo ali pending za TOTP. */
+  function googleLogin() {
+    setError('')
+    window.location.href = '/api/auth/google'
+  }
+
+  /** v1.310.0 — Google enroll korak: PIN (pinStepUpOk) → QR/skrivnost.
+   *  PIN se zapiše v isto `pin` stanje (confirmEnrollment ga pošlje pri enable). */
+  async function submitGoogleEnroll(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setPin(googleEnrollPin)
+    const okStart = await startEnrollment(String(enrollToken), googleEnrollPin)
+    if (okStart) setGoogleEnroll(false)
+  }
+
+  /** v1.310.0 — druga stopnja Google prijave (TOTP/recovery koda; identiteta
+   *  je v ro_gpending piškotku, ne v formi — PIN se NE vpisuje). */
+  async function submitGoogleMfa(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mfaCode: googleMfaCode }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setError(data.error || t('login.mfaRequired'))
+        return
+      }
+      // identično uspehu PIN prijave: ro_user = prikazni podatki, seja v piškotku
+      const { permissions: _gPerms, ...employeeForUi } = data.employee ?? {}
+      localStorage.setItem('ro_user', JSON.stringify(employeeForUi))
+      localStorage.removeItem('ro_demo')
+      localStorage.removeItem('ro_token')
+      localStorage.removeItem('ro_bootstrap')
+      const landing = landingTab(String(data.employee?.role || ''), Array.isArray(data.employee?.permissions) ? data.employee.permissions : [])
+      router.push(landing.station ? `/dashboard?tab=${landing.tab}&station=${landing.station}` : `/dashboard?tab=${landing.tab}`)
+    } catch {
+      setError(t('login.connection'))
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -200,20 +309,24 @@ function LoginPageInner() {
   /* v1.94.0 (#31): obvezni vpis MFA neposredno na prijavi — enroll (PIN je v
      formi, sveže preverjen) → QR/skrivnost → koda iz aplikacije → enable →
      recovery kode (enkrat!) → nadaljevalni žeton → prijava dokončana. */
-  async function startEnrollment(token: string) {
+  async function startEnrollment(token: string, pinOverride?: string): Promise<boolean> {
     setError('')
     setLoading(true)
     try {
       const res = await fetch('/api/auth/mfa/enroll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ pin }),
+        // pinOverride: Google enroll korak vpiše PIN v SVOJI formi (isto stanje
+        // `pin` — ga tudi zapišemo, da ga confirmEnrollment (enable) pošlje naprej)
+        body: JSON.stringify({ pin: pinOverride ?? pin }),
       })
       const data = await res.json()
-      if (!res.ok) { setError(data.error || t('login.failed')); return }
+      if (!res.ok) { setError(data.error || t('login.failed')); return false }
       setEnroll({ secret: data.secret, otpauthUri: data.otpauthUri, qrDataUrl: data.qrDataUrl })
+      return true
     } catch {
       setError(t('login.connection'))
+      return false
     } finally {
       setLoading(false)
     }
@@ -363,6 +476,67 @@ function LoginPageInner() {
                   <Button className="w-full h-11 bg-emerald-700 hover:bg-emerald-800" onClick={finishEnrollment}>{t('login.mfaContinue')}</Button>
                 </div>
               )}
+              {googleEnroll && !enroll ? (
+                /* v1.310.0 — Google enroll: pred QR je ŠE PIN (enroll endpoint
+                   zahteva pinStepUpOk — Google = prvi faktor, PIN = drugi). */
+                <form onSubmit={submitGoogleEnroll} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="g-enroll-pin">{t('login.pin')}</Label>
+                    <Input
+                      id="g-enroll-pin"
+                      name="pin"
+                      type="password"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={8}
+                      autoComplete="off"
+                      placeholder="••••"
+                      value={googleEnrollPin}
+                      onChange={(e) => setGoogleEnrollPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                      required
+                      className="h-11 tracking-[0.4em]"
+                      autoFocus
+                    />
+                  </div>
+                  {error && (
+                    <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-md px-3 py-2">
+                      {error}
+                    </p>
+                  )}
+                  <Button type="submit" disabled={loading} className="w-full h-11 bg-emerald-700 hover:bg-emerald-800">
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('login.mfaContinue')}
+                  </Button>
+                </form>
+              ) : googleMfa ? (
+                /* v1.310.0 — Google druga stopnja: SAMO TOTP (identiteta je v
+                   ro_gpending piškotku; PIN se ne vpisuje). */
+                <form onSubmit={submitGoogleMfa} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="g-mfa-code">{t('login.mfaCodeLabel')}</Label>
+                    <Input
+                      id="g-mfa-code"
+                      name="mfaCode"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="••••••"
+                      value={googleMfaCode}
+                      onChange={(e) => setGoogleMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="h-11 tracking-[0.3em] font-mono"
+                      autoFocus
+                    />
+                    <p className="text-xs text-stone-400">{t('login.mfaHint')}</p>
+                  </div>
+                  {error && (
+                    <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-md px-3 py-2">
+                      {error}
+                    </p>
+                  )}
+                  <Button type="submit" disabled={loading} className="w-full h-11 bg-emerald-700 hover:bg-emerald-800">
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('login.submit')}
+                  </Button>
+                </form>
+              ) : (
               <form onSubmit={submit} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="email">{t('login.email')}</Label>
@@ -440,6 +614,33 @@ function LoginPageInner() {
                   </>
                 )}
               </form>
+              )}
+              {!googleMfa && !googleEnroll && googleConfigured && (
+                <>
+                  <div className="relative my-4" aria-hidden>
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-stone-200" />
+                    </div>
+                  </div>
+                  {/* v1.310.0: prijava z Google — GUMB BEZ NOVEGA i18n KLJUČA
+                      (val4324+ bi sprožil165 pinov): 'login.submit' = 'Prijava'
+                      v SL in HR, »z Google« je blagovna znamka (brez prevoda). */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={googleLogin}
+                    className="w-full h-11 border-stone-300 text-stone-700 hover:bg-stone-50"
+                  >
+                    <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden>
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                    </svg>
+                    {t('login.submit')} z Google
+                  </Button>
+                </>
+              )}
               {setupOpen && (
                 <a
                   href="/setup"
