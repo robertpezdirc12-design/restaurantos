@@ -69,7 +69,7 @@ const OK_PUSH = () => ({}) // push analiza je zelena; testi spodaj dodajajo SAMO
 describe('cron dead-man — statična vezava v workflowih', () => {
   test('ci-canary.yml veže natanko vse tri dnevne workflowe prek env', () => {
     const text = readFileSync(CANARY_WF, 'utf8')
-    expect(text).toContain("CANARY_CRON_WORKFLOWS: 'prod-smoke.yml,neon-backup.yml,web-smoke.yml'")
+    expect(text).toContain("CANARY_CRON_WORKFLOWS: 'prod-smoke.yml,neon-backup.yml,visual-smoke.yml,web-smoke.yml'")
   })
 
   test('ci.yml ima pull_request trigger (PR-ji prejmejo check) in per-ref concurrency', () => {
