@@ -221,6 +221,10 @@ const GUEST_API_ERROR_KEY_MAP: Record<string, string> = {
   'Manjka QR token ali identiteta naprave.': 'guest.menu.unavailable',
   'Kiosk naprava ni registrirana.': 'guest.kiosk.notActivated',
   'Kiosk ni povezan z lokacijo.': 'guest.kiosk.notActivated',
+  // javna rezervacija (/api/public/reservations) — brez teh preslikav je tuj
+  // gost na /r/<token> videl SUROVI slovenski niz (404 povezave +429 rate limit)
+  'Povezava za rezervacije ne obstaja ali je izklopljena.': 'resv.public.notFound',
+  'Preveč poskusov rezervacije. Počakajte trenutek.': 'guest.error.rateLimited',
   // oddaja naročila / povratne informacije
   'Naročila ni bilo mogoče varno oddati. Poskusi znova.': 'guest.error.orderNotSubmittedRetry',
   'Manjkajo podatki.': 'guest.error.orderFailed',
@@ -236,8 +240,10 @@ const GUEST_API_ERROR_KEY_MAP: Record<string, string> = {
   'Preveč zahtev. Počakajte trenutek.': 'guest.error.rateLimited',
   'Preveč zahtevkov.': 'guest.error.rateLimited',
   'Preveč zahtevkov. Poskusi čez minuto.': 'guest.error.rateLimited',
+  'Preveč zahtevkov. Poskusite čez minuto.': 'guest.error.rateLimited',
   // javna plačilna povezava (/api/public/pay)
   'Plačilne povezave trenutno niso aktivne — poskusite kmalu znova.': 'pay.errorPayLinkDown',
+  'Plačilo prek povezave v tem načinu ni na voljo — prosite osebje za plačilo na blagajni.': 'pay.unavailable',
   'Plačilo še ni potrjeno.': 'pay.pending',
   'Potrditev seje ni na voljo.': 'pay.errorRetry',
   'Povezava je potekla. Prosimo, zaprosite osebje za novo.': 'pay.expiredNote',

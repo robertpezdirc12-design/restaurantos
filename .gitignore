@@ -100,3 +100,9 @@ download/PUSH-NAVODILA-v*.md
 
 # eslint cache (build artefakt — nikoli v git; lekcija: 228 KB se je menjal s vsakim lintom)
 .eslint-cache
+
+# delovni artefakti pregledov (screenshot-i itd. — nikoli v git)
+.shots/
+# zastareli posneti artefakti (2026-11-28: brez referenc, odklopljeni iz indeksa)
+deployed-site-snapshot.html
+vercel-deployments.json
