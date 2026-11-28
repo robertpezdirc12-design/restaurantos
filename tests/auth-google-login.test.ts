@@ -40,6 +40,10 @@ describe('A. Google poti obstajajo', () => {
     expect(src).toContain('accounts.google.com/o/oauth2/v2/auth')
     // rate limit IP — ista dimenzija disciplina kot login pot
     expect(src).toContain('rateLimitSharedAsync(`google:${ip}`')
+    // origin ZAHTEVKA (Host/x-forwarded-*) — nextUrl.origin je lokalno
+    //0.0.0.0:3000 → Google zavrne (»Access blocked … invalid_request«)
+    expect(src).toContain('function requestOrigin(')
+    expect(src).toContain('const origin = requestOrigin(req)')
   })
 
   test('callback: token endpoint + userinfo + redirect_uri iz origin-a', () => {
@@ -48,6 +52,9 @@ describe('A. Google poti obstajajo', () => {
     expect(src).toContain('https://openidconnect.googleapis.com/v1/userinfo')
     expect(src).toContain('redirect_uri')
     expect(src).toContain('${origin}/api/auth/google/callback')
+    // callback gradi origin iz zahtevka (enako kot init) — ne iz nextUrl.origin
+    expect(src).toContain('function requestOrigin(')
+    expect(src).toContain('const origin = requestOrigin(req)')
   })
 })
 

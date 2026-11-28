@@ -63,9 +63,27 @@ function ipOf(req: NextRequest): string {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
 }
 
+/**
+ * Origin zahteve za redirect_uri. `nextUrl.origin` lokalno (standalone)
+ * vrne bind naslov (npr. `http://0.0.0.0:3000`) — Google takšnega URI-ja
+ * zavrne (»Access blocked: Authorization Error … invalid_request«; politika
+ * dovoljuje samo https ali localhost/127.0.0.1). Zato beremo glave:
+ * `x-forwarded-*` (Vercel/proxy) ali `Host`; fallback = `nextUrl.origin`.
+ */
+function requestOrigin(req: NextRequest): string {
+  const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+  const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+  const host = fwdHost || req.headers.get('host')
+  if (host && !host.startsWith('0.0.0.0')) {
+    const proto = fwdProto || (/^(localhost|127\.|\[::1\])/.test(host) ? 'http' : 'https')
+    return `${proto}://${host}`
+  }
+  return req.nextUrl.origin
+}
+
 /** Skupen odziv za vse neuspehe — enoten, brez razlikovanja vzroka (anti-enumeration). */
 function failedRedirect(req: NextRequest): NextResponse {
-  const res = NextResponse.redirect(new URL('/?auth=google_failed', req.nextUrl.origin), 302)
+  const res = NextResponse.redirect(new URL('/?auth=google_failed', requestOrigin(req)), 302)
   res.cookies.set({ name: STATE_COOKIE, value: '', path: '/api/auth/google', maxAge: 0 })
   res.cookies.set({ name: PENDING_COOKIE, value: '', path: '/api/auth/google', maxAge: 0 })
   return res
@@ -83,7 +101,7 @@ export async function GET(req: NextRequest) {
     return fail('Prijava z Google ni konfigurirana.', 503)
   }
 
-  const origin = req.nextUrl.origin
+  const origin = requestOrigin(req)
   const state = randomBytes(32).toString('hex')
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.searchParams.set('client_id', process.env.GOOGLE_OAUTH_CLIENT_ID as string)
