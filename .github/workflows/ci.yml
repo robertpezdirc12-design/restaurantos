@@ -23,6 +23,11 @@ on:
       - '**.md'
       - 'docs/**'
       - '.zscripts/**'
+  # v1.309.0 (2026-11-28): brez tega triggerja PR-ji NISO dobili nobenega
+  # checka — `on.push` je vezan samo na main, CI se je zaganjal ročno prek
+  # workflow_dispatch. Odprta luknja: PR lahko prinese spremembo brez enega
+  # samega zelenega runa. paths-ignore (zgoraj) velja tudi za ta trigger.
+  pull_request:
   workflow_dispatch:
 
 # Runner routing (issue #2): privzeto GitHub-hosted 'ubuntu-latest'. Med izčrpano
@@ -38,8 +43,10 @@ permissions:
   contents: read
   issues: write
 
+# Skupina PER REF: s skupino `ci-main` bi bil run na PR-ju preklical tekoči run
+# na main (in obratno) — dve različni stvari ne smeta biti v eni vrsti.
 concurrency:
-  group: ci-main
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -182,7 +189,9 @@ jobs:
           fi
 
       - name: Alarm ob napaki
-        if: failure()
+        # PR run NE sme odpirati/zapirati issue-jev: signal je sam check na PR-ju,
+        # issue-ji so signal za main (v nasprotnem bi zelen PR zaprl odprti main alarm).
+        if: failure() && github.event_name != 'pull_request'
         uses: ./.github/actions/ci-alarm
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -193,7 +202,7 @@ jobs:
       # s tem scopom samodejno zapre z dokazom (zelen run). Brez tega je bil
       # zastarel alarm (job zelen, issue odprt) trajna laž (B-5).
       - name: Zapri alarm ob uspehu
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         uses: ./.github/actions/ci-alarm-close
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -247,7 +256,7 @@ jobs:
         run: bun run test
 
       - name: Alarm ob napaki
-        if: failure()
+        if: failure() && github.event_name != 'pull_request'
         uses: ./.github/actions/ci-alarm
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -258,7 +267,7 @@ jobs:
       # s tem scopom samodejno zapre z dokazom (zelen run). Brez tega je bil
       # zastarel alarm (job zelen, issue odprt) trajna laž (B-5).
       - name: Zapri alarm ob uspehu
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         uses: ./.github/actions/ci-alarm-close
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -295,7 +304,7 @@ jobs:
         run: bunx tsc --noEmit
 
       - name: Alarm ob napaki
-        if: failure()
+        if: failure() && github.event_name != 'pull_request'
         uses: ./.github/actions/ci-alarm
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -306,7 +315,7 @@ jobs:
       # s tem scopom samodejno zapre z dokazom (zelen run). Brez tega je bil
       # zastarel alarm (job zelen, issue odprt) trajna laž (B-5).
       - name: Zapri alarm ob uspehu
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         uses: ./.github/actions/ci-alarm-close
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
