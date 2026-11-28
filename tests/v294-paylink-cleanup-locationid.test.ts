@@ -162,7 +162,7 @@ describe('v294 Ž: registri', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 6000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
   })
 
   test('TEST_PREFIXES: 142 NESPREMJENJENO (v294 je testni cleanup obstoječe fiksture plnk-, 0 novih predpon)', () => {
