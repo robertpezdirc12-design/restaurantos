@@ -1,3 +1,17 @@
+Task ID: v1.309.0-varnostni-a-regresija-odlocitev-i
+Agent: glavni agent (Arena)
+Task: Izvedba »odlično nadaljuj« — A paket + B regresija zaključena; odločitev (i)/(iii) delegirana in izvedena.
+
+Work Log:
+- PR #128 odprt (arena/848affa3-restaurantos → main): .eslint-cache higiena (02770e3) + docs/DDL-SEZNAM-PRODUKCIJA.md (72a52ab) + time-bomb popravek issue13 B3 (2c1648c). CI workflow_dispatch 46155161332 SUCCESS (neon-smoke 7 KNOWN/0 nepričakovanih, typecheck-prod, tests).
+- DDL SEZNAM (docs/DDL-SEZNAM-PRODUKCIJA.md): 4 PENDING kliki (receipt-display-policy, kds-ticket-sequence, kds-expo-fire, job-tip-points — main+prod nimata → drift-check jih ne more videti, worklog »ŠE NI aplikiran« brez kasnejšega zapisa) + 7 CI anotiranih = VSI APLICIRANI (exception-reasons v1.107, settings-pending v1.103/107/108, allergen-truth v1.104, lot-governance v1.105, haccp-ops v1.109, cash-movements v1.108, stroski-kategorije v1.64+): drift = DROP/SET DATA TYPE »faza po DDL« (main shema še ni prevzela), NI klik; stare4 (payroll-surcharge-rates, equipment-maintenance, inventory-ean, documents) potrjeno brez drifta = usklajeni.
+- REGRESIJA ODKRITA (CI 46154189685): tests/issue13-reservation-widget.test.ts:367 Expected 21 / Received 0 — time-bomb: B3 zakoreninjen date=2026-11-15 (živi API new Date() notri) postal preteklost po 15.11.2026; padel bi tudi na main (zadnji tečaj main 13.11). POPRAVEK 2c1648c: B3 → obstoječi dinamični DATE (jutri), enako kot C sklop. Pregled vseh drugih datumskih bomb v tests/: čisto (ostali so enotski s fiksnim now).
+- OKOLJE: bun 1.4.5 prek npm (bun install padel 714× ConnectionClosed čez proxy), odvisnosti npm --no-package-lock, prisma generate prek PRISMA_SCHEMA_ENGINE_BINARY placeholder (binaries.prisma.sh nedostopen iz peskovnika), lokalno tsc 0 + lint 0 (delni node_modules dopolnjen).
+- ODLOČITEV (i)/(iii) — lastnikova EKSPPLICITNA delegacija »naredi kot misliš da je prav« (NE tolmačenje nadaljevalnega ukaza; pogodba Task 58 spoštovana): (i) SPREJETO NEŠKODLJIVO. Razlogi: (1) +14/tek (CRON_DAILY_RAN 3 + LOGIN_* 5 + SCHEMA_MIGRATION_* 6) so legitemeni sistemoski dogodki, ne smeti; (2) EventLog družina (v243/v249/v239) je ŽE ustavljena (0 na vseh tekih) — glavni hrupni vir zaprt; (3) meja (iii) bi SKRIVALA resnične forenzične zapise (zlasti SCHEMA_MIGRATION_*) za zanemarljivo korist; (4) demo baza se redno resetira (20+ doslej) — rast je začasna. Kandidat (a) ZAPRT.
+- READDIR (b): 24. RESET NI — bun 1.4.5 (ne 1.3.14), oživeli artefakti (public/img, src/lib/category-images.ts, src/app/api/route.ts) vsi ODSOTNI, worktree čist, db/ profil prazen.
+- OSS-11/Figma: folder listing zavrnjen (Invalid scope tudi po reconnectu — povezava ne prejme folder scope); neposredni file_key deluje (get_file/get_images). Lastnik Figma datoteke še nima → PWA ikone OSTANEJO (cloche, scripts/gen-pwa-icons.cjs/sharp); logo.svg (Z znak) je osirotel (0 rabe v src/). Kasnejša zamenjava bo varna (testi v217/v219 varujejo le poti/manifest, ne vsebine PNG) — ko bo vir na voljo.
+- PREOSTANEK (B-razred): preklic ghp_2Di4 (github.com/settings/tokens — lastnik), Buildkite neon-smoke+sync (23. zaporedni fail; odstranitev GitHub App če neuporabljen), VERCEL_TOKEN_B64 (diag pot deluje; vzrok padca deploy-mode v logih EOF nedostopen).
+
 Task ID: v1.309.0-nadzorni-val-stabilnosti-x-zakljucek-pusha
 Agent: glavni agent (Z.ai Code)
 Task: Pospushna verifikacija vala v živo — dokaz sledi v CI/deployment/sync teku (obvezni dokaz implementacijskega vnosa).
