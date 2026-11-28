@@ -293,15 +293,23 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
         <div className="space-y-3">
           <div>
             <label htmlFor="resv-name" className="block text-xs font-medium text-stone-600 mb-1">{t('resv.public.name')}</label>
-            <Input id="resv-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="h-12" placeholder={t('resv.public.namePh')} />
+            {/* Klient validacija ZRCALA strežniško (≥2 znaka): brez nje strežnik
+               vrne400 »Ime je obvezno…«, ki ni v preslikavitveni tabeli — surovi
+               SL niz bi se prikazal tudi tujemu gostu. */}
+            <Input id="resv-name" autoComplete="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="h-12" placeholder={t('resv.public.namePh')} />
           </div>
           <div>
             <label htmlFor="resv-phone" className="block text-xs font-medium text-stone-600 mb-1">{t('resv.public.phone')}</label>
-            <Input id="resv-phone" type="tel" autoComplete="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} className="h-12" placeholder={t('resv.public.phonePh')} />
+            {/* minLength5 zrcali strežniški prag (≥5 števk): prazen/prehodko kratek
+                vnosa brskalnik zavre PRED oddajo — strežnikov400 s surovim SL
+                nizom tako ni mogoče sprožiti iz forme. */}
+            <Input id="resv-phone" type="tel" autoComplete="tel" required minLength={5} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} className="h-12" placeholder={t('resv.public.phonePh')} />
           </div>
           <div>
             <label htmlFor="resv-email" className="block text-xs font-medium text-stone-600 mb-1">{t('resv.public.email')} ({t('resv.public.optional')})</label>
-            <Input id="resv-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} className="h-12" placeholder="ime@primer.si" />
+            {/* pattern zrcali strežniški regex (pika v domeni): tip=email sam ne
+                zavrne „a@b", strežnik pa400 → surovi SL niz. */}
+            <Input id="resv-email" type="email" autoComplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} className="h-12" placeholder="ime@primer.si" />
           </div>
           <div>
             <label htmlFor="resv-note" className="block text-xs font-medium text-stone-600 mb-1">{t('resv.public.note')} ({t('resv.public.optional')})</label>
