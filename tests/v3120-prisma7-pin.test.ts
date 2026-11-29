@@ -8,6 +8,7 @@ import { resolveSqliteUrl } from '../src/lib/prisma-adapter'
 import {
   LOT_GOVERNANCE_COLUMNS,
   lotGovernanceColumnsReady,
+  resetLotGovernanceProbe,
   __resetLotGovernanceCacheForTests,
 } from '../src/lib/lot-governance'
 
@@ -180,6 +181,22 @@ describe('v1.312.0 — Prisma 7 pin pogodba', () => {
       }
       expect(await lotGovernanceColumnsReady(sqliteTx)).toBe(true)
       expect(sqliteQueries[0]).toContain('PRAGMA table_info("InventoryBatch")')
+
+      // Zastarel pre-DDL probe ne sme povoziti novejšega reset + true rezultata
+      __resetLotGovernanceCacheForTests()
+      let releaseSlow!: () => void
+      const slowPreDdl = {
+        $queryRawUnsafe: () =>
+          new Promise<unknown[]>((res) => {
+            releaseSlow = () => res([])
+          }),
+      }
+      const inFlight = lotGovernanceColumnsReady(slowPreDdl)
+      resetLotGovernanceProbe()
+      expect(await lotGovernanceColumnsReady(sqliteTx)).toBe(true)
+      releaseSlow()
+      expect(await inFlight).toBe(false)
+      expect(await lotGovernanceColumnsReady({ $queryRawUnsafe: async () => [] })).toBe(true)
     } finally {
       __resetLotGovernanceCacheForTests()
       if (origUrl === undefined) delete process.env.DATABASE_URL

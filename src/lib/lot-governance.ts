@@ -51,6 +51,7 @@ export const LOT_GOVERNANCE_COLUMNS = [
  */
 const PROBE_FALSE_TTL_MS = 60_000
 let lotColsCache: { value: boolean; at: number } | null = null
+let lotColsEpoch = 0
 
 /**
  * @param exec — queryable, ki ga uporabimo namesto globalnega `db`.
@@ -76,6 +77,7 @@ export async function lotGovernanceColumnsReady(
     }
     lotColsCache = null
   }
+  const epoch = lotColsEpoch
   try {
     const runner = exec ?? (await import('@/lib/db')).db
     const useSqlite = isLocalDatabaseUrl(process.env.DATABASE_URL) || !process.env.DATABASE_URL?.trim()
@@ -92,11 +94,17 @@ export async function lotGovernanceColumnsReady(
       const present = new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.column_name ?? '')))
       ready = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
     }
-    lotColsCache = { value: ready, at: Date.now() }
+    const latest = lotColsCache as { value: boolean; at: number } | null
+    if (epoch === lotColsEpoch && !(latest?.value && !ready)) {
+      lotColsCache = { value: ready, at: Date.now() }
+    }
     return ready
   } catch (e) {
     if (isMissingSchemaError(e)) {
-      lotColsCache = { value: false, at: Date.now() }
+      const latest = lotColsCache as { value: boolean; at: number } | null
+      if (epoch === lotColsEpoch && !latest?.value) {
+        lotColsCache = { value: false, at: Date.now() }
+      }
       return false
     }
     throw e
@@ -105,16 +113,19 @@ export async function lotGovernanceColumnsReady(
 
 /** Ponastavi probe cache (po DDL apliciranju). */
 export function resetLotGovernanceProbe(): void {
+  lotColsEpoch++
   lotColsCache = null
 }
 
 /** test hook: poščisti cache (simulacija pre-DDL stanja) */
 export function __resetLotGovernanceCacheForTests(): void {
+  lotColsEpoch++
   lotColsCache = null
 }
 
 /** test hook: VSILI cache vrednost (false = simulacija pre-DDL produkcijskega okna) */
 export function __setLotGovernanceCacheForTests(v: boolean | null): void {
+  lotColsEpoch++
   lotColsCache = v === null ? null : { value: v, at: Date.now() }
 }
 
