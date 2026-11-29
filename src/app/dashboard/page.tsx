@@ -485,6 +485,8 @@ function DashboardInner() {
   const [cart, setCart] = useState<Record<string, number>>({})
   const [sending, setSending] = useState(false)
   const [payingOrder, setPayingOrder] = useState<OrderT | null>(null)
+  const payingOrderIdRef = useRef<string | null>(null)
+  useEffect(() => { payingOrderIdRef.current = payingOrder?.id ?? null }, [payingOrder?.id])
   const [invoice, setInvoice] = useState<{ eor: string; invoiceNumber: string; id?: string } | null>(null)
   /* OSS-15 (v1.201.0): zvočna potrditev plačila — nastavitev NA NAPRAVO
      (localStorage ro_payment_cue; vzorec kdsSound). Privzeto vklopljeno;
@@ -594,6 +596,8 @@ function DashboardInner() {
   const [parts, setParts] = useState<PayPart[]>([])
   // OPS-7 (v1.68.0): urejevalnik naročila (NaročiloSheet) + split po izstavkih + coursing
   const [orderSheet, setOrderSheet] = useState<OrderT | null>(null)
+  const orderSheetIdRef = useRef<string | null>(null)
+  useEffect(() => { orderSheetIdRef.current = orderSheet?.id ?? null }, [orderSheet?.id])
   const [sheetCourses, setSheetCourses] = useState<CourseT[]>([])
   // v1.255.0 (PRIMERJAVA-VMESNIKOV-2026 §29): potrditveni banner na vrhu urejevalnika
   // naročila in plačilnega dialoga (Lightspeed »Order view confirmation banner«) —
@@ -1158,19 +1162,21 @@ function DashboardInner() {
   useEffect(() => {
     if (firstRunLoc.current) { firstRunLoc.current = false; return }
     viewLocRef.current = viewLoc
+    const ac = new AbortController()
     const locQ = viewLoc ? `?locationId=${encodeURIComponent(viewLoc)}` : ''
-    api<{ stats: Stats }>(`/api/dashboard${locQ}`)
-      .then((d) => setStats(d.stats))
+    api<{ stats: Stats }>(`/api/dashboard${locQ}`, { signal: ac.signal })
+      .then((d) => { if (!ac.signal.aborted) setStats(d.stats) })
       .catch(() => { /* stabilnost — naslednji load osveži */ })
-    api<{ items: MenuT[]; categories: CategoryT[] }>(`/api/menus${locQ}`)
-      .then((m) => { setMenu(m.items); setCategories(m.categories) })
+    api<{ items: MenuT[]; categories: CategoryT[] }>(`/api/menus${locQ}`, { signal: ac.signal })
+      .then((m) => { if (!ac.signal.aborted) { setMenu(m.items); setCategories(m.categories) } })
       .catch(() => { /* stabilnost */ })
     const { canManage: manage, perms: curPerms } = gateRef.current
     if (manage || curPerms.includes('reports.sales')) {
-      api<FinancialT>(`/api/reports/financial${locQ}`)
-        .then((fin) => setFinancial(fin))
+      api<FinancialT>(`/api/reports/financial${locQ}`, { signal: ac.signal })
+        .then((fin) => { if (!ac.signal.aborted) setFinancial(fin) })
         .catch(() => { /* stabilnost */ })
     }
+    return () => { ac.abort() }
   }, [viewLoc])
 
   // Naloga #7: privzeti pogled čez vse lokacije (glava → preklop lokacije) je
@@ -1453,7 +1459,8 @@ function DashboardInner() {
   async function refreshSheetOrder(orderId: string) {
     try {
       const d = await api<{ order: OrderT }>(`/api/orders/${orderId}`)
-      setOrderSheet(d.order)
+      if (orderSheetIdRef.current !== orderId) return
+      setOrderSheet((cur) => (cur?.id === orderId ? d.order : cur))
     } catch {
       /* pusti obstoječe stanje urejevalnika */
     }
@@ -1464,16 +1471,19 @@ function DashboardInner() {
     void load()
     void refreshSheetOrder(orderId)
     api<{ courses: CourseT[] }>(`/api/orders/${orderId}/courses`)
-      .then((d) => setSheetCourses(d.courses))
+      .then((d) => { if (orderSheetIdRef.current === orderId) setSheetCourses(d.courses) })
       .catch(() => null)
   }
 
   /** 409 val: ob konfliktu v plačilnem/split dialogu osveži seznam, izstavke in račun. */
   async function refreshPayingConflict(orderId: string, checkId: string | null) {
     void load()
-    void refreshChecks(orderId).catch(() => null)
+    api<ChecksT>(`/api/orders/${orderId}/checks`)
+      .then((d) => { if (payingOrderIdRef.current === orderId) setChecksData(d) })
+      .catch(() => null)
     api<{ bill: BillT; checkBill?: BillT; check?: { checkNumber: number } }>(`/api/orders/${orderId}/bill${checkId ? `?checkId=${checkId}` : ''}`)
       .then((b) => {
+        if (payingOrderIdRef.current !== orderId) return
         if (checkId && b.checkBill && b.check) {
           setBill(b.checkBill)
           setPayCheckNum(b.check.checkNumber)

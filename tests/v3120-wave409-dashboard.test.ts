@@ -66,7 +66,10 @@ function req(url: string, token: string, method = 'GET', body?: unknown): NextRe
   })
 }
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 beforeAll(async () => {
   await sweepTestFixtures(db, [PREFIX])
@@ -220,6 +223,23 @@ describe('1. Klient ApiError + 409 razločevanje od offline napak', () => {
       globalThis.fetch = origFetch
     }
   })
+
+  test('api() ob ok=true z ne-JSON odzivom (npr. 200 HTML) ponovno vrže SyntaxError', async () => {
+    const origFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response('<html>oops</html>', { status: 200 })) as unknown as typeof fetch
+    try {
+      let caught: unknown
+      try {
+        await api('/api/test')
+      } catch (e) {
+        caught = e
+      }
+      expect(caught).toBeInstanceOf(Error)
+      expect(caught).not.toBeInstanceOf(ApiError)
+    } finally {
+      globalThis.fetch = origFetch
+    }
+  })
 })
 
 describe('2. Strežnik: 409 varovalke na /api/tables in /api/tables/[id]', () => {
@@ -230,7 +250,10 @@ describe('2. Strežnik: 409 varovalke na /api/tables in /api/tables/[id]', () =>
     expect(String(body.error)).toContain('901')
   })
 
-  test('DELETE /api/tables/[id] vrne 409, če ima miza aktivno ali zadržano naročilo, sicer 200', async () => {
+  test('DELETE /api/tables/[id] vrne 409, če ima miza aktivno ali zadržano naročilo, sicer 200 (neobstoječa 404)', async () => {
+    const missing = await tableDELETE(req(`/api/tables/${PREFIX}missing`, tokAdmin, 'DELETE'), { params: Promise.resolve({ id: `${PREFIX}missing` }) })
+    expect(missing.status).toBe(404)
+
     const tmpTableRes = await tablesPOST(req('/api/tables', tokAdmin, 'POST', { number: 998, seats: 2, locationId: locA }))
     expect(tmpTableRes.status).toBe(201)
     const tmpTableId = ((await tmpTableRes.json()) as { table: { id: string } }).table.id
@@ -349,8 +372,12 @@ describe('3. Dashboard val: lokacijski filter (?locationId=) za vseh 8 preostali
 
     const aiA = await aiGET(req(`/api/reports/ai-insights?days=7&locationId=${locA}`, tokAdmin))
     expect(aiA.status).toBe(200)
+    const dAiA = await aiA.json() as { summary: { daysWithSales: number } }
+    expect(dAiA.summary.daysWithSales).toBe(1)
     const aiF = await aiGET(req(`/api/reports/ai-insights?days=7&locationId=${locB}`, tokMgrA))
     expect(aiF.status).toBe(200)
+    const dAiF = await aiF.json() as { summary: { daysWithSales: number } }
+    expect(dAiF.summary.daysWithSales).toBe(0)
   })
 
   test('GET /api/reports/export (zz) spoštuje ?locationId= + fail-closed', async () => {
@@ -375,11 +402,14 @@ describe('4. UI + API statični pini vala 409 / dashboard', () => {
     expect(dash).toContain('isConflictError')
     expect(dash).toContain('refreshOrderConflict')
     expect(dash).toContain('refreshPayingConflict')
+    expect(dash).toContain('orderSheetIdRef')
+    expect(dash).toContain('payingOrderIdRef')
     expect(dash).toContain('/api/reports/financial${viewLocRef.current')
     expect(dash).toContain('/api/reports/financial${locQ}')
 
     const hh = read('src/app/handheld/page.tsx')
     expect(hh).toContain('isConflictError')
+    expect(hh).toContain('await recoverBillConflict()')
     expect(hh).toContain('if (isConflictError(err)) void load(true)')
 
     const fin = read('src/components/tabs/finance-tab.tsx')
@@ -387,24 +417,29 @@ describe('4. UI + API statični pini vala 409 / dashboard', () => {
     expect(fin).toContain('if (isConflictError(err)) void onReload()')
   })
 
-  test('vseh 7 preostalih poročilnih kartic uporablja useLocationFilter in pošilja locationId', () => {
+  test('vseh 7 preostalih poročilnih kartic uporablja useLocationFilter in pošilja locationId na vsakem klicu rute', () => {
     const checks: [string, string][] = [
-      ['src/components/tabs/analitika-tab.tsx', '/api/reports/food-cost'],
-      ['src/components/tabs/analitika-tab.tsx', '/api/reports/tempo'],
-      ['src/components/tabs/revenue-centers-card.tsx', '/api/reports/revenue-centers'],
-      ['src/components/tabs/exceptions-card.tsx', '/api/reports/exceptions'],
-      ['src/components/tabs/ops-cards.tsx', '/api/reports/labor-forecast'],
-      ['src/components/tabs/ops-cards.tsx', '/api/reports/ai-insights'],
-      ['src/components/tabs/backoffice-tab.tsx', '/api/reports/export'],
+      ['src/components/tabs/analitika-tab.tsx', '/api/reports/food-cost?from=${from}&to=${to}${locQ}'],
+      ['src/components/tabs/analitika-tab.tsx', '/api/reports/food-cost?from=${from}&to=${to}&format=csv${locQ}'],
+      ['src/components/tabs/analitika-tab.tsx', '/api/reports/tempo?days=${days}${locQ}'],
+      ['src/components/tabs/revenue-centers-card.tsx', '/api/reports/revenue-centers?from=${props.from}&to=${props.to}${locQ}'],
+      ['src/components/tabs/exceptions-card.tsx', '/api/reports/exceptions?from=${from}&to=${to}${locQ}'],
+      ['src/components/tabs/exceptions-card.tsx', '/api/reports/exceptions?from=${from}&to=${to}&format=csv${locQ}'],
+      ['src/components/tabs/ops-cards.tsx', '/api/reports/labor-forecast?days=28&horizon=7${locQ}'],
+      ['src/components/tabs/ops-cards.tsx', 'historyDays=28&horizonDays=7${locQ}'],
+      ['src/components/tabs/ops-cards.tsx', '/api/reports/ai-insights?days=28${locQ}'],
+      ['src/components/tabs/backoffice-tab.tsx', '/api/reports/export?from=${from}&to=${to}&format=${fmt}&section=${section}${openQ}${locQ}'],
+      ['src/components/tabs/backoffice-tab.tsx', '/api/reports/export?from=${from}&to=${to}&format=json&section=zz&open=${xzOpen ? \'1\' : \'0\'}${locQ}'],
     ]
-    for (const [file, route] of checks) {
+    for (const [file, exactCall] of checks) {
       const src = read(file)
-      expect(src, `${file} (${route})`).toContain('useLocationFilter')
-      expect(src, `${file} (${route})`).toContain('&locationId=${encodeURIComponent(loc)}')
+      expect(src, `${file} useLocationFilter`).toContain('useLocationFilter')
+      expect(src, `${file} locQ`).toContain('const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : \'\'')
+      expect(src, `${file} (${exactCall})`).toContain(exactCall)
     }
   })
 
-  test('tables/route.ts in tables/[id]/route.ts vsebujeta P2002/P2025 in 409 zaščito', () => {
+  test('tables/route.ts in tables/[id]/route.ts vsebujeta P2002/P2025 in atomarno 409 zaščito', () => {
     const tPost = read('src/app/api/tables/route.ts')
     expect(tPost).toContain('409')
     expect(tPost).toContain('P2002')
@@ -412,6 +447,7 @@ describe('4. UI + API statični pini vala 409 / dashboard', () => {
     expect(tId).toContain('P2002')
     expect(tId).toContain('P2025')
     expect(tId).toContain('ORDER_ACTIVE_DB')
+    expect(tId).toContain('deleteMany')
   })
 
   test('worklog vrh beleži Task ID vala in ohrani Prisma 7 pin v slice(0, 15000)', () => {

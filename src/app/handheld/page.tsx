@@ -152,12 +152,15 @@ function HandheldInner() {
       // v1.164.0 (Neon egress): meni le ob withMenu (vsak 4. cikel); mize/naročila 15 s
       withMenu ? api<{ items: MenuT[]; categories: CategoryT[] }>('/api/menus') : Promise.resolve(null),
     ])
-    setTables(tb.tables ?? [])
-    setOrders(or.orders ?? [])
+    const tbList = tb.tables ?? []
+    const orList = or.orders ?? []
+    setTables(tbList)
+    setOrders(orList)
     if (mn) {
       setMenu(mn.items ?? [])
       setCategories(mn.categories ?? [])
     }
+    return { tables: tbList, orders: orList }
   }, [])
 
   useEffect(() => {
@@ -391,8 +394,22 @@ function HandheldInner() {
       await load(true)
     } catch (err) {
       setNotice((err as Error).message)
-      await load(true).catch(() => null)
+      if (isConflictError(err)) await recoverBillConflict()
+      else await load(true).catch(() => null)
     } finally { setPaying(false) }
+  }
+
+  /** 409 val: ob konfliktu v pogledu računa osveži mize/naročila; če naročila ni več, resetira račun in vrne na mize. */
+  async function recoverBillConflict() {
+    try {
+      const fresh = await load(true)
+      const tb = fresh.tables.find((x) => x.id === selTableId)
+      const ord = tb?.activeOrder ? fresh.orders.find((o) => o.id === tb.activeOrder!.id) : null
+      if (!ord) {
+        setBill(null); setPlinks(null); setPlinkPhones({}); setPlinkPhone(''); setPlinkSplit(1)
+        setSelTableId(null); setView('tables')
+      }
+    } catch { /* 401/offline */ }
   }
 
   /** P0-2 (v1.85.0): ustvari javno plačilno povezavo (+ QR za gosta, SMS izbirno).
@@ -412,7 +429,7 @@ function HandheldInner() {
       setPlinks(d.links ?? [])
       setPlinkPhones({})
     } catch (err) {
-      if (isConflictError(err)) void load(true).catch(() => null)
+      if (isConflictError(err)) await recoverBillConflict()
       setNotice((err as Error).message)
     } finally { setPlinkBusy(false) }
   }
@@ -431,7 +448,7 @@ function HandheldInner() {
       })
       setPlinks(d.links ?? null)
     } catch (err) {
-      if (isConflictError(err)) void load(true).catch(() => null)
+      if (isConflictError(err)) await recoverBillConflict()
       setNotice((err as Error).message)
     } finally { setPlinkBusy(false) }
   }

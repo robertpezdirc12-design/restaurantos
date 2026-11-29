@@ -558,7 +558,8 @@ describe('v1.250.0 Č3 — UI montaža (Analitika/Pregled + i18n)', () => {
     expect(analitika).toContain('data-region="tempo-gap-row"')
     expect(analitika).toContain('data-region="tempo-stat"')
     // v1.312.0 (dashboard val): URL nosi tudi opcijski &locationId=... iz LocationFilterContext
-    expect(analitika).toContain('/api/reports/tempo?days=${days}')
+    expect(analitika).toContain('const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : \'\'')
+    expect(analitika).toContain('api<TempoResp>(`/api/reports/tempo?days=${days}${locQ}`)')
     // obe sekciji z aria-label
     expect(analitika).toContain("aria-label={t('tempo.tablesTitle')}")
     expect(analitika).toContain("aria-label={t('tempo.gapsTitle')}")

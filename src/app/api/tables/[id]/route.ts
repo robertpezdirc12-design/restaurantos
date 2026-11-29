@@ -103,17 +103,18 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   // Issue #4 §1: brisanje tujokra lokacijskega vira je zavrnjeno (fail-closed)
   const locRes = await guardResource(user, existing.locationId)
   if (locRes) return locRes
-  const openOrders = await db.order.count({
-    where: { tableId: id, status: { in: [...ORDER_ACTIVE_DB, 'hold'] } },
+  // Atomarno brisanje le, če miza nima aktivnega ali zadržanega naročila (brez TOCTOU okna).
+  const activeStatuses = [...ORDER_ACTIVE_DB, 'hold'] as ('open' | 'sent' | 'prepared' | 'hold')[]
+  const deleted = await db.table.deleteMany({
+    where: {
+      id,
+      Order: { none: { status: { in: activeStatuses } } },
+    },
   })
-  if (openOrders > 0) {
+  if (deleted.count === 0) {
+    const current = await db.table.findUnique({ where: { id }, select: { id: true } })
+    if (!current) return fail('Miza ne obstaja.', 404)
     return fail('Mize z aktivnim ali zadržanim naročilom ni mogoče izbrisati.', 409)
-  }
-  try {
-    await db.table.delete({ where: { id } })
-  } catch (e) {
-    if ((e as { code?: string })?.code === 'P2025') return fail('Miza ne obstaja.', 404)
-    throw e
   }
   // 33-c (audit §6): brisanje mize je zdaj revidirano (prej brez revizije)
   await writeAudit(db, { userId: user.sub, action: 'TABLE_DELETE', entityType: 'Table', entityId: id, details: jstr({ number: existing.number }), locationId: existing.locationId })
