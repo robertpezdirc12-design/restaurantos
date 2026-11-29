@@ -692,7 +692,9 @@ export function isUtmStatement(stmt: string): boolean {
   if (!m) return false
   const clauses = m[1].split(',').map((c) => c.trim()).filter(Boolean)
   if (clauses.length === 0) return false
-  return clauses.every((c) => /^ADD\s+COLUMN\s+"utmJson"\b/i.test(c))
+  // NE \b za zaključnim navedkom: med `"` in presledkom ni meje besede —
+  // bi zavrnila tudi pravi stavek (CI neon-smoke je to dokazal).
+  return clauses.every((c) => /^ADD\s+COLUMN\s+"utmJson"(?=\s|$)/i.test(c))
 }
 
 /** Register znanih, dokumentiranih pending driftov. Novi vnosi dodajaj tukaj. */

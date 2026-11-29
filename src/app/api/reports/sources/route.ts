@@ -37,7 +37,10 @@ export async function GET(req: NextRequest) {
   if (from > to) return fail('Datum "from" je za datumom "to".', 400)
 
   const locScope = await locationScope(user)
-  const baseWhere = {
+  // Tipizirana WhereInput: CI typecheck-prod generira iz schema.prisma (PG) kjer
+  // je PaymentStatus ENUM — brez kontekstne tipizacije bi bil { in: string[] } in
+  // tsc bi zavrnil (lokalni SQLite klient tega ne vidi — dvojna shema).
+  const baseWhere: Prisma.OrderWhereInput = {
     paidAt: { gte: from, lte: to },
     paymentStatus: { in: ['paid', 'partial'] },
     ...locScope,
@@ -119,7 +122,7 @@ export async function GET(req: NextRequest) {
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
     generatedAt: new Date().toISOString(),
-    totals: { orders: totals._count._all, total: Math.round(num(String(totals._sum.total ?? 0)) * 100) / 100 },
+    totals: { orders: totals._count?._all ?? 0, total: Math.round(num(String(totals._sum.total ?? 0)) * 100) / 100 },
     bySource: bySourceRaw
       .map((r) => ({ source: r.orderSource, orders: r._count._all, total: Math.round(num(String(r._sum.total ?? 0)) * 100) / 100 }))
       .sort((a, b) => b.total - a.total),

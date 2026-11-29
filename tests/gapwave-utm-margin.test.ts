@@ -132,6 +132,19 @@ describe('gapwave — DDL ceremonija (Issue#3 vzorec)', () => {
     expect(src).toContain('utmJson')
   })
 
+  test('classifyDrift: TOČEN CI stavek (neon-smoke) je KNOWN, drug stolpec ne', async () => {
+    // Regresija: \b za zaključnim navedkom ne ujeme — CI je to enkrat že padel.
+    const { classifyDrift, isUtmStatement } = await import('../scripts/drift-check')
+    const ciStmt = `ALTER TABLE "Order" ADD COLUMN "utmJson" TEXT NOT NULL DEFAULT '{}'`
+    expect(isUtmStatement(ciStmt)).toBe(true)
+    const cls = classifyDrift(ciStmt)
+    expect(cls.unexpected).toEqual([])
+    expect(cls.known.map((k) => k.id)).toContain('gapwave-utm')
+    // multi-clause z drugim stolpcem NI znan (stroga allowlist)
+    expect(isUtmStatement(`ALTER TABLE "Order" ADD COLUMN "other" TEXT, ADD COLUMN "utmJson" TEXT`)).toBe(false)
+    expect(isUtmStatement(`ALTER TABLE "Order" DROP COLUMN "utmJson"`)).toBe(false)
+  })
+
   test('DDL-SEZNAM dokumentira A.5 gapwave-utm (NI "tiho")', () => {
     const src = read('docs/DDL-SEZNAM-PRODUKCIJA.md')
     expect(src).toContain('gapwave-utm')
