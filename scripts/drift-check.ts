@@ -1238,11 +1238,14 @@ export const KNOWN_DRIFTS: KnownDrift[] = [
       'tags«) — 1 aditivni stolpec na Order (utmJson TEXT NOT NULL DEFAULT ' +
       "'{}' — JSON niz prvega stika oglaševalske kampanje za spletna naročila): '" +
       'produkcija čaka DDL korak — admin ruta /api/admin/migrate-utm (konzola ' +
-      'Enterprise → Shema migracije → en klik). Dvosmerna faza (kot ' +
-      'receipt-display-policy): po DDL in pred uskladitvijo main sheme diff ' +
-      'generira DROP COLUMN. Do DDL web-portal create deluje brez atribucije ' +
+      'Enterprise → Shema migracije → en klik). ENOSMERNA aditivna faza: main ' +
+      'shema stolpec ŽE ima — po DDL drift izgine (ne ADD ne DROP), vnos ' +
+      'postane mrtva koda po uskladitvi (DVOSMERNA logika receipt-display-' +
+      'policy tu NE velja — ta velja samo za stolpce, ki jih main NIMA). ' +
+      'Do DDL web-portal create deluje brez atribucije ' +
       '(best-effort UPDATE po create zgrabi unknown-column in tiho odpade), ' +
-      'poročilo »Viri in kampanje« kaže samo orderSource. Nobena tipizirana ' +
+      'poročilo »Viri in kampanje« kaže samo orderSource (CSV izvoz kartice ' +
+      'izpiše tudi prazen oddelek kampanj). Nobena tipizirana ' +
       'poizvedba stolpca ne uporablja (raw SQL + probe, ' +
       'src/lib/schema-migrations.ts → gapwave-utm).',
     matches: isUtmStatement,

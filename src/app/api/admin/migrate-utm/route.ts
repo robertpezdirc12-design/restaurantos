@@ -11,18 +11,48 @@ import { writeAudit } from '@/lib/audit-chain'
  *
  * Samo za centralne vloge (requireCentralRole — DB vloga owner/admin; N4 audit P1).
  * Idempotentno (ADD COLUMN IF NOT EXISTS — enaka politika kot migrate-issue3).
- * Brez prostoformskega SQL — izvajajo se IZKLJUČNO fiksne, aditivne ALTER izjave.
- * Audit: SCHEMA_MIGRATION_GAPWAVE_UTM.
+ * BREZ prostoformskega SQL — izvajajo se IZKLJUČNO fiksne, aditivne ALTER izjave.
+ *
+ * Issue#3 vzorec (kot migrate-job-tip-points, v266): pre-probe stolpca →
+ * alreadyApplied (BREZ drugega audita pri ponovnem klicu) + tableExists
+ * guard → 409 s prijaznim sporočilom (namesto surove PG napake). Audit
+ * SCHEMA_MIGRATION_GAPWAVE_UTM se zapiše SAMO ob pravem izvajanju.
  */
 const DDL = [
   `ALTER TABLE "Order" ADD COLUMN IF NOT EXISTS "utmJson" TEXT NOT NULL DEFAULT '{}'`,
 ]
+
+async function utmColumnPresent(): Promise<boolean> {
+  try {
+    await db.$queryRawUnsafe(`SELECT "utmJson" FROM "Order" LIMIT 1`)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function orderTableExists(): Promise<boolean> {
+  try {
+    await db.$queryRawUnsafe('SELECT 1 FROM "Order" LIMIT 1')
+    return true
+  } catch {
+    return false
+  }
+}
 
 export async function POST(req: NextRequest) {
   const user = await requireCentralRole(req)
   if (isResponse(user)) return user
 
   try {
+    // Pre-probe: stolpec že obstaja → alreadyApplied, BREZ audita (idempotentno).
+    if (await utmColumnPresent()) {
+      return ok({ results: [{ id: 'gapwave_utm', applied: [], skipped: true }], alreadyApplied: true })
+    }
+    if (!(await orderTableExists())) {
+      return fail('Tabela Order ne obstaja — baza ni inicializirana.', 409)
+    }
+
     const applied: string[] = []
     for (const ddl of DDL) {
       try {
@@ -30,20 +60,25 @@ export async function POST(req: NextRequest) {
         applied.push(ddl.slice(0, 80))
       } catch (e) {
         const msg = (e as Error).message || ''
-        if (msg.includes('already exists')) continue // idempotentno — preskoči
+        if (msg.includes('already exists')) continue // dirktni race — idempotentno
         throw e
       }
     }
 
-    await writeAudit(db, {
-      userId: user.sub,
-      action: 'SCHEMA_MIGRATION_GAPWAVE_UTM',
-      entityType: 'Database',
-      entityId: 'production',
-      details: `Order.utmJson — izvedenih: ${applied.length}/${DDL.length}`,
-    })
+    if (applied.length > 0) {
+      await writeAudit(db, {
+        userId: user.sub,
+        action: 'SCHEMA_MIGRATION_GAPWAVE_UTM',
+        entityType: 'Database',
+        entityId: 'production',
+        details: `Order.utmJson — izvedenih: ${applied.length}/${DDL.length}`,
+      })
+    }
 
-    return ok({ results: [{ id: 'gapwave_utm', applied, skipped: applied.length === 0 }] })
+    return ok({
+      results: [{ id: 'gapwave_utm', applied, skipped: applied.length === 0 }],
+      alreadyApplied: applied.length === 0,
+    })
   } catch (e) {
     return fail(`Migracija ni uspela: ${(e as Error).message}`, 500)
   }

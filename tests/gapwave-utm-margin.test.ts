@@ -17,6 +17,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { sanitizeUtm, parseUtmJson, utmCampaignKey, UTM_FIELD_MAX } from '../src/lib/utm'
 import { buildXzReport } from '../src/lib/xz-report'
+import { KNOWN_DRIFTS } from '../scripts/drift-check'
 import { APP_VERSION } from '../src/lib/version'
 import { sl } from '../src/lib/i18n/sl'
 import { hr } from '../src/lib/i18n/hr'
@@ -116,6 +117,12 @@ describe('gapwave — DDL ceremonija (Issue#3 vzorec)', () => {
     expect(src).toContain('requireCentralRole')
     expect(src).toContain('SCHEMA_MIGRATION_GAPWAVE_UTM')
     expect(src).toContain("id: 'gapwave_utm'")
+    // Issue#3 vzorec (kot migrate-job-tip-points): pre-probe alreadyApplied
+    // (BREZ drugega audita pri ponovnem klicu) + tableExists 409 guard.
+    expect(src).toContain('utmColumnPresent')
+    expect(src).toContain('alreadyApplied: true')
+    expect(src).toContain('Tabela Order ne obstaja')
+    expect(src).toContain('orderTableExists')
   })
 
   test('schema-migrations: vnos gapwave-utm s columnExists sondom', () => {
@@ -130,6 +137,14 @@ describe('gapwave — DDL ceremonija (Issue#3 vzorec)', () => {
     expect(src).toContain('isUtmStatement')
     expect(src).toContain('gapwave-utm')
     expect(src).toContain('utmJson')
+    // Doc-truth: main shema stolpec ŽE ima → po DDL NI drifta (niti ADD
+    // niti DROP) — stari zapis »dvosmerna … generira DROP COLUMN« je bil
+    // napačen prepis receipt-display-policy (kjer main stolpca NIMA).
+    const gw = KNOWN_DRIFTS.find((k) => k.id === 'gapwave-utm')
+    expect(gw).toBeDefined()
+    expect(gw!.reason).toContain('/api/admin/migrate-utm')
+    expect(gw!.reason).toContain('postane mrtva koda')
+    expect(gw!.reason).not.toContain('generira DROP COLUMN')
   })
 
   test('classifyDrift: TOČEN CI stavek (neon-smoke) je KNOWN, drug stolpec ne', async () => {
@@ -168,6 +183,10 @@ describe('gapwave — sources API (viri + kampanje)', () => {
     const card = read('src/components/tabs/analitika-tab.tsx')
     expect(card).toContain('sources-card')
     expect(card).toContain('vir.campaignsOff')
+    // A (DDL A.5 / POROCILA §4): CSV izvoz kartice — vzorec tempo/menu-engineering,
+    // gumb z literalom CSV (brez novih i18n ključev), ime datoteke ASCII.
+    expect(card).toContain('downloadCSV(`viri-kampanje_')
+    expect(card).toContain('data-region="sources-csv"')
     const dash = read('src/app/dashboard/page.tsx')
     expect(dash).toContain('hasPerm(\'reports.sales\') && <SourcesCard />')
     const tabs = read('src/components/dashboard-tabs.tsx')
@@ -271,5 +290,10 @@ describe('gapwave — val v1.311.0', () => {
     expect(doc).toContain('Stornirani računi')
     expect(doc).toContain('Napitnine')
     expect(doc).toContain('Order.utmJson')
+    // C (doc-truth): ključ je spoj source/medium/campaign (NE »prva sestavina«,
+    // NE charset whitelist / ≤128 — stari zapis je bil napačen).
+    expect(doc).toContain('source/medium/campaign')
+    expect(doc).not.toContain('prva** sestavina')
+    expect(doc).toContain('≤64 znakov na polje')
   })
 })
