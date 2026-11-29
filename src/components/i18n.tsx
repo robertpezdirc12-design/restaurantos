@@ -15,7 +15,7 @@
  */
 
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react'
-import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, applyDocumentLang, isLocale, normalizeLocale, nounKey, t as coreT, tForm as coreTForm, type Locale } from '@/lib/i18n'
+import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, LOCALES, applyDocumentLang, isLocale, normalizeLocale, nounKey, t as coreT, tForm as coreTForm, type Locale } from '@/lib/i18n'
 
 // ── Mikro-store okoli localStorage (isti vzorec kot offline queue) ──
 let currentLocale: Locale = DEFAULT_LOCALE
@@ -124,29 +124,34 @@ export function useI18n(): I18nContextValue {
 }
 
 /**
- * SL | HR preklopnik — segmentiran gumb, deluje na prijavi in v glavi.
- * EN (P1-5) je NAMERNO izven dashboard izbire: če je shranjen 'en' (nastavil ga
- * je gost na isti napravi — skupni LOCALE_STORAGE_KEY), se vsebina še vedno izriše
- * iz SL slovarja (t() fallback) in je SL poudarjen kot aktiven; osebje z enim
- * klikom preklopi nazaj na sl/hr.
+ * Jezikovni preklopnik — VSI jeziki slovarja (SL HR EN DE IT), deluje na prijavi
+ * in v glavi. Jezik je po NAPRAVI (skupni LOCALE_STORAGE_KEY — vsaka tablica
+ * svoj, POSitive-slog): ena naprava = en jezik, brez reloada.
+ *
+ * EN/DE/IT (P1-5 / P3-21) so namerno DELNI slovarji: pokrivajo gostovske
+ * površine (QR meni, kiosk, plačila, rezervacije), osebne površine dashboarda
+ * pa padejo na SL prek t() fallbacka — zato je pri 'en' še vedno poudarjen 'sl'
+ * kot dejanska vsebina osebja; klik na EN/DE/IT preklopi GOSTUJOČE površine
+ * te naprave.
  */
 export function LanguageToggle({ className }: { className?: string }) {
   const { locale, setLocale, t } = useI18n()
+  const pressed = (l: Locale): boolean => locale === l || (l === 'sl' && locale === 'en')
   return (
     <div
       className={`os-language-toggle inline-flex items-center rounded-lg border border-stone-200 bg-white p-0.5 text-xs font-semibold ${className || ''}`}
       role="group"
       aria-label={t('lang.aria')}
     >
-      {(['sl', 'hr'] as Locale[]).map((l) => (
+      {LOCALES.map((l) => (
         <button
           key={l}
           type="button"
-          aria-pressed={locale === l || (locale === 'en' && l === 'sl')}
+          aria-pressed={pressed(l)}
           aria-label={t(`lang.${l}`)}
           onClick={() => setLocale(l)}
-          className={`rounded-md px-2 py-1 transition ${
-            locale === l || (locale === 'en' && l === 'sl')
+          className={`rounded-md px-1.5 sm:px-2 py-1 transition ${
+            pressed(l)
               ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-stone-600 hover:text-stone-900'
           }`}

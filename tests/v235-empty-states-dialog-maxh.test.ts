@@ -102,8 +102,8 @@ describe('v1.235.0 C — prazno stanje Naročila (kontekstno po filtru)', () => 
 
 describe('v1.235.0 D — i18n (SL + HR pariteta, 3846 → 3853)', () => {
   test('D1: števci', () => {
-    expect(Object.keys(sl).length).toBe(4324)
-    expect(Object.keys(hr).length).toBe(4324)
+    expect(Object.keys(sl).length).toBe(4347)
+    expect(Object.keys(hr).length).toBe(4347)
   })
 
   test('D2: novi ključi Mize (5) obstajajo v obeh jezikih', () => {
@@ -141,17 +141,17 @@ describe('v1.235.0 E — dokumenti (doc-truth)', () => {
 
   test('E3: AUDIT POSODOBITEV v1.235.0 + števca 3853', () => {
     expect(auditDoc).toContain('POSODOBITEV (v1.235.0')
-    expect(auditDoc).toContain('4324 ključev SL in 4324 HR')
+    expect(auditDoc).toContain('4347 ključev SL in 4347 HR')
   })
 })
 
 describe('v1.235.0 Ž — registri', () => {
   test('Ž1: verzija', () => {
-    expect(APP_VERSION).toBe('1.309.0')
+    expect(APP_VERSION).toBe('1.310.0')
   })
 
   test('Ž2: worklog vrh nosi Task ID v1.235.0 nad prejšnjim valom', () => {
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.310.0-nadzorni-val-stabilnosti-x')
     // v1.310.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
     // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
     // vrstni red VNOSOV (glave Task ID), ne proze — omenjanje starih valov v novih vnosih sme biti (v1.297.0)

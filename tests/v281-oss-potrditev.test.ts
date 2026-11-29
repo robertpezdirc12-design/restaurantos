@@ -59,7 +59,7 @@ import { buildKitchenTicketLines } from '../src/lib/devices/print'
  *  · Č1 — najdbi vala (UX-1 popravek + tipka)
  *  · Č2 — OSS-10 potrditve (čisti sloj na ISTEM vhodu kot E2E + tisk)
  *  · Č3 — OSS-11 potrditve (tema: barva/kontrast/logotip/zavrnitev) + negativni
- *  · Ž · REGISTRI: verzija 1.281.0, worklog vrh Task ID, i18n 4324/4324
+ *  · Ž · REGISTRI: verzija 1.281.0, worklog vrh Task ID, i18n 4347/4347
  *    (vrednostni popravev tipke — 0 novih ključev), 0 DDL, GAP vrstice
  */
 
@@ -251,21 +251,21 @@ describe('v281 Č3: OSS-11 — tema po znamki (E2E: #B91C1C + PNG logotip živo 
 
 describe('v281 Ž: registri', () => {
   test('verzija 1.281.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.309.0')
+    expect(APP_VERSION).toBe('1.310.0')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.309.0')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.310.0')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.310.0-nadzorni-val-stabilnosti-x')
   })
 
-  test('i18n števci 4324/4324 — vrednostni popravek tipke, 0 novih ključev (popolna pariteta)', () => {
-    expect(Object.keys(sl).length).toBe(4324)
-    expect(Object.keys(hr).length).toBe(4324)
+  test('i18n števci 4347/4347 — vrednostni popravek tipke, 0 novih ključev (popolna pariteta)', () => {
+    expect(Object.keys(sl).length).toBe(4347)
+    expect(Object.keys(hr).length).toBe(4347)
   })
 
   test('GAP register: OSS-10 in OSS-11 POTRJENO Z UPORABO @ v1.281.0; OSS-12 ostaja C (mreža)', () => {

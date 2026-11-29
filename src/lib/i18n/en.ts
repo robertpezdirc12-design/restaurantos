@@ -23,6 +23,18 @@ export const en: Record<string, string> = {
   'guest.lang.en': 'English',
   'guest.lang.de': 'German',
   'guest.lang.it': 'Italian',
+  'guest.demo.title': 'RestaurantOS — demo register',
+  'guest.demo.sub': 'Try the register, tables, kitchen and stock in a safe demo environment.',
+  'guest.demo.cta': 'Enter the demo',
+  'guest.demo.note': 'One-click entry — no signup.',
+  'guest.demo.closed': 'The demo is currently closed.',
+  'guest.demo.disclaimer': 'Demo data may change — do not enter real business data.',
+  'guest.demo.f1t': 'Register and tables',
+  'guest.demo.f1b': 'Orders, tables, kitchen display and quick payment on one screen.',
+  'guest.demo.f2t': 'Stock and recipes',
+  'guest.demo.f2b': 'Every sale deducts ingredients by recipe — food cost always up to date.',
+  'guest.demo.f3t': 'Slovenian fiscal',
+  'guest.demo.f3b': 'FURS ZOI/EOR and e-invoices built in — no add-ons.',
 
   // ‖ Skupno (vse gostovske strani) ‖
   'guest.common.thanks': 'Thank you!',

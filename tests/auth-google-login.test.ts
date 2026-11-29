@@ -13,7 +13,7 @@ import { join } from 'node:path'
  *  D. secreti SOLO iz env (GOCSPX = Google client secret prefiks — odsoten
  *     v src/), email_verified obvezen, active-only;
  *  E. login stran: gumb tipa=button (ne submit), obravnava /?auth=google_*,
- *     IN brez novega i18n ključa (val4324+ bi sprožil165 pinov).
+ *     IN brez novega i18n ključa (val4347+ bi sprožil165 pinov).
  */
 
 const ROOT = join(import.meta.dir, '..')
@@ -166,7 +166,7 @@ describe('E. Login stran', () => {
     expect(page).toContain('landingTab')
   })
 
-  test('BREZ novega i18n ključa (val4324+ bi sprožil165 pinov) — login.google ne obstaja', () => {
+  test('BREZ novega i18n ključa (val4347+ bi sprožil165 pinov) — login.google ne obstaja', () => {
     const sl = read('src/lib/i18n/sl.ts')
     const hr = read('src/lib/i18n/hr.ts')
     expect(sl).not.toContain("'login.google")

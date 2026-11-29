@@ -27,6 +27,18 @@ export const de: Record<string, string> = {
   'guest.lang.en': 'Englisch',
   'guest.lang.de': 'Deutsch',
   'guest.lang.it': 'Italienisch',
+  'guest.demo.title': 'RestaurantOS — Demo-Kasse',
+  'guest.demo.sub': 'Testen Sie Kasse, Tische, Küche und Lager in einer sicheren Demo-Umgebung.',
+  'guest.demo.cta': 'Demo betreten',
+  'guest.demo.note': 'Ein-Klick-Zugang — ohne Registrierung.',
+  'guest.demo.closed': 'Das Demo ist derzeit geschlossen.',
+  'guest.demo.disclaimer': 'Demo-Daten können sich ändern — geben Sie keine echten Geschäftsdaten ein.',
+  'guest.demo.f1t': 'Kasse und Tische',
+  'guest.demo.f1b': 'Bestellungen, Tische, Küchenanzeige und schnelle Zahlung auf einem Bildschirm.',
+  'guest.demo.f2t': 'Lager und Rezepte',
+  'guest.demo.f2b': 'Jeder Verkauf zieht Zutaten nach Rezept ab — Foodcost immer aktuell.',
+  'guest.demo.f3t': 'Slowenische Kasse',
+  'guest.demo.f3b': 'FURS ZOI/EOR und e-Rechnungen integriert — ohne Zusatzmodule.',
 
   // ‖ Skupno (vse gostovske strani) ‖
   'guest.common.thanks': 'Danke!',

@@ -5,6 +5,17 @@
 
 ---
 
+Task ID: v1.310.0-nadzorni-val-stabilnosti-x-pariteta-5-jezikov-luc-ocr-demo
+Agent: glavni agent (Arena)
+Task: Val »kaj nam manjka vse« (primerjava Pro-Positive → avtorizacija lastnika):15-s luč naročil, OCR dobavnice, javna demo stran /demo,5-jezikovni preklop in verzioniran i18n val.
+
+Work Log:
+- FIVE STOLPOV (koda): (1) LUČ — `LAMP_MS = 15000` v backoffice-tab (izvozen pin),1-s ticker `lampNow`, `lampStale()` = PENDING + starost >15 s → rdeč pulzirajoči badge `data-region="delivery-lamp"` v headerju + `ring-2 animate-pulse` na kartici; (2) OCR DOBAVNICE — `ocrScan` v nabava-tab: dinamični `import('tesseract.js')`, `createWorker('eng+slv')` z fallback `eng`, regex št. dokumenta (`dobavnica|invoice|dokument|račun|bill…` + `[A-Z]{2,4}[-/]\d{2,10}`), količine = PO artikla → prvo število → `updateRecvLine({accept})`; gumb + skriti file input (`accept="image/*"`), `data-region="ocr-msg"`; submitReceive ostaja EDINA potrditev; (3) JAVNI /DEMO — `src/app/demo/page.tsx` znotraj `I18nProvider`, GET gate `demo-login`, POST → `ro_user` + `ro_demo='1'` (Issue #90: žeton NI v localStorage; `removeItem` za `ro_bootstrap`/`ro_token`), `router.push('/dashboard')`; (4) PREKLOP — `LanguageToggle` prek `LOCALES.map` = SL|HR|EN|DE|IT (aria-pressed, `pressed()` z EN≡SL); (5) I18N VAL — `APP_VERSION = 1.310.0`.
+- I18N (+23 sl/hr, +12 en/de/it): `lang.en/de/it` (3), `dost.lamp` (1), `proc.ocrBtn/ocrBusy/ocrNoText/ocrDoc/ocrQtyOnly/ocrNoDoc/ocrFail` (7), `guest.demo.*` (12 — title, sub, cta, note, closed, disclaimer, f1t/f1b/f2t/f2b/f3t/f3b; HR≠SL, EN/DE/IT≠SL z resničnimi prevodi). Števci: SL/HR 4324 → **4347**, EN/DE/IT 263 → **275**; pariteta dokazana (i18n.test + i18n-guest.test =115 pass /0 fail).
+- PIN-I VALA (70 testov + AUDIT + compose): regex-forma `1\.309.0` → `1\.310.0`, živi števec `4324` → `4347`, `docs/RESTAURANTOS-AUDIT.md` §8 (`4347 ključev SL in 4347 HR`, EN275; zgodovinski `261 → 263 ključev` ohranjen za v219), `deploy/docker-compose.yml` `restaurantos:1.310.0`. NOV `tests/positive-parity.test.ts` (14 pinov: verzija, LAMP_MS, OCR,5 jezikov, /demo brez tokenov, ključi v5 slovarjih).
+- VERIFIKACIJA: `npx tsc --noEmit` =0; lint na dotaknjenih datotekah =0 (lokalni `eslint .` hrup = `.shots/*.cjs` — gitignored, CI ga ne vidi); `bun test` podlaga (stash) =6212 pass /0 fail.
+- IZLOČENO (dokumentirano): chat-prevod (zahteva prevajalskega ponudnika) in offline prodaja (fiskalna omejitev; offline queue za naročila ŽE obstaja — POSitive-OCR/luč/demo/jeziki so bili vrzeli).
+
 Task ID: v1.309.0-c-faza-delitev-workloga-zakljucek
 Agent: glavni agent (Arena)
 Task: Izvedba drugega »odlično nadaljuj« — delitev workloga izvedena in preizkušena, PR #128 MERGED, main zelen.

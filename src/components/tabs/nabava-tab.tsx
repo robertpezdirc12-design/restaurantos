@@ -25,7 +25,7 @@ import {
 /* ISSUE #73 audit-33 (v1.139.0) — inline term tooltip + one-time module intro. */
 import { TermTip } from '@/components/term-tip'
 import { ModuleIntro } from '@/components/module-intro'
-import { Loader2, Plug, RefreshCw, PackageSearch, Clock, Thermometer, Wallet, HeartHandshake, TrendingUp, AlertTriangle, Truck, UtensilsCrossed, Star, Briefcase, Store, MonitorSmartphone, ShieldAlert, Plus, Bell, UserCheck, Trash2, Hourglass, LogIn, LogOut, Coffee, CheckCircle2, XCircle, Timer, CalendarClock, CalendarDays, Percent, Ticket, Pencil, RotateCcw, Building2, Link2, ClipboardList, Database, ChevronDown, Eye, FileUp, Repeat, Zap, Layers, Paperclip, Download } from 'lucide-react'
+import { Loader2, Plug, RefreshCw, PackageSearch, Clock, Thermometer, Wallet, HeartHandshake, TrendingUp, AlertTriangle, Truck, UtensilsCrossed, Star, Briefcase, Store, MonitorSmartphone, ShieldAlert, Plus, Bell, UserCheck, Trash2, Hourglass, LogIn, LogOut, Coffee, CheckCircle2, XCircle, Timer, CalendarClock, CalendarDays, Percent, Ticket, Pencil, RotateCcw, Building2, Link2, ClipboardList, Database, ChevronDown, Eye, FileUp, Repeat, Zap, Layers, Paperclip, Download, Camera } from 'lucide-react'
 import { deltaArrow } from '@/lib/xz-report'
 import { heatClass } from '@/lib/sales-by-hour'
 import { durationLabel } from '@/lib/timeclock'
@@ -159,6 +159,10 @@ export function NabavaTab({ locations, canManage }: { locations: { id: string; n
   const [recvDoc, setRecvDoc] = useState('')
   const [recvNotes, setRecvNotes] = useState('')
   const [recvBusy, setRecvBusy] = useState(false)
+  // POSitive-pariteta: OCR dobavnice (slika → št. dokumenta + količine)
+  const [ocrBusy, setOcrBusy] = useState(false)
+  const [ocrMsg, setOcrMsg] = useState<string | null>(null)
+  const ocrInputRef = useRef<HTMLInputElement>(null)
   const [recvErr, setRecvErr] = useState('')
   const [recvDone, setRecvDone] = useState<{ grnNumber: string; warnings: string[] } | null>(null)
   // OSS-9 (v1.202.0): sken EAN pri prevzemu — skener vpiše kodo + Enter, vrstica
@@ -473,6 +477,61 @@ export function NabavaTab({ locations, canManage }: { locations: { id: string; n
   const updateRecvLine = (id: string, patch: Partial<NabavaRecvLine>) => {
     setRecvLines((ls) => ({ ...ls, [id]: { ...(ls[id] || { accept: '0', reject: '0', reason: '', expiry: '' }), ...patch } }))
   }
+  /* POSitive-pariteta (v1.310.0): OCR dobavnice — slika → prepoznani besedilni
+   * izpis (tesseract.js, dinamični import — težka knjižnica NI v glavnem bundle),
+   * nato (1) številka dobavnica/dokumenta v polje supplierDocNumber (samo če je
+   * prazno — ročni vnos ima prednost) in (2) količine: če vrstica besedila vsebuje
+   * opis PO artikla, se prvo število v vrstici ponudi kot količina prevzeta.
+   * Vse je PREDHODNO vidno (ocrMsg) — strežnik še ni klican, submitReceive
+   * ostaja edini potrditveni korak. Jezika: eng+slv (če slv ni na voljo → eng). */
+  const ocrScan = async (file: File) => {
+    setOcrBusy(true); setOcrMsg(null)
+    try {
+      const { createWorker } = await import('tesseract.js')
+      let worker: Awaited<ReturnType<typeof createWorker>>
+      try {
+        worker = await createWorker('eng+slv')
+      } catch {
+        worker = await createWorker('eng')
+      }
+      const { data } = await worker.recognize(file)
+      await worker.terminate()
+      const text = data.text || ''
+      if (!text.trim()) { setOcrMsg(t('proc.ocrNoText')); return }
+      const docMatch =
+        text.match(/(?:dobavnica|invoice|dokument|račun|bill)\s*(?:št\.?|st\.?|number|#)?\s*[:\-]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,24})/i) ||
+        text.match(/\b([A-Z]{2,4}[-/]\d{2,10})\b/)
+      const docNo = docMatch?.[1] || ''
+      if (docNo) setRecvDoc((prev) => prev.trim() || docNo)
+      let filled = 0
+      if (recvOrder) {
+        const lines = text.split(/\r?\n/)
+        for (const it of recvOrder.items) {
+          const desc = String(it.description || '').trim().toLowerCase()
+          if (desc.length < 3) continue
+          const line = lines.find((l) => l.toLowerCase().includes(desc))
+          if (!line) continue
+          const m = line.match(/(\d+(?:[.,]\d+)?)/)
+          if (!m) continue
+          const qty = Number.parseFloat(m[1].replace(',', '.'))
+          if (Number.isFinite(qty) && qty > 0) {
+            updateRecvLine(it.id, { accept: String(qty) })
+            filled += 1
+          }
+        }
+      }
+      setOcrMsg(docNo
+        ? t('proc.ocrDoc', { n: docNo, q: filled })
+        : filled > 0
+          ? t('proc.ocrQtyOnly', { q: filled })
+          : t('proc.ocrNoDoc'))
+    } catch {
+      setOcrMsg(t('proc.ocrFail'))
+    } finally {
+      setOcrBusy(false)
+    }
+  }
+
   const submitReceive = async () => {
     if (!recvOrder) return
     const payloadLines: { purchaseOrderItemId: string; quantityAccepted: number; quantityRejected: number; rejectReason?: string; expiryDate?: string }[] = []
@@ -1442,6 +1501,25 @@ export function NabavaTab({ locations, canManage }: { locations: { id: string; n
                   <Label htmlFor="nb-recv-notes">{t('proc.note')}</Label>
                   <Input id="nb-recv-notes" value={recvNotes} onChange={(e) => setRecvNotes(e.target.value)} />
                 </div>
+              </div>
+              {/* POSitive-pariteta: OCR dobavnice — slika, predogled, ročna potrditev */}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={ocrBusy} onClick={() => ocrInputRef.current?.click()}>
+                  {ocrBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />} {ocrBusy ? t('proc.ocrBusy') : t('proc.ocrBtn')}
+                </Button>
+                <input
+                  ref={ocrInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  aria-label={t('proc.ocrBtn')}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    if (f) void ocrScan(f)
+                    e.target.value = ''
+                  }}
+                />
+                {ocrMsg && <span className="text-xs text-stone-600" data-region="ocr-msg">{ocrMsg}</span>}
               </div>
               {/* OSS-9: sken EAN pri prevzemu — skener vpiše kodo + Enter; zadetek
                   dobi fokus na količino + poudarek vrstice (deterministično) */}

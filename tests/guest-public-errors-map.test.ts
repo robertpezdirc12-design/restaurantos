@@ -47,9 +47,9 @@ const ALLOW: Record<string, string> = {
   'Etiketa ne obstaja.': 'label stran: vsak !res.ok → dedicated lbl.public notFoundUI (prevedeno)',
   'Logotip ni na voljo.': 'BrandLogo: onError skrije sliko (tiho), niz se ne izriše',
   // ZNANA MANJKLJIVOST — zahteva NOV ključ `resv.public.slotTaken` in s tem
-  // val (pin-i velikosti slovarja4324 + verzija + worklog registri). Surovi
+  // val (pin-i velikosti slovarja4347 + verzija + worklog registri). Surovi
   // SL niz je za zdaj manjši zlo od zavajajoče ponovitve istega termina.
-  'Termin je žal pravkar zasedel drug gost. Izberite drug termin.': 'ZNANA MANJKLJIVOST: nov ključ sledi v verzjskem valu (pins4324)',
+  'Termin je žal pravkar zasedel drug gost. Izberite drug termin.': 'ZNANA MANJKLJIVOST: nov ključ sledi v verzjskem valu (pins4347)',
 }
 
 function routeFiles(dir: string): string[] {

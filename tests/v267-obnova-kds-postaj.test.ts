@@ -302,9 +302,9 @@ describe('v1.267.0 Č2 — API + UI montaža', () => {
 
 describe('v1.267.0 Ž — registri', () => {
   test('Ž1: verzija 1.267.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.309.0')
-    expect(read('src/lib/version.ts')).toContain("'1.309.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.309.0')
+    expect(APP_VERSION).toBe('1.310.0')
+    expect(read('src/lib/version.ts')).toContain("'1.310.0'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.310.0')
   })
 
   test('Ž2: i18n pariteta SL/HR 4320/4320 (+11 klju\u010dev vala)', () => {
@@ -316,8 +316,8 @@ describe('v1.267.0 Ž — registri', () => {
       expect(sl[k]).toBeTruthy()
       expect(hr[k]).toBeTruthy()
     }
-    expect(Object.keys(sl).length).toBe(4324)
-    expect(Object.keys(hr).length).toBe(4324)
+    expect(Object.keys(sl).length).toBe(4347)
+    expect(Object.keys(hr).length).toBe(4347)
   })
 
   test('Ž3: dokument §41 + AUDIT POSODOBITEV v1.267.0', () => {
@@ -330,6 +330,6 @@ describe('v1.267.0 Ž — registri', () => {
 
   test('Ž4: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.310.0-nadzorni-val-stabilnosti-x')
   })
 })
