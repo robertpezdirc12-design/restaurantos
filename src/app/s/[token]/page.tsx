@@ -22,7 +22,7 @@ import { Label } from '@/components/ui/label'
 import { Loader2, ShoppingCart, Plus, Minus, WifiOff, RefreshCw, CheckCircle2, Clock, Store, Bike } from 'lucide-react'
 import { GuestI18nProvider, useGuestT, GuestLanguageToggle, guestStatusKey, useGuestApiError } from '@/components/guest-i18n'
 import { vatFromGross } from '@/lib/billing'
-import { sanitizeUtm } from '@/lib/utm'
+import { sanitizeUtm, parseUtmJson } from '@/lib/utm'
 import type { BrandThemeView } from '@/lib/brand-themes'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -116,6 +116,10 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
 
   // GAPWAVE v1.311.0 — zajem UTM parametrov (enkrat ob mountu; sanitizacija
   // na strežniku, tukaj le grobo branje query-ja — prazen query = null).
+  // D (revizija DDL klika): PRVI stik preživi reload brez ?utm_* — vrednost
+  // živi v sessionStorage (per token, umre z zavihkom); shranjeno ZMAGA nad
+  // kasnejšim URL-jem (doktrina »prvi stik« iz POROCILA §4), URL le polni
+  // prazen žep. Obnova gre skozi isto sanitize/parse pot (defenzivno).
   useEffect(() => {
     try {
       const q = new URLSearchParams(window.location.search)
@@ -125,11 +129,20 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
         campaign: q.get('utm_campaign') || '',
         content: q.get('utm_content') || '',
       })
-      // mikrotaska — ne setState sinhrono v telesu efekta (react-hooks
-      // set-state-in-effect; ista disciplina kot track effect spodaj)
-      if (Object.keys(captured).length > 0) queueMicrotask(() => setUtm(captured))
+      const stored = parseUtmJson(sessionStorage.getItem(`ro_web_utm_${token}`))
+      const winner = Object.keys(stored).length > 0 ? stored : captured
+      if (Object.keys(winner).length > 0) {
+        try {
+          if (Object.keys(stored).length === 0) {
+            sessionStorage.setItem(`ro_web_utm_${token}`, JSON.stringify(winner))
+          }
+        } catch { /* poln sessionStorage — atribucija je priročnost, ne resnica */ }
+        // mikrotaska — ne setState sinhrono v telesu efekta (react-hooks
+        // set-state-in-effect; ista disciplina kot track effect spodaj)
+        queueMicrotask(() => setUtm(winner))
+      }
     } catch { /* pošteno ignoriramo — atribucija je priročnost, ne resnica */ }
-  }, [])
+  }, [token])
 
   // ── ob prvem risanju: obnovi sledenje (preživi osvežitev/zaprtje zavihka) ──
   // (mikrotaska — ne setState sinhrono v telesu efekta; še vedno pred prvim izrisom

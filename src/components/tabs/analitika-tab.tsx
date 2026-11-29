@@ -1697,6 +1697,12 @@ export function SourcesCard() {
       <CardContent className="space-y-4">
         {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
         {!err && data && data.totals.orders === 0 && !busy && <p className="text-sm text-stone-500">{t('vir.empty')}</p>}
+        {/* E (revizija DDL klika): DDL namig je viden TUDI ob praznem obdobju —
+            prej se je skril znotraj bloka orders>0 in lastnik na praznem mesecu
+            ni videl, zakaj so kampanje prazne. */}
+        {!err && data && data.totals.orders === 0 && !busy && !data.campaignsAvailable && (
+          <p className="text-xs text-stone-500">{t('vir.campaignsOff')}</p>
+        )}
 
         {data && data.totals.orders > 0 && (
           <>
@@ -1771,7 +1777,13 @@ export function SourcesCard() {
                   <tbody>
                     {data.byCampaign.map((r) => (
                       <tr key={r.key} data-region="vir-campaign-row" className="border-b border-stone-100 last:border-0">
-                        <td className="py-1.5 pr-2 font-medium" title={r.content || undefined}>{r.key}</td>
+                        {/* E: content (oglaševalska kreativa) je pod ključem kot
+                            podnaslov — brez novega i18n ključa (vrednost je surovi
+                            UTM podatek, ne prevod); tooltip ostane za dolge nize. */}
+                        <td className="py-1.5 pr-2" title={r.content || undefined}>
+                          <span className="font-medium">{r.key}</span>
+                          {r.content && <span className="block text-[11px] font-normal text-stone-400">{r.content}</span>}
+                        </td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{r.orders}</td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEUR(r.total)}</td>
                       </tr>
