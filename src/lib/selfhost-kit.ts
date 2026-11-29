@@ -93,6 +93,7 @@ const DOCKERFILE_REQUIRED = [
 
 const DOCKERFILE_FORBIDDEN = [
   { needle: '--https', why: 'TLS ni del paketa — na NAS-u ga pokrije CasaOS/obratni posrednik' },
+  { needle: '--skip-generate', why: 'Prisma 7 je odstranil --skip-generate iz db push (odjemalec je že generiran)' },
 ] as const
 
 export function validateDockerfileContract(text: string): KitViolation[] {

@@ -13,6 +13,8 @@
 // `file:` URL → lokalna SQLite zrcalna shema, sicer produkcijska Postgres shema.
 // Vsi ukazi v repoju sicer nosijo eksplicitni `--schema`/`--to-schema`, zato
 // je to le default, ki prepreči padec, ko flaga ni.
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { defineConfig } from 'prisma/config'
 
 const url = process.env.DATABASE_URL || 'file:./db/dev.db'
@@ -20,7 +22,21 @@ const schema = url.startsWith('file:')
   ? 'prisma/schema.sqlite.prisma'
   : 'prisma/schema.prisma'
 
+function resolveCliSqliteUrl(rawUrl: string): string {
+  if (!rawUrl.startsWith('file:')) return rawUrl
+  const qIdx = rawUrl.indexOf('?')
+  const rawPath = qIdx >= 0 ? rawUrl.slice(5, qIdx) : rawUrl.slice(5)
+  const query = qIdx >= 0 ? rawUrl.slice(qIdx) : ''
+  if (!rawPath || rawPath.startsWith(':memory:') || path.isAbsolute(rawPath) || /^[A-Za-z]:[/\\]/.test(rawPath)) {
+    return rawUrl
+  }
+  if (existsSync(path.resolve(process.cwd(), rawPath))) return rawUrl
+  const legacyPath = path.resolve(process.cwd(), 'prisma', rawPath)
+  if (existsSync(legacyPath)) return `file:${legacyPath.replace(/\\/g, '/')}${query}`
+  return rawUrl
+}
+
 export default defineConfig({
   schema,
-  datasource: { url },
+  datasource: { url: resolveCliSqliteUrl(url) },
 })

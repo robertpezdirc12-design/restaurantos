@@ -199,7 +199,7 @@ describe('v1.229 E — prenos naročila na natakarja (Lightspeed transfer user)'
 })
 
 describe('v1.229 Ž — verzija + dokument (doc-truth)', () => {
-  test('Ž1: verzija je dvignjena na 1.238.0 (version.ts + compose oznaka)', () => {
+  test('Ž1: verzija je dvignjena na 1.312.0 (version.ts + compose oznaka)', () => {
     expect(APP_VERSION).toBe('1.312.0')
     expect(read('src/lib/version.ts')).toContain("'1.312.0'")
     expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.312.0')

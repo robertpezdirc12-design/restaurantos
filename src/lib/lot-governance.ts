@@ -24,8 +24,21 @@
 import { num } from '@/lib/map'
 import type { Prisma } from '@prisma/client'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { isLocalDatabaseUrl } from '@/lib/runtime-info'
 
 /* ───────────────────── pre-DDL degradacija (prod okno) ───────────────────── */
+
+export const LOT_GOVERNANCE_COLUMNS = [
+  'alertDate',
+  'removalDate',
+  'holdReason',
+  'holdAt',
+  'holdById',
+  'holdRef',
+  'releaseAt',
+  'releaseById',
+  'releaseNote',
+] as const
 
 /**
  * Ali lot-governance stolpci (alertDate, removalDate, hold*, release*) že obstajajo
@@ -39,15 +52,18 @@ let lotColsCache: boolean | null = null
 
 /**
  * @param exec — queryable, ki ga uporabimo namesto globalnega `db`.
- *   Prisma 7 (libsql adapter, lokalna/CI SQLite datoteka): `tx` in globalni
- *   `db` delita ISTI client — klic globalnega `db.$queryRawUnsafe` ZNOTRAJ
- *   transakcije, ki je že zapisala (npr. FEFO alokacija po `updateMany`),
- *   počaka na lastno transakcijo in pade čez Prisma default timeout 5000 ms
- *   ("A query cannot be executed on an expired transaction"). Znotraj
- *   transakcije zato obvezno podaj `tx` (query znotraj iste transakcije je
- *   vedno dovoljen); brez `tx` (route-i zunaj transakcij) se uporabi `db`.
- *   PG adapter (produkcija) ima pool in tega problema nima — popravek je
- *   vseeno enoten, ker je neškodljiv na obeh poteh.
+ *   1) Prisma 7 (libsql adapter, lokalna/CI SQLite datoteka): `tx` in globalni
+ *      `db` delita ISTI client — klic globalnega `db.$queryRawUnsafe` ZNOTRAJ
+ *      transakcije, ki je že zapisala (npr. FEFO alokacija po `updateMany`),
+ *      počaka na lastno transakcijo in pade čez Prisma default timeout 5000 ms
+ *      ("A query cannot be executed on an expired transaction"). Znotraj
+ *      transakcije zato podaj `tx`.
+ *   2) PostgreSQL (produkcija): surov `SELECT "alertDate" ... FROM "InventoryBatch"`
+ *      znotraj odprte transakcije `tx` ob manjkajočih stolpcih sproži napako 42703
+ *      in postavi CELOTNO transakcijo v stanje `25P02` (current transaction is aborted),
+ *      tako da pade vsak naslednji stavek v `tx`. Zato poizvedujemo po sistemskem
+ *      katalogu (`information_schema.columns` na Postgresu, `PRAGMA table_info` na
+ *      SQLite), ki ob manjkajočih stolpcih vrne prazen/delni rezultat BREZ SQL napake.
  */
 export async function lotGovernanceColumnsReady(
   exec?: { $queryRawUnsafe: (query: string) => Promise<unknown> },
@@ -55,10 +71,20 @@ export async function lotGovernanceColumnsReady(
   if (lotColsCache !== null) return lotColsCache
   try {
     const runner = exec ?? (await import('@/lib/db')).db
-    await runner.$queryRawUnsafe(
-      `SELECT "alertDate", "removalDate", "holdReason", "holdAt", "holdById", "holdRef", "releaseAt", "releaseById", "releaseNote" FROM "InventoryBatch" LIMIT 1`,
-    )
-    lotColsCache = true
+    const useSqlite = isLocalDatabaseUrl(process.env.DATABASE_URL) || !process.env.DATABASE_URL?.trim()
+    if (useSqlite) {
+      const rows = (await runner.$queryRawUnsafe(`PRAGMA table_info("InventoryBatch")`)) as Array<{ name?: unknown }>
+      const present = new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.name ?? '')))
+      lotColsCache = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
+    } else {
+      const colList = LOT_GOVERNANCE_COLUMNS.map((c) => `'${c}'`).join(', ')
+      const rows = (await runner.$queryRawUnsafe(
+        `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'InventoryBatch' AND column_name IN (${colList})`,
+      )) as Array<{ column_name?: unknown }>
+      const present = new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.column_name ?? '')))
+      lotColsCache = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
+    }
+    return lotColsCache
   } catch (e) {
     if (isMissingSchemaError(e)) {
       lotColsCache = false
@@ -66,7 +92,11 @@ export async function lotGovernanceColumnsReady(
     }
     throw e
   }
-  return true
+}
+
+/** Ponastavi probe cache (po DDL apliciranju). */
+export function resetLotGovernanceProbe(): void {
+  lotColsCache = null
 }
 
 /** test hook: poščisti cache (simulacija pre-DDL stanja) */

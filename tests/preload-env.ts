@@ -94,25 +94,23 @@ if (resolved.pinned) {
 }
 
 // Glasno opozorilo, če izbrana lokalna baza ne obstaja — testi sicer padejo z
-// nepreglednim "table does not exist" brez konteksta. Pokrijemo obe svetove:
+// nepreglednim "table does not exist" brez konteksta. Pokrijemo oba primera:
 //  - pripet absoluten URL (<repo>/db/dev.db) → preveri direktno,
-//  - ohranjen RELATIVEN URL (.env: file:./db/dev.db) → Prisma ga razreši
-//    shemsko-relativno (<repo>/prisma/…), zato preverimo tisto datoteko.
+//  - ohranjen RELATIVEN URL (file:./db/ci-fresh.db ali .env file:./db/dev.db) →
+//    Prisma 7 + libsql ga razrešita glede na koren repoja (<repo>/db/…),
+//    obstoječe Prisma 6 baze pa lahko živijo v <repo>/prisma/db/….
 if (resolved.url.startsWith('file:')) {
   const dbPath = resolved.url.slice(5).split('?')[0]
   const { existsSync } = await import('node:fs')
   const candidates = dbPath.startsWith(REPO_ROOT + sep)
     ? [dbPath]
     : dbPath.startsWith('.')
-      ? [resolve(REPO_ROOT, 'prisma', dbPath)]
+      ? [resolve(REPO_ROOT, dbPath), resolve(REPO_ROOT, 'prisma', dbPath)]
       : []
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) {
-      console.error(
-        `[preload-env] OPOZORILO: baza ne obstaja: ${candidate}\n` +
-          `[preload-env] (Prisma relativne file: poti razreši glede na imenik shame prisma/.)\n` +
-          `[preload-env] Zaženi: bun run db:push  (nato ponovno bun test)`,
-      )
-    }
+  if (candidates.length > 0 && !candidates.some((c) => existsSync(c))) {
+    console.error(
+      `[preload-env] OPOZORILO: baza ne obstaja: ${candidates[0]}\n` +
+        `[preload-env] Zaženi: bun run db:push  (nato ponovno bun test)`,
+    )
   }
 }

@@ -5,6 +5,16 @@
 
 ---
 
+Task ID: v1.312.0-prisma7-review-popravki
+Agent: glavni agent (Arena)
+Task: Odprava verified najdb pregleda `cubic-dev-ai` iz PR #161 (3×P1, P2, P3) in P3 opombe iz PR #162.
+
+Work Log:
+- P1 #1 (`deploy/Dockerfile`, `src/lib/selfhost-kit.ts`): odstranjen Prisma 6 `--skip-generate` iz `deploy/Dockerfile`, prepovedan `--skip-generate` v `DOCKERFILE_FORBIDDEN`, zaostreni pin testi (`v207`, `v287`, `v292`, `v3120`).
+- P1 #2 (`src/lib/lot-governance.ts`, `migrate-lot-governance/route.ts`): `lotGovernanceColumnsReady(exec?)` namesto napakotvornega `SELECT ... FROM "InventoryBatch"` znotraj `tx` poizveduje sistemski katalog (`information_schema.columns` na Postgresu, `PRAGMA table_info` na SQLite), da pre-DDL okno na Postgresu ne sproži `25P02` aborta celotne transakcije in SQLite `libsql` ostane brez deadlocka; po DDL aplikaciji se probe cache ponastavi.
+- P1 #3 (`src/lib/db.ts`) + P2 (`src/lib/prisma-adapter.ts`, `prisma.config.ts`, `prisma/seed.ts`, `prisma/seed-demo.ts`, `tests/preload-env.ts`): `resolveDatabaseUrl` za oblačno produkcijo fail-fast brez `DATABASE_URL` (fallback `file:./db/dev.db` omejen na dev/test/lokalni profil/build fazo); `seed.ts` in `seed-demo.ts` zavrneta manjkajoč `DATABASE_URL`; `resolveSqliteUrl` v `prisma-adapter.ts` in `prisma.config.ts` ohrani CWD razrešitev z avtomatskim fallbackom na obstoječo Prisma 6 bazo v `prisma/`; `preload-env.ts` brez lažnega opozorila ob `db/ci-fresh.db`.
+- P2/P3 dokumentacija in testi (`docs/SECURITY-BOUNDARY.md`, `tests/*`, `worklog.md`): popravljen stavek »zaprla nadgradnja sama« in prestavljeno nadaljevanje `node-forge` pod njegov element; posodobljeni zastareli naslovi/ubežani regexi verzij (14 testov), natančen komentar v `v183`, pin `DATABASE_URL: fromUrl` v `v3120`.
+
 Task ID: v1.312.0-prisma7-pospushna-verifikacija
 Agent: glavni agent (Arena)
 Task: Pospushna verifikacija vala v1.312.0 (Prisma 7) — dokaz implementacijskega vnosa po mergeju PR #161.
@@ -13,7 +23,7 @@ Work Log:
 - MERGE: PR #161 ZLIT (4b63164, 2026-11-29T20:57:15Z, --merge po lastnikovem glasu); PR CI = 7/7 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel preview, Vercel comments, cubic) + dispatch46308743714 SUCCESS.
 - MAIN CI po mergeju: run46309383600 SUCCESS (4m13s) — vsi 4 check-i (tests, typecheck-prod, neon-smoke, sync) success; samo KNOWN drifti (0 nepričakovanih).
 - VERCEL PROD: deploy na 4b63164 success — prisma7 build dela v produkciji (adapter v server graphu; client bundle očiščen mrtvih db-uvozov, ki bi sicer vlekli pg v browser).
-- TRIJE PADCI, KI JIH JE CI RAZKRIL (lokalno skriti): (1) furs-post500 — lotGovernanceColumnsReady globalni query med transakcijo (cache poln lokalno, prazen v CI) → tx; (2) isto v inventory.ts deductStockForOrderTx + batch-preparations; (3) Vercel module-not-found — mrtev db-uvoz v table-combos/reservation-pacing/report-views iz client komponent.
+- DVA CI-RAZKRITA INCIDENTA: (1) furs-post500 — `lotGovernanceColumnsReady` je med transakcijo klical globalni query v `inventory.ts`/`deductStockForOrderTx`, `batch-allocate.ts` in `batch-preparations` (cache poln lokalno, prazen v CI) → `tx`; (2) Vercel module-not-found — mrtev db-uvoz v `table-combos`/`reservation-pacing`/`report-views` iz client komponent.
 - PREOSTANE (standing loop): **14 majors** (definicije NI v repoju — poiskati/vprašati) → 409 wave → dashboard.
 
 Task ID: v1.312.0-prisma7-nadgradnja-x
@@ -27,13 +37,12 @@ Work Log:
 - ADAPTER: NOVI `src/lib/prisma-adapter.ts` (`createPrismaAdapter`: file: → PrismaLibSql, drugače PrismaPg);4 PrismaClient site → adapter (db.ts z ohranjenim LOG_LEVELS, local-setup, seed, seed-demo). **`timestampFormat: 'unixepoch-ms'`** — v6 (query engine) je shranjeval DateTime kot INTEGER (epoch ms), privzeti v7 adapter kot ISO8601 TEXT; na obstoječih bazah bi se mešala oba formata in SQLite `ORDER BY` razvršča NUMBER pred TEXT (demo-login bi izbral račun po naključju, veriga audit logov bi padla) — `unixepoch-ms` ohrani v6 format.
 - FLAGI: `--to-schema-datamodel` → `--to-schema` (ci.yml:80, drift-check, local-migrate F1/F2); `--from-url` → `--from-config-datasource` + DATABASE_URL v child env (drift-check runDiff); `--skip-generate` odstranjen iz ci.yml, .gitlab-ci.yml, demo-start, local-setup, selfhost-kit (v7 ga nima).
 - TESTI: mini shema v v183 brez `url = env` (v7 parser zavrne); v227 `bun -e` PrismaClient z adapterjem (2 mesta); pin-i v207×2 / v227 / v287 / v292 posodobljeni; `audit1516`/`audit1719` preživijo (substring brez flaga).
-- **TRANSAKCIJSKI DEADLOCK**: `lotGovernanceColumnsReady()` je med transakcijo klical globalni `db.$queryRawUnsafe` — libsql adapter deli ISTI client, zato je počakal na lastno transakcijo in padel čez Prisma default5000 ms ("expired transaction", waste POST →500). Popravek: funkcija sprejme opcionalen `exec` (tx) in `allocateBatchesTx` poda `tx`.
+- **TRANSAKCIJSKI DEADLOCK**: `lotGovernanceColumnsReady()` je med transakjo klical globalni `db.$queryRawUnsafe` — libsql adapter deli ISTI client, zato je počakal na lastno transakcijo in padel čez Prisma default5000 ms ("expired transaction", waste POST →500). Popravek: funkcija sprejme opcionalen `exec` (tx) in `allocateBatchesTx` poda `tx`.
 - ENGINE (offline db push): engine-relay workflow na arena veji (push-sprožilec — `workflow_dispatch` za ne-default vejo vrne404) → run SUCCESS → lokalni cache `~/.cache/prisma/master/d1b3f377…/schema-engine` + **`schema-engine.sha256` (64 hex brez newline — OBVEZNA, sicer `binaryNeedsToBeDownloaded` downloada)** → `db push` VERIFICIRAN ("Done in 8ms"); relay odstranjen (workflow pin test audit2324).
 - DEV.DB migracija:25 `AuditLog.timestamp` ISO-text → integer (ostanki prvega v7 runa PRED `unixepoch-ms` popravkom — mešani formati so lomili `orderBy timestamp desc` v verigi); backup `/tmp/dev.db.bak-prisma7`.
 - SECURITY-BOUNDARY: HIGH4 → **2** — `deepmerge-ts`8.0.2 in `effect`3.20.0 je prinesla nadgradnja na Prisma7 (`@prisma/config@7.10.1`); ostajata sprejeti `braces`3.0.3 in `node-forge`1.4.4 (oba brez novejšega popravka); needle besede v dependency-advisories testu OSTANEJO.
 - VAL: APP_VERSION 1.312.0 + compose; tests sweep `'1.311.1'`152 + `restaurantos:`71 + escaped `1\.311.1`15 + `Task ID`62 + val/je2 =300+2; zgodovinski `v1.311.1` komentarji (23) OSTANEJO; worklog id62 na `v1.312.0-prisma7-nadgradnja-x`.
-- VERIFIKACIJA: **6261 pass /0 fail**; tsc0; eslint0; check-secrets OK; check-schema-drift OK (142 modelov obe shemi).
-- PREOSTANE: nov pin test v3120 + cel suite + tsc + eslint → PR → CI → VPRAŠATI za merge.
+- VERIFIKACIJA: **6268 pass / 0 fail** (vključno z dodanim `tests/v3120-prisma7-pin.test.ts`), `tsc` 0, `eslint` 0, `check-secrets` OK, `check-schema-drift` OK (142 modelov obe shemi); PR #161 zlit po lastnikovem glasu.
 
 Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x
 Agent: glavni agent (Arena)

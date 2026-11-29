@@ -80,6 +80,24 @@ describe('Č1 — validateDockerfileContract', () => {
     const out = validateDockerfileContract(sneaky)
     expect(out.some((v) => v.includes('prepovedano «--https»'))).toBe(true)
   })
+
+  test('zavrača --skip-generate (Prisma 7 ga je odstranil iz db push)', () => {
+    const stale = [
+      'FROM oven/bun:1.4',
+      'ENV NODE_ENV=production RESTAURANTOS_LOCAL=1',
+      'RUN bun install --frozen-lockfile --ignore-scripts',
+      'RUN bun node_modules/prisma/build/index.js generate --schema prisma/schema.sqlite.prisma',
+      'ENV DATABASE_URL=file:/tmp/x.db',
+      'RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma --skip-generate',
+      'RUN bun node_modules/next/dist/bin/next build',
+      'EXPOSE 3000',
+      'HEALTHCHECK CMD true',
+      'USER bun',
+      'ENTRYPOINT /app/deploy/docker-entrypoint.sh',
+    ].join('\n')
+    const out = validateDockerfileContract(stale)
+    expect(out.some((v) => v.includes('prepovedano «--skip-generate»'))).toBe(true)
+  })
 })
 
 describe('Č1 — validateComposeContract', () => {

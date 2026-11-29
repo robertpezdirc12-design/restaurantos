@@ -1320,8 +1320,8 @@ describe('G. registri: TEST_PREFIXES, verzija, reasons enum, 0 DDL', () => {
     expect(TEST_PREFIXES).toContain('i10-')
   })
 
-  it('G2. APP_VERSION === 1.134.0', () => {
-    // verzijski register posodablja vsak val — zadnji: v1.133.0 (issue #71: 34 UX najdb — KDS izmena+alergeni, jezik vloge)
+  it('G2. APP_VERSION === 1.312.0', () => {
+    // verzijski register posodablja vsak val (izvirno v1.133.0, dvignjeno z vsakim valom)
     expect(APP_VERSION).toBe('1.312.0')
   })
 

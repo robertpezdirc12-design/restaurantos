@@ -46,7 +46,8 @@ describe('v287 Č2: pini (okoljska neodvisnost + CI pogodba)', () => {
   test('CI pogodba: tests job teče na sveži bazi BREZ semena (0 db:seed korakov v celem ci.yml)', () => {
     const ci = read('.github/workflows/ci.yml')
     expect(ci).toContain('DATABASE_URL: file:./db/ci-fresh.db')
-    expect(ci).toContain('bunx prisma db push --schema prisma/schema.sqlite.prisma')
+    expect(ci).toMatch(/^\s*run:\s*bunx prisma db push --schema prisma\/schema\.sqlite\.prisma\s*$/m)
+    expect(ci).not.toContain('--skip-generate')
     expect(ci).not.toContain('db:seed') // semenska vrstica v CI ne sme obstajati
   })
 

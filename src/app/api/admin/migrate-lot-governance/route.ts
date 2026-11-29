@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
+import { resetLotGovernanceProbe } from '@/lib/lot-governance'
 import { nid } from '@/lib/map'
 
 /**
@@ -84,6 +85,7 @@ export async function POST(req: NextRequest) {
   const normalized = await db.$executeRawUnsafe(
     `UPDATE "InventoryBatch" SET "status" = 'ACTIVE' WHERE "status" = 'active'`,
   )
+  resetLotGovernanceProbe()
 
   await db.auditLog
     .create({

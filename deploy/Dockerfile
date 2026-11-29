@@ -36,7 +36,7 @@ COPY next.config.ts tsconfig.json components.json postcss.config.mjs tailwind.co
 # ── 3. sqlite odjemalec + ograda za gradnjo (statične strani potrebujejo shemo) ──
 RUN bun node_modules/prisma/build/index.js generate --schema prisma/schema.sqlite.prisma
 ENV DATABASE_URL=file:/tmp/build-placeholder.db
-RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma --skip-generate
+RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma
 
 # ── 4. gradnja aplikacije (isti vzorec kot scripts/local-start.ts) ──
 RUN bun node_modules/next/dist/bin/next build
