@@ -106,6 +106,12 @@ describe('gapwave — shema: utmJson v OBEH shemah, brez tipiziranega dostopa', 
     expect(src).toContain('window.location.search')
     expect(src).toContain('sanitizeUtm')
     expect(src).toContain('utm')
+    // D (revizija DDL klika): prvi stik preživi reload brez ?utm_* —
+    // sessionStorage per token + obnova skozi isto sanitize pot (parseUtmJson);
+    // shranjeno zmaga (doktrina prvi stik, POROCILA §4).
+    expect(src).toContain('sessionStorage')
+    expect(src).toContain('ro_web_utm_')
+    expect(src).toContain('parseUtmJson')
   })
 })
 
@@ -187,6 +193,10 @@ describe('gapwave — sources API (viri + kampanje)', () => {
     // gumb z literalom CSV (brez novih i18n ključev), ime datoteke ASCII.
     expect(card).toContain('downloadCSV(`viri-kampanje_')
     expect(card).toContain('data-region="sources-csv"')
+    // E (revizija DDL klika): DDL namig tudi ob praznem obdobju (prej skrit
+    // znotraj orders>0) + content podnaslov pod ključem kampanje (0 novih i18n).
+    expect(card).toContain('data.totals.orders === 0 && !busy && !data.campaignsAvailable')
+    expect(card).toContain('block text-[11px]')
     const dash = read('src/app/dashboard/page.tsx')
     expect(dash).toContain('hasPerm(\'reports.sales\') && <SourcesCard />')
     const tabs = read('src/components/dashboard-tabs.tsx')
