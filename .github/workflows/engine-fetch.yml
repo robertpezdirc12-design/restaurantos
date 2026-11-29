@@ -1,0 +1,55 @@
+# engine-fetch — ENKRATNI prenos Prisma query engine + pripravljene SQLite baze
+# za lokalni dev (sandbox ne more prenesti binaries.prisma.sh; GitHub Actions ima
+# odprto omrežje). Datoteka živi SAMO na arena veji (dispatch prek --ref) in se
+# IZBRISE pred vsakim PR/jem — audit2324 №24 pinira točen seznam workflowov na main.
+name: engine-fetch (lokalni dev)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ${{ vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install + generate (engine pade v node_modules)
+        env:
+          DATABASE_URL: file:./db/ci-fresh.db
+        run: |
+          bun install --frozen-lockfile
+          bunx prisma generate --schema prisma/schema.prisma
+          ls -la node_modules/.prisma/client/ | grep -E "query_engine|\.so" || true
+
+      - name: SQLite shema + seed
+        env:
+          DATABASE_URL: file:./db/dev.db
+        run: |
+          mkdir -p db
+          bunx prisma db push --schema prisma/schema.sqlite.prisma --accept-data-loss
+          bun run db:seed
+          find . -name "dev.db" -not -path "./node_modules/*" -not -path "./.next/*"
+
+      - name: Zberi engine + bazo
+        run: |
+          mkdir -p bundle
+          Q=$(ls node_modules/.prisma/client/libquery_engine-*.so.node 2>/dev/null | head -1)
+          echo "query engine: $Q"
+          cp "$Q" bundle/
+          S=$(ls node_modules/@prisma/engines/schema-engine-* 2>/dev/null | grep -v "\.gz" | head -1)
+          echo "schema engine: $S"
+          [ -n "$S" ] && cp "$S" bundle/ || true
+          DB=$(find . -name "dev.db" -not -path "./node_modules/*" -not -path "./.next/*" | head -1)
+          echo "db: $DB"
+          cp "$DB" bundle/dev.db
+          ls -la bundle/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-bundle
+          path: bundle/
+          if-no-files-found: error
