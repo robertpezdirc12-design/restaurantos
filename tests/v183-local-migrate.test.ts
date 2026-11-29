@@ -1051,10 +1051,10 @@ describe('G — ukaz in dokumenta', () => {
     const shema = join(dir, 'mini.prisma')
     writeFileSync(
       shema,
-      // Prisma 7: shema ne sme več vsebovati `url = env(...)` — URL bere
-      // prisma.config.ts (default je DATABASE_URL iz child env, ki ga nastavi
-      // `--db`). Shema brez `url` je v7 veljavna; starejša z `url` bi padla
-      // v parserju in G8 ne bi mogel načrtovati.
+      // Prisma 7: shema ne sme več vsebovati `url = env(...)` — canonicalDdlFromSchema
+      // požene `prisma migrate diff --from-empty --to-schema`, ki uporabi prisma.config.ts
+      // (z fallback URL-jem) in se ne poveže z bazo `--db`. Shema brez `url` je v7
+      // veljavna; starejša z `url` bi padla v parserju in G8 ne bi mogel načrtovati.
       `generator client {\n  provider = "prisma-client-js"\n}\n\ndatasource db {\n  provider = "sqlite"\n}\n\nmodel Store {\n  id   String  @id\n  name String\n  note String?\n}\n`,
     )
 

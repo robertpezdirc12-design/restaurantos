@@ -16,11 +16,30 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
+export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = env.DATABASE_URL
+  const url = raw?.trim()
+  if (url) {
+    if (raw !== url) {
+      throw new Error('[db] DATABASE_URL ne sme vsebovati vodilnih ali končnih presledkov.')
+    }
+    return url
+  }
+  if (
+    env.NODE_ENV === 'production' &&
+    env.RESTAURANTOS_LOCAL !== '1' &&
+    env.NEXT_PHASE !== 'phase-production-build'
+  ) {
+    throw new Error('[db] DATABASE_URL mora biti nastavljen v oblačni produkciji.')
+  }
+  return 'file:./db/dev.db'
+}
+
 // Prisma 7: driver adapter je obvezen (glej ./prisma-adapter).
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
-    adapter: createPrismaAdapter(process.env.DATABASE_URL || 'file:./db/dev.db'),
+    adapter: createPrismaAdapter(resolveDatabaseUrl()),
     log: LOG_LEVELS,
   })
 
