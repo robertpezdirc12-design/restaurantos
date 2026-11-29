@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import { prevWindow, buildXzReport, avgPartySizeOf } from '@/lib/xz-report'
+import { recipeCostFromRows } from '@/lib/menu-engineering'
 import { salesByHour, type SalesHourSample } from '@/lib/sales-by-hour'
 import { laborByDay, laborByRole, laborPct, type LaborSample } from '@/lib/labor-cost'
 import { dayKeyOf } from '@/lib/sales-by-hour'
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
     const [recs, stornos, pays, waste, resRows, prevRecs] = await Promise.all([
       db.receipt.findMany({
         where: { createdAt: range, isStorno: false, ...locScope },
-        select: { subtotal: true, totalVat: true, discount: true, total: true, tip: true, vatBreakdown: true },
+        select: { orderId: true, subtotal: true, totalVat: true, discount: true, total: true, tip: true, vatBreakdown: true },
         take: 20000,
       }),
       db.receipt.findMany({
@@ -133,6 +134,59 @@ export async function GET(req: NextRequest) {
     const payMap = new Map<string, number>()
     for (const p of pays) payMap.set(p.type, r2((payMap.get(p.type) || 0) + num(p.amount)))
     const wasteTotal = waste.reduce((a, w) => a + num(w.totalCost), 0)
+    // GAPWAVE v1.311.0 — COGS PLAČANIH računov (PRIMERJAVA §42 »profit net of
+    // cost of goods«): theoretical strošek po TRENUTNIH receptih. recs = ista
+    // osnova PLAČANIH računov (isStorno:false) kot netSales — koherentno z
+    // food-cost varianco (brez snapshotov ob prodaji; glej docs/POROCILA-PRAVILA.md).
+    // Recepti se berejo po jedeh iz ne-voidanih prodanih postavk (chunked order
+    // id-ji, ker je recs do20k) → recipeCostFromRows (BOM) × prodana količina.
+    let cogs = 0
+    const receiptOrderIds = [...new Set(recs.map((r) => r.orderId))]
+    if (receiptOrderIds.length > 0) {
+      const qtyByItem = new Map<string, number>()
+      for (let i = 0; i < receiptOrderIds.length; i += 1000) {
+        const chunk = receiptOrderIds.slice(i, i + 1000)
+        const soldRows = await db.orderItem.findMany({
+          where: { orderId: { in: chunk }, voided: false },
+          select: { menuItemId: true, quantity: true },
+        })
+        for (const s of soldRows) qtyByItem.set(s.menuItemId, (qtyByItem.get(s.menuItemId) || 0) + Number(s.quantity))
+      }
+      const itemIds = [...qtyByItem.keys()]
+      if (itemIds.length > 0) {
+        const recipeRows = await db.recipeItem.findMany({
+          where: { menuItemId: { in: itemIds } },
+          select: {
+            menuItemId: true,
+            quantityPerServing: true,
+            yieldPercent: true,
+            parentRecipeItemId: true,
+            InventoryItem: { select: { costPerUnit: true } },
+          },
+        })
+        const byDish = new Map<string, typeof recipeRows>()
+        for (const r of recipeRows) {
+          const arr = byDish.get(r.menuItemId)
+          if (arr) arr.push(r)
+          else byDish.set(r.menuItemId, [r])
+        }
+        for (const [menuItemId, rows] of byDish) {
+          const qty = qtyByItem.get(menuItemId) || 0
+          if (!(qty > 0)) continue
+          // Klic na ENO jed — recipeCostFromRows sestavlja BOM zavoje po
+          // vrsticah; mešanje več jedi v enem klicu bi združilo njihove zavoje.
+          const perServing = recipeCostFromRows(
+            rows.map((r) => ({
+              quantityPerServing: r.quantityPerServing.toString(),
+              yieldPercent: r.yieldPercent.toString(),
+              parentRecipeItemId: r.parentRecipeItemId,
+              costPerUnit: r.InventoryItem.costPerUnit.toString(),
+            })),
+          )
+          cogs += r2(perServing * qty)
+        }
+      }
+    }
     // PRIMERJAVA §27 (v1.253.0) — ODPRTI RAČUNI (Square oktober 2026 »See open checks in
     // the Sales report«): naročila, ki ŠE NISO poravnana (gosti na mizah), so del dnevnega
     // prometa. Odprto = paidAt null + cancelledAt null + status ni paid/cancelled
@@ -183,6 +237,8 @@ export async function GET(req: NextRequest) {
       prevCovers: prevRecs._count,
       prevFrom: day(pw.from),
       prevTo: day(pw.to),
+      // GAPWAVE v1.311.0 — dobičkovnost (PRIMERJAVA §42)
+      cogs,
       // §27: aditivni blok odprtih računov (ob izklopu included:false + ničle)
       openChecks: {
         included: includeOpenChecks,
@@ -245,6 +301,12 @@ export async function GET(req: NextRequest) {
     L4.push(`St. računov (covers);${report.covers}`)
     L4.push(`Povprečni račun;${p2(report.avgCheck)}`)
     L4.push(`Povprečna velikost družbe;${report.avgPartySize}`)
+    // GAPWAVE v1.311.0 (PRIMERJAVA §42) — dobičkovnost na CSV-ju.
+    L4.push('')
+    L4.push('DOBIČKOVNOST (PRIMERJAVA §42)')
+    L4.push(`COGS (strošek prodanega, recepture);${p2(report.cogs)}`)
+    L4.push(`Dobiček (neto - COGS);${p2(report.profit)}`)
+    L4.push(`Marža (%);${report.marginPct === null ? '' : report.marginPct}`)
     L4.push('')
     L4.push(`PRIMERJAVA S PREJŠNJIM OBDOBJEM (${report.comparison.prevFrom} - ${report.comparison.prevTo})`)
     L4.push(`Neto prodaja prejšnje obdobje;${p2(report.comparison.prevNetSales)}`)

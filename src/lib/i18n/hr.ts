@@ -4725,6 +4725,32 @@ export const hr: Record<string, string> = {
   'noun.razveljavitvenPremik.2': 'poništavajuće obračunate premice',
   'noun.razveljavitvenPremik.34': 'poništavajuće obračunate premice',
   'noun.razveljavitvenPremik.n': 'poništavajuće obračunatih premica',
+
+  /* GAPWAVE v1.311.0 — izvori i kampanje (PRIMERJAVA §41) + X/Z rentabilnost (§42) */
+  'vir.title': 'Izvori i kampanje',
+  'vir.desc': 'Plaćene narudžbe po kanalu, tipu i UTM kampanjama prvog kontakta.',
+  'vir.orders': 'Narudžbi',
+  'vir.revenue': 'Prihod',
+  'vir.srcTitle': 'Po kanalu',
+  'vir.colSource': 'Kanal',
+  'vir.typeTitle': 'Po tipu narudžbe',
+  'vir.colType': 'Tip',
+  'vir.campaignsTitle': 'Kampanje (UTM)',
+  'vir.campaignsOff': 'Kampanje čekaju na DDL (Order.utmJson) — Shema migracije → gapwave-utm.',
+  'vir.noCampaigns': 'Nema UTM kampanja u razdoblju (prvi kontakt preko web portala).',
+  'vir.empty': 'Nema plaćenih narudžbi u razdoblju.',
+  'vir.campaign': 'Kampanja',
+  'vir.src.pos': 'POS',
+  'vir.src.qr': 'QR kodovi',
+  'vir.src.kiosk': 'Kiosk',
+  'vir.src.web': 'Web portal',
+  'vir.src.delivery': 'Dostava',
+  'acct.xzMarginTitle': 'Rentabilnost',
+  'acct.xzCogs': 'COGS (trošak prodanog)',
+  'acct.xzProfit': 'Dobit (neto − COGS)',
+  'acct.xzMargin': 'Marža',
+  'acct.xzCogsBasis': 'Osnova: trenutni recepti (theoretical, bez snapshotova pri prodaji).',
+  'mig.gapwaveUtm.desc': 'Order.utmJson — UTM prvi kontakt (web portal): jedan JSON stupac; omogućuje kampanje u izvorima i CSV.',
 }
 
 export type DictionaryHr = typeof hr

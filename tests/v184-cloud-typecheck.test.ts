@@ -453,7 +453,7 @@ describe('D — invarianta obnove klientov', () => {
 })
 
 describe('E — dokumentacija in popravek dnevnika', () => {
-  // v1.310.0: glava dnevnika = aktivni del + arhiv (delitev po v1.305.0);
+  // v1.311.0: glava dnevnika = aktivni del + arhiv (delitev po v1.305.0);
   // 'Task ID: v1.183.0' in izmerjeni nizi (_npx,40268 ms) so v arhivu.
   const dnevnik = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
   const glava = dnevnik.slice(0, dnevnik.indexOf('Task ID: v1.183.0'))
@@ -502,6 +502,6 @@ describe('E — dokumentacija in popravek dnevnika', () => {
   })
 
   it('E5 izdaja je v kodi, ne samo v dokumentu', () => {
-    expect(readFileSync('src/lib/version.ts', 'utf8')).toMatch(/'1\.310.0'/)
+    expect(readFileSync('src/lib/version.ts', 'utf8')).toMatch(/'1\.311.0'/)
   })
 })

@@ -1580,3 +1580,176 @@ export function TempoInsightsCard() {
     </Card>
   )
 }
+
+/* ─────────────── GAPWAVE v1.311.0 — VIRI IN KAMPANJE (sources) ───────────────
+   PRIMERJAVA §41 (POSitive »By source: dine-in, takeaway, website, aggregator —
+   with campaign UTM tags«): plačana naročila po kanalu (orderSource), tipu
+   (type) in UTM kampanjah prvega stika (Order.utmJson — DDL). Vir:
+   GET /api/reports/sources (ista osnova paid_at kot food-cost); kampanje so
+   graceful prazne dokler lastik ne klikne /api/admin/migrate-utm. */
+
+interface VirRow { source: string; orders: number; total: number }
+interface VirTypeRow { type: string; orders: number; total: number }
+interface VirCampaignRow { key: string; source: string; medium: string; campaign: string; content: string; orders: number; total: number }
+interface VirResp {
+  from: string
+  to: string
+  generatedAt: string
+  totals: { orders: number; total: number }
+  bySource: VirRow[]
+  byType: VirTypeRow[]
+  byCampaign: VirCampaignRow[]
+  campaignsAvailable: boolean
+}
+
+const VIR_SOURCES = ['pos', 'qr', 'kiosk', 'web', 'delivery']
+const VIR_TYPES: Record<string, string> = {
+  'dine-in': 'order.type.DINE_IN',
+  takeaway: 'order.type.TAKEAWAY',
+  delivery: 'order.type.DELIVERY',
+}
+
+export function SourcesCard() {
+  const { t } = useI18n()
+  const [days, setDays] = useState<'7' | '30' | '90'>('30')
+  const [data, setData] = useState<VirResp | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      setBusy(true)
+      setErr('')
+      try {
+        const to = new Date()
+        const from = new Date(Date.now() - (Number(days) - 1) * 24 * 60 * 60 * 1000)
+        const fmt = (d: Date) => d.toISOString().slice(0, 10)
+        const d = await api<VirResp>(`/api/reports/sources?from=${fmt(from)}&to=${fmt(to)}`)
+        if (alive) setData(d)
+      } catch (e) {
+        if (alive) setErr(String((e as Error).message || e))
+      } finally {
+        if (alive) setBusy(false)
+      }
+    })()
+    return () => { alive = false }
+  }, [days, reload])
+
+  const srcLabel = (s: string) => (VIR_SOURCES.includes(s) ? t(`vir.src.${s}`) : s)
+  const typeLabel = (ty: string) => (VIR_TYPES[ty] ? t(VIR_TYPES[ty]) : ty)
+
+  return (
+    <Card data-region="sources-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-1.5"><Gauge className="w-4 h-4" /> {t('vir.title')}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-stone-500">{t('vir.desc')}</p>
+          <div className="flex items-center gap-2">
+            <Select value={days} onValueChange={(v) => setDays(v as '7' | '30' | '90')}>
+              <SelectTrigger className="h-8 w-28" aria-label={t('me.period')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="7">{t('sp.days7')}</SelectItem>
+                <SelectItem value="30">{t('me.days30')}</SelectItem>
+                <SelectItem value="90">{t('me.days90')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => setReload((x) => x + 1)} aria-label={t('common.refresh')}>
+              {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
+        {!err && data && data.totals.orders === 0 && !busy && <p className="text-sm text-stone-500">{t('vir.empty')}</p>}
+
+        {data && data.totals.orders > 0 && (
+          <>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <div>
+                <p className="text-xs text-stone-500">{t('vir.orders')}</p>
+                <p className="text-lg font-bold tabular-nums">{data.totals.orders}</p>
+              </div>
+              <div>
+                <p className="text-xs text-stone-500">{t('vir.revenue')}</p>
+                <p className="text-lg font-bold tabular-nums">{fmtEUR(data.totals.total)}</p>
+              </div>
+            </div>
+
+            <section>
+              <h3 className="text-sm font-semibold mb-1">{t('vir.srcTitle')}</h3>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs text-stone-500">
+                    <th className="py-1.5 pr-2 font-medium">{t('vir.colSource')}</th>
+                    <th className="py-1.5 pr-2 font-medium text-right">{t('vir.orders')}</th>
+                    <th className="py-1.5 pr-2 font-medium text-right">{t('vir.revenue')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.bySource.map((r) => (
+                    <tr key={r.source} data-region="vir-source-row" className="border-b border-stone-100 last:border-0">
+                      <td className="py-1.5 pr-2 font-medium">{srcLabel(r.source)}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{r.orders}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEUR(r.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+
+            <section>
+              <h3 className="text-sm font-semibold mb-1">{t('vir.typeTitle')}</h3>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs text-stone-500">
+                    <th className="py-1.5 pr-2 font-medium">{t('vir.colType')}</th>
+                    <th className="py-1.5 pr-2 font-medium text-right">{t('vir.orders')}</th>
+                    <th className="py-1.5 pr-2 font-medium text-right">{t('vir.revenue')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.byType.map((r) => (
+                    <tr key={r.type} data-region="vir-type-row" className="border-b border-stone-100 last:border-0">
+                      <td className="py-1.5 pr-2 font-medium">{typeLabel(r.type)}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{r.orders}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEUR(r.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+
+            <section>
+              <h3 className="text-sm font-semibold mb-1">{t('vir.campaignsTitle')}</h3>
+              {!data.campaignsAvailable && <p className="text-xs text-stone-500">{t('vir.campaignsOff')}</p>}
+              {data.campaignsAvailable && data.byCampaign.length === 0 && <p className="text-xs text-stone-500">{t('vir.noCampaigns')}</p>}
+              {data.campaignsAvailable && data.byCampaign.length > 0 && (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs text-stone-500">
+                      <th className="py-1.5 pr-2 font-medium">{t('vir.campaign')}</th>
+                      <th className="py-1.5 pr-2 font-medium text-right">{t('vir.orders')}</th>
+                      <th className="py-1.5 pr-2 font-medium text-right">{t('vir.revenue')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.byCampaign.map((r) => (
+                      <tr key={r.key} data-region="vir-campaign-row" className="border-b border-stone-100 last:border-0">
+                        <td className="py-1.5 pr-2 font-medium" title={r.content || undefined}>{r.key}</td>
+                        <td className="py-1.5 pr-2 text-right tabular-nums">{r.orders}</td>
+                        <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEUR(r.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

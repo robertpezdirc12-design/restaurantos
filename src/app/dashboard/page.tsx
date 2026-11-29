@@ -131,7 +131,7 @@ import { composeItemNote } from '@/lib/preset-notes'
 import { AllergenDialog } from '@/components/allergen-dialog'
 import { ALLERGEN_CODES, allergenLabel, type AllergenCode, type AllergenLocale } from '@/lib/allergen-catalog'
 import {
-  InventoryTab, ShiftsTab, HaccpTab, OpravilaTab, ExpensesTab, LoyaltyTab, FeedbackTab, JobsCard, SettingsEditor, DevicesCard, DeliveryTab, AccountingExportCard, GlJournalCard, NapitnineTab, NabavaTab, DarilneKarticeTab, OdpadTab, CakalnaListaTab, DelovniCasTab, OdpiralniCasTab, DiscountsTab, IntegracijeTab, EnterpriseTab, StaffScheduleTab, MenuEngineeringTab, FoodCostVarianceCard, PourCostCard, ExceptionsReportCard, KdsStatsSection, NotificationsCard, SalesByHourCard, LaborCostCard, LaborCoverageCard, LaborForecastCard, AiInsightsCard, UpsellCard, DisplayPromosCard, MfaCard, ReservationWidgetCard, ReservationPacingCard, ReservationCombosCard, WebPortalCard, ManagerCallsCard, ManagerCallSettingsCard, PrepStationsCard, EquipmentCard, DocumentsCard, LabelRulesCard, PayrollTab, TransfersTab, CrmTab, AccountingPortalCard, MenuModifiersCard, PresetNotesCard, StaffPerformanceCard, SavedViewsCard, TempoInsightsCard, RevenueCentersCard,
+  InventoryTab, ShiftsTab, HaccpTab, OpravilaTab, ExpensesTab, LoyaltyTab, FeedbackTab, JobsCard, SettingsEditor, DevicesCard, DeliveryTab, AccountingExportCard, GlJournalCard, NapitnineTab, NabavaTab, DarilneKarticeTab, OdpadTab, CakalnaListaTab, DelovniCasTab, OdpiralniCasTab, DiscountsTab, IntegracijeTab, EnterpriseTab, StaffScheduleTab, MenuEngineeringTab, FoodCostVarianceCard, PourCostCard, ExceptionsReportCard, KdsStatsSection, NotificationsCard, SalesByHourCard, LaborCostCard, LaborCoverageCard, LaborForecastCard, AiInsightsCard, UpsellCard, DisplayPromosCard, MfaCard, ReservationWidgetCard, ReservationPacingCard, ReservationCombosCard, WebPortalCard, ManagerCallsCard, ManagerCallSettingsCard, PrepStationsCard, EquipmentCard, DocumentsCard, LabelRulesCard, PayrollTab, TransfersTab, CrmTab, AccountingPortalCard, MenuModifiersCard, PresetNotesCard, StaffPerformanceCard, SourcesCard, SavedViewsCard, TempoInsightsCard, RevenueCentersCard,
   type InventoryT, type ShiftT, type FinancialT, type HaccpT, type ExpenseT, type LoyaltyT,
   type SupplierT, type RecipeT, type FeedbackT, type JobT, type SettingsT, type DeviceT,
   type DeliveryOrderT, type DeliveryZoneT, type PlatformIntegrationT,
@@ -3990,6 +3990,11 @@ function DashboardInner() {
                 naročila, prihodek, povprečje, napitnine, delež; lazy fetch,
                 ista pravica kot ostala prodajna poročila (reports.sales). */}
             {hasPerm('reports.sales') && <StaffPerformanceCard />}
+            {/* GAPWAVE v1.311.0 (PRIMERJAVA §41 — »by source with campaign UTM
+                tags«): viri naročil (orderSource/type) + UTM kampanje prvega
+                stika — lazy fetch, ista pravica reports.sales; kampanje so
+                graceful prazne dokler DDL /api/admin/migrate-utm ni kliknjen. */}
+            {hasPerm('reports.sales') && <SourcesCard />}
             {/* v1.250.0 (PRIMERJAVA §24 — TEMPO INSIGHTS VAL; Lightspeed junij
                 2026 Tempo »service insights«): mize z največ praznim časom +
                 najdaljše servisne luknje — lazy fetch, ista pravica kot ostala

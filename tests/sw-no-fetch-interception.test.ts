@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * v1.310.0 (druga revizija) — fetch interceptiranje je BRIŠELO iz sw.js.
+ * v1.311.0 (druga revizija) — fetch interceptiranje je BRIŠELO iz sw.js.
  *
  * Zgodovina:
  *  1. original: e.respondWith(fetch(e.request)) brez catch-a →
@@ -28,7 +28,7 @@ import { join } from 'node:path'
 
 const SW = readFileSync(join(import.meta.dir, '..', 'public', 'sw.js'), 'utf-8')
 
-describe('sw.js — brez fetch interceptiranja (v1.310.0 revizija2)', () => {
+describe('sw.js — brez fetch interceptiranja (v1.311.0 revizija2)', () => {
   test('A: NI fetch handlerja NI respondWith — navigacije obdela brskalnik', () => {
     expect(SW).not.toContain("addEventListener('fetch'")
     expect(SW).not.toContain('respondWith')

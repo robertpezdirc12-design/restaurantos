@@ -51,7 +51,7 @@ const BESEDILNE_KONCENICE = new Set([
 ])
 
 /** Datumirani revizijski zapisniki: zgodovina, ki sme obdržati stari zapis. */
-// v1.310.0: ARHIV — worklog-ARCHIVE.md je del datumirane zgodovine: preskočen
+// v1.311.0: ARHIV — worklog-ARCHIVE.md je del datumirane zgodovine: preskočen
 // mora biti TUDI površinski test (vsebuje stare nize) in štet z njim.
 const ZGODOVINA = ['worklog.md', 'worklog-ARCHIVE.md', 'DEPLOYMENT-STATUS.md', 'RECOVERY-REPORT.md']
 
@@ -209,7 +209,7 @@ describe('v1.180.1 §B — kanonični nizi so pripeti, ne naključno prisotni', 
 describe('v1.180.1 §C — zgodovina ostane nedotaknjena (in to je vezano, ne naključje)', () => {
   test('datumirani zapisniki še vedno vsebujejo takratni zapis', () => {
     for (const rel of ZGODOVINA) {
-      // v1.310.0: worklog je razdeljen (aktivni del + ARCHIVE) — „takratni zapis"
+      // v1.311.0: worklog je razdeljen (aktivni del + ARCHIVE) — „takratni zapis"
       // živi v arhivu; sestavek obeh delov je izvorna vsebina.
       const besedilo = rel.startsWith('worklog')
         ? ber('worklog.md') + ber('worklog-ARCHIVE.md')
@@ -222,14 +222,14 @@ describe('v1.180.1 §C — zgodovina ostane nedotaknjena (in to je vezano, ne na
     // Ob nastanku tega testa je imel `worklog.md` devet vrstic s starim zapisom,
     // danes jih je deset (točno število veže §D). Številka pade, če jih nekdo
     // "očisti" — sicer se izniči tudi dokaz, kje in kdaj je bila napaka.
-    // v1.310.0: delitev (aktivni + ARCHIVE) — vrstice starega zapisa so v arhivu;
+    // v1.311.0: delitev (aktivni + ARCHIVE) — vrstice starega zapisa so v arhivu;
     // sestavek obeh delov je izvorni dnevnik, število zato ostane ≥9.
     const vrstice = (ber('worklog.md') + ber('worklog-ARCHIVE.md')).split('\n').filter((v) => STARI.test(v))
     expect(vrstice.length).toBeGreaterThanOrEqual(9)
   })
 
   test('nov blok o tej izdaji v worklog.md dokumentira odločitev', () => {
-    // v1.310.0: zapis v1.180.1 je v arhivskem delu — beremo oba dela dnevnika.
+    // v1.311.0: zapis v1.180.1 je v arhivskem delu — beremo oba dela dnevnika.
     const w = ber('worklog.md') + ber('worklog-ARCHIVE.md')
     expect(w.split('\n').some((v) => v.includes('v1.180.1'))).toBe(true)
     expect(w.split('\n').some((v) => v.includes(KANON) && v.includes('ime izdelka'))).toBe(true)
@@ -244,7 +244,7 @@ describe('v1.180.1 §D — pozitivna kontrola bralnika (brez nje §A ne pomeni n
     // po vrsticah: worklog.md 10, DEPLOYMENT-STATUS.md 1, RECOVERY-REPORT.md 3.
     const zadetki = najdiStari(ZGODOVINA)
     expect(zadetki.length).toBe(14)
-    // v1.310.0: 'worklog' (brez '.md:') — zdaj zajema worklog.md IN
+    // v1.311.0: 'worklog' (brez '.md:') — zdaj zajema worklog.md IN
     // worklog-ARCHIVE.md; vsota je nespremenjena (vsebina je samo razdeljena).
     expect(zadetki.filter((z) => z.startsWith('worklog')).length).toBe(10)
     expect(zadetki.filter((z) => z.startsWith('DEPLOYMENT-STATUS.md:')).length).toBe(1)

@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { APP_VERSION } from '@/lib/version'
 
 /**
- * POSITIVE-PARITY — val v1.310.0
+ * POSITIVE-PARITY — val v1.311.0
  *
  * Val »kaj nam manjka vse« (iz primerjave s Pro-Positive) uveljavlja:
- * 1. verzijo1.310.0 (vsak nov ključ mora iti v verzioniranem valu),
+ * 1. verzijo1.311.0 (vsak nov ključ mora iti v verzioniranem valu),
  * 2.15-s luč naročil (LAMP_MS),
  * 3. OCR dobavnice (tesseract.js),
  * 4. jezikovni preklop SL|HR|EN|DE|IT,
@@ -20,9 +20,9 @@ import { APP_VERSION } from '@/lib/version'
 const root = join(import.meta.dir, '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf-8')
 
-describe('val1.310.0 — verzija', () => {
-  test('APP_VERSION je1.310.0', () => {
-    expect(APP_VERSION).toBe('1.310.0')
+describe('val1.311.0 — verzija', () => {
+  test('APP_VERSION je1.311.0', () => {
+    expect(APP_VERSION).toBe('1.311.0')
   })
 })
 

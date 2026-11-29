@@ -686,6 +686,15 @@ export function isCrmCampaignsStatement(stmt: string): boolean {
   return /^(CREATE\s+TABLE|CREATE\s+(UNIQUE\s+)?INDEX|CREATE\s+INDEX|ALTER\s+TABLE)\b/i.test(stmt)
 }
 
+/** GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): Order.utmJson (1 aditivni stolpec). */
+export function isUtmStatement(stmt: string): boolean {
+  const m = /^ALTER\s+TABLE\s+"Order"\s+([\s\S]+)$/i.exec(stmt)
+  if (!m) return false
+  const clauses = m[1].split(',').map((c) => c.trim()).filter(Boolean)
+  if (clauses.length === 0) return false
+  return clauses.every((c) => /^ADD\s+COLUMN\s+"utmJson"\b/i.test(c))
+}
+
 /** Register znanih, dokumentiranih pending driftov. Novi vnosi dodajaj tukaj. */
 export const KNOWN_DRIFTS: KnownDrift[] = [
   {
@@ -1219,6 +1228,22 @@ export const KNOWN_DRIFTS: KnownDrift[] = [
       'tipizirana poizvedba stolpca ne uporablja (raw SQL + probe, ' +
       'src/lib/job-tip-points.ts).',
     matches: isJobTipPointsStatement,
+  },
+  {
+    id: 'gapwave-utm',
+    reason:
+      'UTM kampanje (GAPWAVE v1.311.0, PRIMERJAVA — »by source with campaign UTM ' +
+      'tags«) — 1 aditivni stolpec na Order (utmJson TEXT NOT NULL DEFAULT ' +
+      "'{}' — JSON niz prvega stika oglaševalske kampanje za spletna naročila): '" +
+      'produkcija čaka DDL korak — admin ruta /api/admin/migrate-utm (konzola ' +
+      'Enterprise → Shema migracije → en klik). Dvosmerna faza (kot ' +
+      'receipt-display-policy): po DDL in pred uskladitvijo main sheme diff ' +
+      'generira DROP COLUMN. Do DDL web-portal create deluje brez atribucije ' +
+      '(best-effort UPDATE po create zgrabi unknown-column in tiho odpade), ' +
+      'poročilo »Viri in kampanje« kaže samo orderSource. Nobena tipizirana ' +
+      'poizvedba stolpca ne uporablja (raw SQL + probe, ' +
+      'src/lib/schema-migrations.ts → gapwave-utm).',
+    matches: isUtmStatement,
   },
 ]
 

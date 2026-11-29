@@ -657,6 +657,18 @@ export const SCHEMA_MIGRATIONS: SchemaMigration[] = [
     endpoint: '/api/admin/migrate-job-tip-points',
     probe: () => columnExists('Job', 'tipPoints'),
   },
+  {
+    // GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): Order.utmJson (JSON niz
+    // prvega stika oglaševalske kampanje za spletna naročila; web-portal /s
+    // pošlje utm_* parametre, strežnik sanitizira in zapiše po ustvarjenem
+    // naročilu). Do DDL: create deluje brez atribucije (best-effort UPDATE
+    // zgrabi unknown-column), poročilo »Viri in kampanje« kaže samo orderSource.
+    // Raw SQL + probe (vzorec job-tip-points).
+    id: 'gapwave-utm',
+    descKey: 'mig.gapwaveUtm.desc',
+    endpoint: '/api/admin/migrate-utm',
+    probe: () => columnExists('Order', 'utmJson'),
+  },
 ]
 
 /* ───────────────────────── status ───────────────────────── */

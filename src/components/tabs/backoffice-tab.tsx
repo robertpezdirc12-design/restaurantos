@@ -591,6 +591,11 @@ interface XzPreviewT {
   openChecks?: { included: boolean; count: number; gross: number; net: number; vat: number; rows: { orderNumber: number | null; tableNumber: number | null; type: string; total: number; createdAt: string }[] }
   grossWithOpen?: number
   netWithOpen?: number
+  /** GAPWAVE v1.311.0 (PRIMERJAVA §42) — dobičkovnost (starejši odgovori brez
+   *  polj so defenzivno nevidni, kot §27 openChecks). */
+  cogs?: number
+  profit?: number
+  marginPct?: number | null
 }
 
 const Row = ({ label, value, sub }: { label: string; value: string; sub?: boolean }) => (
@@ -780,6 +785,18 @@ export function AccountingExportCard() {
                 <Row label={t('acct.xzVoidedTotal')} value={fmtEUR(xzPreview.voidedTotal)} />
                 <Row label={t('acct.xzWaste')} value={fmtEUR(xzPreview.wasteTotal)} />
               </div>
+              {/* GAPWAVE v1.311.0 (PRIMERJAVA §42 »profit net of cost of goods«) —
+                  COGS (theoretical po trenutnih receptih, brez snapshotov) +
+                  dobiček/marža; starejši odgovori brez polj ostanejo brez bloka. */}
+              {typeof xzPreview.cogs === 'number' && (
+                <div className="space-y-1 rounded-md border border-emerald-200 bg-emerald-50 p-2.5" data-region="xz-margin-block">
+                  <p className="text-xs font-semibold text-emerald-800">{t('acct.xzMarginTitle')}</p>
+                  <Row label={t('acct.xzCogs')} value={fmtEUR(xzPreview.cogs)} />
+                  <Row label={t('acct.xzProfit')} value={fmtEUR(xzPreview.profit ?? 0)} />
+                  <Row label={t('acct.xzMargin')} value={xzPreview.marginPct == null ? '—' : `${xzPreview.marginPct} %`} />
+                  <p className="text-[11px] text-emerald-700">{t('acct.xzCogsBasis')}</p>
+                </div>
+              )}
               {/* PRIMERJAVA §27 (v1.253.0) — ODPRTI RAČUNI (Square oktober 2026): jantrobni
                   banner + aditivni blok; obstoječe vrstice zgoraj ostanejo izključno
                   poravnane. Vsota z odprtimi = poudarjena številka dnevnega prometa. */}

@@ -34,7 +34,7 @@ import { hr } from '../src/lib/i18n/hr'
  *    range ni podprt; bun engines pri installu tudi lokalno NE enforca —
  *    preizkušeno na rezervi 1.3.14, install zelen — torej ni bil zaščita,
  *    ampak tiha past), Dockerfile oven/bun:1.4, LOKALNI-ZAGON veriga vrstica
- *  · Ž · REGISTRI: verzija 1.280.0, worklog vrh Task ID, i18n 4347/4347
+ *  · Ž · REGISTRI: verzija 1.280.0, worklog vrh Task ID, i18n 4371/4371
  *    (0 sprememb — val brez UI), 0 DDL (shema nedotaknjena), AUDIT števec
  */
 
@@ -119,21 +119,21 @@ describe('v280 Č2: pini verige bun po vseh nosilcih', () => {
 
 describe('v280 Ž: registri', () => {
   test('verzija 1.280.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.310.0')
+    expect(APP_VERSION).toBe('1.311.0')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.310.0')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.310.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
   })
 
-  test('i18n 4347/4347 nespremenjeno (val brez UI — 0 novih ključev)', () => {
-    expect(Object.keys(sl).length).toBe(4347)
-    expect(Object.keys(hr).length).toBe(4347)
+  test('i18n 4371/4371 nespremenjeno (val brez UI — 0 novih ključev)', () => {
+    expect(Object.keys(sl).length).toBe(4371)
+    expect(Object.keys(hr).length).toBe(4371)
   })
 
   test('0 DDL: shema nedotaknjena (val je runtime/veriga — brez modelov, brez stolpcev)', () => {

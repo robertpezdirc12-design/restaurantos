@@ -56,6 +56,15 @@ export interface XzReport {
   grossWithOpen: number
   /** netSales + openChecks.net (ob izklopu = netSales) */
   netWithOpen: number
+  /** GAPWAVE v1.311.0 (PRIMERJAVA §42 »profit net of cost of goods«) — COGS
+   * obdobja: theoretical strošek prodanega po TRENUTNIH receptih
+   * (recipe_basis_current — enaka osnova in omejitev kot food-cost varianca,
+   * brez snapshotov ob prodaji; glej docs/POROCILA-PRAVILA.md). */
+  cogs: number
+  /** netSales − cogs */
+  profit: number
+  /** profit / netSales ×100 (1 decimal); null ko ni netSales — brez lažnega ∞ */
+  marginPct: number | null
 }
 
 /** Vrstica odprtega naročila za UI seznam (miza/brez mize, vrsta, znesek, kdaj odprto). */
@@ -138,6 +147,8 @@ export function buildXzReport(input: {
   prevTo: string
   /** PRIMERJAVA §27 (v1.253.0) — neobvezno: odprti računi (privzeto IZKLOP → ničle). */
   openChecks?: Partial<XzOpenChecks> | null
+  /** GAPWAVE v1.311.0 — neobvezno: COGS obdobja (privzeto0 → dobiček = neto). */
+  cogs?: number | null
 }): XzReport {
   const vatTotal = r2(input.vatByRate.reduce((a, v) => a + v.amount, 0))
   // §27: defenzivna normalizacija — manjkajoči/nesmiselni vhodi se spognejo v ničle,
@@ -159,6 +170,11 @@ export function buildXzReport(input: {
     : []
   const grossSales = r2(input.grossSales)
   const netSales = r2(input.netSales)
+  // GAPWAVE v1.311.0 — dobičkovnost: COGS je lahko manjši od0 samo pri
+  // negativnih vhodih (defenzivno1=0 kot num2); marža null brez netSales.
+  const cogs = r2(Math.max(0, num2(input.cogs)))
+  const profit = r2(netSales - cogs)
+  const marginPct = netSales > 0 ? r1((profit / netSales) * 100) : null
   return {
     from: input.from,
     to: input.to,
@@ -186,6 +202,9 @@ export function buildXzReport(input: {
     openChecks: { included: ocIncluded, count: ocCount, gross: ocGross, net: ocNet, vat: ocVat, rows: ocRows },
     grossWithOpen: r2(grossSales + ocGross),
     netWithOpen: r2(netSales + ocNet),
+    cogs,
+    profit,
+    marginPct,
   }
 }
 
