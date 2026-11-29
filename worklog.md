@@ -5,6 +5,17 @@
 
 ---
 
+Task ID: v1.310.0-nadzorni-val-stabilnosti-x-pospushna-verifikacija
+Agent: glavni agent (Arena)
+Task: Pospushna verifikacija vala1.310.0 v živo — obvezni dokaz implementacijskega vnosa po mergeju PR #152.
+
+Work Log:
+- MERGE: PR #152 ZLIT (ded3be5,2026-11-29T11:13:44Z, --merge po lastnikovem glasu); PR CI =5/5 SUCCESS (tests3m31s, typecheck-prod, neon-smoke, sync, Vercel preview) + dispatch46255745361 SUCCESS.
+- MAIN CI po mergeju: run46256199316 SUCCESS (tests4m41s, typecheck-prod44s, neon-smoke33s; samo KNOWN drift exception-reasons —0 nepričakovanih).
+- VERCEL PROD: dpl_ByChTF9TkAT7dHw6oY19wfcyafQb READY + PROMOTED na ded3be5 (turbopack, githubDeployment1); kanalična domena restaurantos-theta.vercel.app (restaurantos.app + www čakata na DNS TXT — lastniško).
+- ŽIVO: GET /demo služi stran (SSR +5-jezikovni preklop SLHR EN DE IT + vseh12 guest.demo.* nizov + CTA); GET /api/auth/demo-login → {"enabled":true,"expiresAt":null} — vrata odprta BREZ roka (sedanja lastnikova odločitev, Issue #7 opozorilo v logih).
+- PREOSTANE (nespremenjeno): lokalni Google A/B (placeholder secret), owner checklist (ghp_2Di4 revoke, Buildkite, VERCEL_TOKEN_B64, teme, Upstash+DNS TXT); chat-prevod in offline pay izločena.
+
 Task ID: v1.310.0-nadzorni-val-stabilnosti-x-pariteta-5-jezikov-luc-ocr-demo
 Agent: glavni agent (Arena)
 Task: Val »kaj nam manjka vse« (primerjava Pro-Positive → avtorizacija lastnika):15-s luč naročil, OCR dobavnice, javna demo stran /demo,5-jezikovni preklop in verzioniran i18n val.
