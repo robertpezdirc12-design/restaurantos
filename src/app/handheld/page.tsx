@@ -26,7 +26,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
-import { api, fmtEUR, getToken, getUser, isConflictError } from '@/lib/client'
+import { ApiError, api, fmtEUR, getToken, getUser, isConflictError } from '@/lib/client'
 import { flushQueue, isNetworkError, newOperationId, subscribeQueue, tryEnqueueOp } from '@/lib/offline-queue'
 import { menuRefreshDue } from '@/lib/poll-plan'
 import { processTerminalPayment } from '@/lib/devices/terminal'
@@ -399,15 +399,26 @@ function HandheldInner() {
     } finally { setPaying(false) }
   }
 
-  /** 409 val: ob konfliktu v pogledu računa osveži mize/naročila; če naročila ni več, resetira račun in vrne na mize. */
+  /** 409 val: ob konfliktu v pogledu računa osveži mize/naročila, račun in plačilne povezave; če naročila ni več, resetira račun in vrne na mize. */
   async function recoverBillConflict() {
+    const clearBillView = () => {
+      setBill(null); setPlinks(null); setPlinkPhones({}); setPlinkPhone(''); setPlinkSplit(1)
+      setSelTableId(null); setView('tables')
+    }
     try {
       const fresh = await load(true)
       const tb = fresh.tables.find((x) => x.id === selTableId)
       const ord = tb?.activeOrder ? fresh.orders.find((o) => o.id === tb.activeOrder!.id) : null
       if (!ord) {
-        setBill(null); setPlinks(null); setPlinkPhones({}); setPlinkPhone(''); setPlinkSplit(1)
-        setSelTableId(null); setView('tables')
+        clearBillView()
+        return
+      }
+      setPlinks(null); setPlinkPhones({}); setPlinkPhone(''); setPlinkSplit(1)
+      try {
+        const b = await api<{ bill: BillT }>(`/api/orders/${ord.id}/bill`)
+        setBill(b.bill)
+      } catch (billErr) {
+        if (isConflictError(billErr) || (billErr instanceof ApiError && billErr.status === 404)) clearBillView()
       }
     } catch { /* 401/offline */ }
   }

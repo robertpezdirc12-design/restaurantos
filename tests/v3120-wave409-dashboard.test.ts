@@ -234,8 +234,19 @@ describe('1. Klient ApiError + 409 razločevanje od offline napak', () => {
       } catch (e) {
         caught = e
       }
-      expect(caught).toBeInstanceOf(Error)
+      expect(caught).toBeInstanceOf(SyntaxError)
       expect(caught).not.toBeInstanceOf(ApiError)
+    } finally {
+      globalThis.fetch = origFetch
+    }
+  })
+
+  test('api() ob 204 No Content brez JSON telesa ne vrže SyntaxError', async () => {
+    const origFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch
+    try {
+      const data = await api('/api/test')
+      expect(data).toEqual({})
     } finally {
       globalThis.fetch = origFetch
     }

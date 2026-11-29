@@ -65,7 +65,7 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
   try {
     raw = await res.json()
   } catch (err) {
-    if (res.ok) throw err
+    if (res.ok && res.status !== 204 && res.status !== 205) throw err
     raw = {}
   }
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
