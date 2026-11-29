@@ -314,21 +314,21 @@ describe('v285 Č3: centralni sweep s 137 predponami (živi ostanki → 0 + varn
 
 describe('v285 Ž: registri', () => {
   test('verzija 1.311.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
   })
 
-  test('i18n nedotaknjen: 4371/4371 (0 novih ključev — val brez UI)', () => {
-    expect(Object.keys(sl).length).toBe(4371)
-    expect(Object.keys(hr).length).toBe(4371)
+  test('i18n nedotaknjen: 4384/4384 (0 novih ključev — val brez UI)', () => {
+    expect(Object.keys(sl).length).toBe(4384)
+    expect(Object.keys(hr).length).toBe(4384)
   })
 
   test('0 DDL: shemi nedotaknjeni (val je testna higiena sweepa)', () => {

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import { buildMenuEngineering, recipeCostFromRows, type MeItemInput } from '@/lib/menu-engineering'
 
@@ -44,7 +44,8 @@ export async function GET(req: NextRequest) {
   // Issue #4 §1: location scope on the related Order (OrderItem has no locationId).
   // Issue #5 (P0, komentar #6): org allow-lista namesto ročnega centralnega bypassa
   // (analiza prodaje ne sme mešati organizacij).
-  const orderScope = await locationScope(user)
+  // v1.311.1: ?locationId UI filter (dashboard glava) prekriva scope — fail-closed
+  const orderScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
 
   const rows = await db.orderItem.findMany({
     where: {

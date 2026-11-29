@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import {
   laborByDay, laborByRole, laborPct, type LaborSample,
@@ -40,7 +40,8 @@ export async function GET(req: NextRequest) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
   const now = new Date()
 
-  const locScope = await locationScope(user)
+  // v1.311.1: ?locationId UI filter (dashboard glava) prekriva scope — fail-closed
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   const [entries, paidOrders] = await Promise.all([
     db.timeEntry.findMany({
       where: { clockIn: { gte: since }, ...locScope },

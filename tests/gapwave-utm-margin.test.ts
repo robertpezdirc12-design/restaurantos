@@ -280,17 +280,17 @@ describe('gapwave — i18n (sl+hr pariteta; dinamični ključi)', () => {
     expect(keys.length).toBe(24)
   })
 
-  test('pariteta: sl in hr imata enako število ključev (4371 po val)', () => {
-    expect(Object.keys(sl).length).toBe(4371)
-    expect(Object.keys(hr).length).toBe(4371)
+  test('pariteta: sl in hr imata enako število ključev (4384 po val)', () => {
+    expect(Object.keys(sl).length).toBe(4384)
+    expect(Object.keys(hr).length).toBe(4384)
     expect(Object.keys(sl).length).toBe(Object.keys(hr).length)
   })
 })
 
 describe('gapwave — val v1.311.0', () => {
   test('APP_VERSION in compose pin', () => {
-    expect(APP_VERSION).toBe('1.311.0')
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('POROCILA-PRAVILA.md obstaja in dokumentira COGS basis + kaj NI prihodek', () => {

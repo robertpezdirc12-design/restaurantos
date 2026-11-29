@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, fail, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import { parseUtmJson, utmCampaignKey, type UtmAttribution } from '@/lib/utm'
 
@@ -36,7 +36,8 @@ export async function GET(req: NextRequest) {
   if (isNaN(from.getTime()) || isNaN(to.getTime())) return fail('Neveljaven datum (pričakovano YYYY-MM-DD).', 400)
   if (from > to) return fail('Datum "from" je za datumom "to".', 400)
 
-  const locScope = await locationScope(user)
+  // v1.311.1: ?locationId UI filter (dashboard glava) prekriva scope — fail-closed
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   // Tipizirana WhereInput: CI typecheck-prod generira iz schema.prisma (PG) kjer
   // je PaymentStatus ENUM — brez kontekstne tipizacije bi bil { in: string[] } in
   // tsc bi zavrnil (lokalni SQLite klient tega ne vidi — dvojna shema).

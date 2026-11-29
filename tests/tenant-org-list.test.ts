@@ -241,7 +241,10 @@ describe('Task 54 — statična regresija: vse rute awaitajo locationScope', () 
     // pin ostaja 86 (dvig SAMO z novo locationScope ruto)
     // GAPWAVE v1.311.0 (PRIMERJAVA §41): reports/sources GET je 87. (viri naročil
     // + UTM kampanje — await locationScope pred groupBy/raw kampanjami) → 87
-    expect(wired.length).toBe(87)
+    // v1.311.1 (DASHBOARD LUKNJE): reports/discounts GET je 88. (poročilo
+    // izdanih popusti — await locationScope ovit v locationParamScope → filter
+    // locationId po konvenciji gateware fail-closed) → 88
+    expect(wired.length).toBe(88)
   })
 })
 
