@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, fmtEUR, fmtFixedSI, downloadCSV, getToken, getUser } from '@/lib/client'
 import { newOperationId } from '@/lib/offline-queue'
 import { useI18n } from '@/components/i18n'
+import { useLocationFilter } from '@/components/location-filter'
 import { EmptyStat } from '@/components/empty-stat'
 import { toast } from '@/hooks/use-toast'
 import { Textarea } from '@/components/ui/textarea'
@@ -115,6 +116,7 @@ const SBH_HEAT_CLASSES = ['bg-stone-100 border border-stone-200', 'bg-amber-100'
 /** "Prodaja po urah" Pregled card — 24h × day heatmap + hourly totals bar chart. */
 export function SalesByHourCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [ref, inView] = useInViewOnce<HTMLDivElement>()
   const [days, setDays] = useState<'7' | '14' | '30'>('7')
   const [data, setData] = useState<SbhRespT | null>(null)
@@ -129,7 +131,7 @@ export function SalesByHourCard() {
     ;(async () => {
       setBusy(true); setErr('')
       try {
-        const d = await api<SbhRespT>(`/api/reports/sales-by-hour?days=${days}`)
+        const d = await api<SbhRespT>(`/api/reports/sales-by-hour?days=${days}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -138,7 +140,7 @@ export function SalesByHourCard() {
       }
     })()
     return () => { alive = false }
-  }, [inView, days, reload])
+  }, [inView, days, reload, loc])
 
   const csvExport = async () => {
     setCsvBusy(true)
@@ -161,6 +163,13 @@ export function SalesByHourCard() {
   /* ISSUE #74 V-20: x-os je ZVEZNA (vseh 24 ur, tudi brez prometa) — prej filter
      orders>0 je pustil os samo na vrednostih s podatki (14, 17, 18, 21). */
   const chartData = data?.totals.map((b) => ({ ura: `${String(b.hour).padStart(2, '0')}`, prodaja: b.revenue })) || []
+  /* v1.311.1 (revizija dashboard luknj — trditev »dnevni graf prometa«):
+     dnevna časovna vrsta prometa iz že obstoječih days (seštevek dayBuckets
+     po dnevu) — 0 novih APIjev, ista lucka/kontekst lokacije kot urni graf. */
+  const dailyData = (data?.days || []).map((d) => ({
+    dan: shortDay(d.date),
+    promet: d.dayBuckets.reduce((a, b) => a + b.revenue, 0),
+  }))
 
   return (
     <Card ref={ref}>
@@ -268,6 +277,22 @@ export function SalesByHourCard() {
                 </div>
               </div>
             )}
+            {dailyData.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-stone-500">{t('sbh.dailyTitle')}</p>
+                <div className="h-36 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dailyData} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="dan" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                      <YAxis tick={{ fontSize: 10 }} width={54} tickFormatter={(v: number) => fmtEUR(v)} />
+                      <RTooltip formatter={(v) => fmtEUR(Number(v))} />
+                      <Bar dataKey="promet" fill="#0d9488" radius={[3, 3, 0, 0]} name={t('sbh.revenue')} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
           </>
         )}
       </CardContent>
@@ -288,6 +313,7 @@ const laborPctCls = (pct: number | null): string =>
 /** "Labor stroški" Pregled card — daily labor % vs target + per-role top 5. */
 export function LaborCostCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [ref, inView] = useInViewOnce<HTMLDivElement>()
   const [days, setDays] = useState<'7' | '14' | '30'>('7')
   const [data, setData] = useState<LaborRespT | null>(null)
@@ -302,7 +328,7 @@ export function LaborCostCard() {
     ;(async () => {
       setBusy(true); setErr('')
       try {
-        const d = await api<LaborRespT>(`/api/reports/labor-cost?days=${days}`)
+        const d = await api<LaborRespT>(`/api/reports/labor-cost?days=${days}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -311,7 +337,7 @@ export function LaborCostCard() {
       }
     })()
     return () => { alive = false }
-  }, [inView, days, reload])
+  }, [inView, days, reload, loc])
 
   const csvExport = async () => {
     setCsvBusy(true)

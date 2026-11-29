@@ -181,9 +181,9 @@ describe('v1.259.0 A2 — tablica: enak vzorec v listku (hiter način)', () => {
 
 describe('v1.259.0 Ž — registri', () => {
   test('Ž1: verzija 1.259.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.311.0')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('Ž2: i18n pariteta SL/HR 4105/4105 (+4 hh.orderBar* +2 tlb.orderBar*)', () => {
@@ -196,8 +196,8 @@ describe('v1.259.0 Ž — registri', () => {
     }
     const slCount = Object.keys(sl).length
     const hrCount = Object.keys(hr).length
-    expect(slCount).toBe(4371)
-    expect(hrCount).toBe(4371)
+    expect(slCount).toBe(4384)
+    expect(hrCount).toBe(4384)
   })
 
   test('Ž3: dokumenta — PRIMERJAVA §33 + AUDIT POSODOBITEV + števci', () => {
@@ -208,7 +208,7 @@ describe('v1.259.0 Ž — registri', () => {
     expect(doc).toMatch(/Keep\s+active\s+orders\s+visible\s+while\s+browsing\s+menus/)
     const auditDoc = read('docs/RESTAURANTOS-AUDIT.md')
     expect(auditDoc).toContain('v1.259.0')
-    expect(auditDoc).toContain('- 4371 ključev SL in 4371 HR')
+    expect(auditDoc).toContain('- 4384 ključev SL in 4384 HR')
   })
 
   test('Ž4: 0 DDL + 0 strežniških sprememb — čista klientna plast nad obstoječo cevjo', () => {
@@ -230,6 +230,6 @@ describe('v1.259.0 Ž — registri', () => {
 
   test('Ž5: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
   })
 })

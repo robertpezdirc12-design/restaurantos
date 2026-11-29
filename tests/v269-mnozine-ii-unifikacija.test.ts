@@ -240,14 +240,14 @@ describe('v1.269.0 Č3 — montaža: tN na vseh klicnih mestih, mrtva koda odšl
 
 describe('v1.269.0 Ž — registri', () => {
   test('Ž1: verzija 1.269.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.311.0')
-    expect(read('src/lib/version.ts')).toContain("'1.311.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
+    expect(read('src/lib/version.ts')).toContain("'1.311.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('Ž2: i18n pariteta SL/HR 4320/4320 (+52 novih −9 upokojenih)', () => {
-    expect(Object.keys(sl).length).toBe(4371)
-    expect(Object.keys(hr).length).toBe(4371)
+    expect(Object.keys(sl).length).toBe(4384)
+    expect(Object.keys(hr).length).toBe(4384)
     // noun blok: 18 noun (do v1.269) + 4 (v1.270: prihodCent, postaja, upravicen,
     // postavkaGen) = 22 noun × 4 oblike = 88; v1.271 +15 skupkov = 37 × 4 = 148 (števci sledejo trenutnemu stanju — prevez)
     expect(Object.keys(sl).filter((k) => k.startsWith('noun.')).length).toBe(148)
@@ -255,12 +255,12 @@ describe('v1.269.0 Ž — registri', () => {
 
   test('Ž3: AUDIT števci usklajeni (doc-truth) + POSODOBITEV vnosi', () => {
     const audit = read('docs/RESTAURANTOS-AUDIT.md')
-    expect(audit).toContain('4371 ključev SL in 4371 HR')
+    expect(audit).toContain('4384 ključev SL in 4384 HR')
     expect(audit).toContain('POSODOBITEV (v1.269.0, množinske oblike II')
   })
 
   test('Ž4: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
   })
 })

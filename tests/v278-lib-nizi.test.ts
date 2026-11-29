@@ -308,14 +308,14 @@ describe('v1.278.0 Č3 — negativni sken src/lib + poštene izjeme', () => {
 
 describe('v1.278.0 Ž — registri', () => {
   test('Ž1: verzija 1.278.0 (version.ts + compose + APP_VERSION)', () => {
-    expect(APP_VERSION).toBe('1.311.0')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('Ž2: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
   })
 
   test('Ž3: AUDIT doc-truth: POSODOBITEV (v1.278.0) + zgodovinska veriga (v1.277 pin ostaja)', () => {
@@ -327,8 +327,8 @@ describe('v1.278.0 Ž — registri', () => {
   test('Ž4: i18n števci NESPREMENJENI 4320/4320 — dan je kodna tabela, 0 novih ključev', async () => {
     const { sl } = await import('../src/lib/i18n/sl')
     const { hr } = await import('../src/lib/i18n/hr')
-    expect(Object.keys(sl).length).toBe(4371)
-    expect(Object.keys(hr).length).toBe(4371)
+    expect(Object.keys(sl).length).toBe(4384)
+    expect(Object.keys(hr).length).toBe(4384)
   })
 
   test('Ž5: 0 DDL — shema nedotaknjena (čisti formatirni val, brez novih modelov)', () => {

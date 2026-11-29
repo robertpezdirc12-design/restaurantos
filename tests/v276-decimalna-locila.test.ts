@@ -260,7 +260,7 @@ describe('v1.276.0 Č3 — nevdni ostanki (CSV/pisak/gosti/vnos) + sken 0 surovi
     expect(before).toContain('type="number"')
   })
 
-  test('SKEN: 0 surovih toFixed v render poteh UI datotek (allowlist = 17 dovoljenih mest)', () => {
+  test('SKEN: 0 surovih toFixed v render poteh UI datotek (allowlist = 22 dovoljenih mest)', () => {
     // dovoljeni ostanki (natanko naštevani — vsak nov surov toFixed v UI
     // render poti pada pod ta sken):
     const allow = [
@@ -275,6 +275,12 @@ describe('v1.276.0 Č3 — nevdni ostanki (CSV/pisak/gosti/vnos) + sken 0 surovi
       (l: string) => l.includes('data.bySource.map((r) => [srcLabel(r.source), r.orders, r.total.toFixed(2)]),'),
       (l: string) => l.includes('data.byType.map((r) => [typeLabel(r.type), r.orders, r.total.toFixed(2)]),'),
       (l: string) => l.includes('data.byCampaign.map((r) => [r.key, r.orders, r.total.toFixed(2)]),'),
+      // CSV izdanih popusti (5 vrstic — v1.311.1 discu, pika po konvenciji)
+      (l: string) => l.includes("[t('sp.total'), data.totals.amount.toFixed(2), data.totals.uses],"),
+      (l: string) => l.includes("[t('discu.prev'), data.prev.amount.toFixed(2), data.prev.uses],"),
+      (l: string) => l.includes('...data.byStaff.map((r) => [r.key, r.uses, r.amount.toFixed(2)]),'),
+      (l: string) => l.includes('...data.byRule.map((r) => [discuRuleLabel(r.key, t), r.uses, r.amount.toFixed(2)]),'),
+      (l: string) => l.includes('...data.byType.map((r) => [r.key, r.uses, r.amount.toFixed(2)]),'),
       // lokalni vejico-helperji (7 — tisk + urniki + 5 gost strani)
       (l: string) => l.includes("toFixed(2).replace('.', ',')"),
       // type=number strojna vrednost (1)
@@ -303,14 +309,14 @@ describe('v1.276.0 Č3 — nevdni ostanki (CSV/pisak/gosti/vnos) + sken 0 surovi
 // ── Ž) REGISTRI ──
 describe('v1.276.0 Ž — registri', () => {
   test('verzija 1.276.0 (version.ts + compose + APP_VERSION vsebina)', () => {
-    expect(APP_VERSION).toBe('1.311.0')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
   })
 
   test('AUDIT doc-truth: POSODOBITEV (v1.276.0, decimalna ločila — surovi toFixed v render poteh)', () => {

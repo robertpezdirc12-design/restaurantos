@@ -55,6 +55,7 @@ import type { ConfirmBanner } from '@/lib/confirm-banner'
 import { LiveCheckAside } from '@/components/live-check-aside'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { LocationFilterContext } from '@/components/location-filter'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -131,7 +132,7 @@ import { composeItemNote } from '@/lib/preset-notes'
 import { AllergenDialog } from '@/components/allergen-dialog'
 import { ALLERGEN_CODES, allergenLabel, type AllergenCode, type AllergenLocale } from '@/lib/allergen-catalog'
 import {
-  InventoryTab, ShiftsTab, HaccpTab, OpravilaTab, ExpensesTab, LoyaltyTab, FeedbackTab, JobsCard, SettingsEditor, DevicesCard, DeliveryTab, AccountingExportCard, GlJournalCard, NapitnineTab, NabavaTab, DarilneKarticeTab, OdpadTab, CakalnaListaTab, DelovniCasTab, OdpiralniCasTab, DiscountsTab, IntegracijeTab, EnterpriseTab, StaffScheduleTab, MenuEngineeringTab, FoodCostVarianceCard, PourCostCard, ExceptionsReportCard, KdsStatsSection, NotificationsCard, SalesByHourCard, LaborCostCard, LaborCoverageCard, LaborForecastCard, AiInsightsCard, UpsellCard, DisplayPromosCard, MfaCard, ReservationWidgetCard, ReservationPacingCard, ReservationCombosCard, WebPortalCard, ManagerCallsCard, ManagerCallSettingsCard, PrepStationsCard, EquipmentCard, DocumentsCard, LabelRulesCard, PayrollTab, TransfersTab, CrmTab, AccountingPortalCard, MenuModifiersCard, PresetNotesCard, StaffPerformanceCard, SourcesCard, SavedViewsCard, TempoInsightsCard, RevenueCentersCard,
+  InventoryTab, ShiftsTab, HaccpTab, OpravilaTab, ExpensesTab, LoyaltyTab, FeedbackTab, JobsCard, SettingsEditor, DevicesCard, DeliveryTab, AccountingExportCard, GlJournalCard, NapitnineTab, NabavaTab, DarilneKarticeTab, OdpadTab, CakalnaListaTab, DelovniCasTab, OdpiralniCasTab, DiscountsTab, IntegracijeTab, EnterpriseTab, StaffScheduleTab, MenuEngineeringTab, FoodCostVarianceCard, PourCostCard, ExceptionsReportCard, KdsStatsSection, NotificationsCard, SalesByHourCard, LaborCostCard, LaborCoverageCard, LaborForecastCard, AiInsightsCard, UpsellCard, DisplayPromosCard, MfaCard, ReservationWidgetCard, ReservationPacingCard, ReservationCombosCard, WebPortalCard, ManagerCallsCard, ManagerCallSettingsCard, PrepStationsCard, EquipmentCard, DocumentsCard, LabelRulesCard, PayrollTab, TransfersTab, CrmTab, AccountingPortalCard, MenuModifiersCard, PresetNotesCard, StaffPerformanceCard, SourcesCard, DiscountUsageCard, SavedViewsCard, TempoInsightsCard, RevenueCentersCard,
   type InventoryT, type ShiftT, type FinancialT, type HaccpT, type ExpenseT, type LoyaltyT,
   type SupplierT, type RecipeT, type FeedbackT, type JobT, type SettingsT, type DeviceT,
   type DeliveryOrderT, type DeliveryZoneT, type PlatformIntegrationT,
@@ -3880,6 +3881,8 @@ function DashboardInner() {
       {/* ISSUE #73 audit-10 (v1.138.0): Tabs je zdaj nosilec LAYOUTA — navigacijski
           steber (≥ lg) + vsebina + mobilna spodnja vrstica (< lg) sestavljajo eno
           celoto; TabsContent ploskosti ŽIVIJO neposredno v dash-vsebina. */}
+      {/* v1.311.1: lokacijski filter glave → kontekst za poročilne kartice (viewLoc '' = vse) */}
+      <LocationFilterContext.Provider value={viewLoc}>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex min-h-0 flex-col">
         <div className="flex min-w-0 flex-1">
           <DashboardSidebar tabs={DASHBOARD_TABS} activeTab={activeTab} onSelect={setActiveTab} ctx={{ canManage, perms }} />
@@ -6389,6 +6392,8 @@ function DashboardInner() {
           </TabsContent>
 
           <TabsContent value="popusti" className="space-y-4">
+            {/* v1.311.1 (P1): poročilo IZDANIH popustov nad upravljanjem pravil */}
+            {hasPerm('reports.sales') && <DiscountUsageCard />}
             <DiscountsTab canManage={hasPerm('discounts.manage')} />
           </TabsContent>
           <TabsContent value="integracije" className="space-y-4">
@@ -7119,6 +7124,7 @@ function DashboardInner() {
         <MobileBottomNav tabs={DASHBOARD_TABS} activeTab={activeTab} onSelect={setActiveTab} ctx={{ canManage, perms }} role={user?.role} onOpenMore={() => setNavMoreOpen(true)} />
         <MobileNavDrawer open={navMoreOpen} onOpenChange={setNavMoreOpen} tabs={DASHBOARD_TABS} activeTab={activeTab} onSelect={setActiveTab} ctx={{ canManage, perms }} />
       </Tabs>
+      </LocationFilterContext.Provider>
 
       {/* ── Novo naročilo ── */}
       <Dialog open={!!newOrderTable} onOpenChange={(v) => !v && setNewOrderTable(null)}>

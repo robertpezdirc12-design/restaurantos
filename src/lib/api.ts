@@ -251,6 +251,28 @@ export async function locationScope(
   return { locationId: user.loc || '__no_location__' }
 }
 
+/**
+ * v1.311.1 (revizija dashboard luknj — »filter posamezne lokacije«): prekrivanje
+ * neobveznega `?locationId` UI filtra (glava dashboarda) s pravico uporabnika.
+ *
+ *  - scope NEomejuje (`{}` — bootstrap break-glass) → query zmaga (ali brez filtra);
+ *  - scope omejuje (string / in-array org seznama) → query DELUJE samo znotraj
+ *    scope; tuja lokacija = prazen rezultat `{ locationId: { in: [] } }` —
+ *    NIKOLI pobeg iz pravice (fail-closed).
+ */
+export function locationParamScope(
+  scope: { locationId?: string | { in: string[] } },
+  qLoc: string | null | undefined
+): { locationId?: string | { in: string[] } } {
+  if (!qLoc) return scope
+  if (scope.locationId === undefined) return { locationId: qLoc }
+  if (typeof scope.locationId === 'string') {
+    return scope.locationId === qLoc ? scope : { locationId: { in: [] } }
+  }
+  const list = scope.locationId.in ?? []
+  return list.includes(qLoc) ? { locationId: qLoc } : { locationId: { in: [] } }
+}
+
 /** org uporabnikove lokacije (Location → Property → Brand → Organization); null = neznana. */
 async function userOrgIdForScope(locId: string | null | undefined): Promise<string | null> {
   if (!locId) return null

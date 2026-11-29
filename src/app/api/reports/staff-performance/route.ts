@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import { aggregateStaffPerformance, type StaffPerfSample } from '@/lib/staff-performance'
 
@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
   const days = clampDays(url.searchParams.get('days'))
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
 
-  const locScope = await locationScope(user)
+  // v1.311.1: ?locationId UI filter (dashboard glava) prekriva scope — fail-closed
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   const orders = await db.order.findMany({
     where: { paidAt: { gte: since }, ...locScope },
     select: {

@@ -3658,6 +3658,7 @@ export const sl: Record<string, string> = {
   'sbh.chartTitle': 'Skupaj po urah',
   'sbh.revenue': 'Prodaja',
   'sbh.orders': 'Naročila',
+  'sbh.dailyTitle': 'Promet po dnevih',
 
   // ── OPS-10 val 1 (v1.77.0) — analitika: labor stroški (Pregled kartica) ──
   'labor.title': 'Labor stroški',
@@ -4324,6 +4325,20 @@ export const sl: Record<string, string> = {
   'sp.empty': 'V izbranem obdobju ni plačanih naročil.',
   'sp.unassigned': 'Brez natakarja',
   'sp.total': 'Skupaj',
+  // v1.311.1 (revizija dashboard luknj) — izdani popusti (P1: po zaposlenem,
+  // razlogu in vrsti + primerjava obdobja); vir = audit DISCOUNT_APPLIED.
+  'discu.title': 'Izdani popusti',
+  'discu.desc': 'Popustna zneska na plačanih naročilih obdobja — po zaposlenem, pravilu in vrsti; primerjava s prejšnjim obdobjem.',
+  'discu.byStaff': 'Po zaposlenem',
+  'discu.byRule': 'Po pravilu (razlog)',
+  'discu.byType': 'Po vrsti',
+  'discu.thRule': 'Pravilo / razlog',
+  'discu.thType': 'Vrsta',
+  'discu.thAmount': 'Znesek',
+  'discu.thUses': 'Uporab',
+  'discu.noReason': 'Brez razloga',
+  'discu.prev': 'Prejšnje obdobje',
+  'discu.empty': 'V obdobju ni bilo izdanih popustov.',
   // v1.250.0 (PRIMERJAVA §24 — TEMPO INSIGHTS VAL) — prazni čas miz + servisne luknje
   'tempo.title': 'Tempo vpogledi — mize in strežba',
   'tempo.desc': 'Katera miza stoji prazna in kje strežba zastane — izpeljano iz naročil v izbranem obdobju.',

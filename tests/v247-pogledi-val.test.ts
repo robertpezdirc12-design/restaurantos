@@ -384,14 +384,14 @@ describe('v1.247.0 D — zagon pogleda poteče obstoječe rute (en klik, isti va
 
 describe('v1.247.0 Ž — registri in pini', () => {
   test('Ž1: APP_VERSION dvignjena na 1.247.0', () => {
-    expect(APP_VERSION).toBe('1.311.0')
-    expect(read('src/lib/version.ts')).toContain("'1.311.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.0')
+    expect(APP_VERSION).toBe('1.311.1')
+    expect(read('src/lib/version.ts')).toContain("'1.311.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
   })
 
   test('Ž2: i18n — 3968 ključev SL in HR, popolna pariteta', () => {
-    expect(Object.keys(sl).length).toBe(4371)
-    expect(Object.keys(hr).length).toBe(4371)
+    expect(Object.keys(sl).length).toBe(4384)
+    expect(Object.keys(hr).length).toBe(4384)
     expect(Object.keys(sl).length).toBe(Object.keys(hr).length)
     // novi ključi vala so prisotni v obeh slovarjih
     for (const k of ['rv.title', 'rv.range.thisMonth', 'rv.run', 'rv.deleteConfirm', 'rv.resolved']) {
@@ -408,7 +408,7 @@ describe('v1.247.0 Ž — registri in pini', () => {
     expect(doc).toContain('## 21. Raziskava april 2026 — POGLEDI VAL v1.247.0')
     expect(doc).toContain('saved report views')
     const audit = read('docs/RESTAURANTOS-AUDIT.md')
-    expect(audit).toContain('4371 ključev SL in 4371 HR')
+    expect(audit).toContain('4384 ključev SL in 4384 HR')
     expect(audit).toContain('v1.247.0')
   })
 
@@ -441,6 +441,6 @@ describe('v1.247.0 Ž — registri in pini', () => {
 
   test('Ž7: worklog vrhnji vnos nosi Task ID v1.247.0', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
   })
 })

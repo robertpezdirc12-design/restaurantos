@@ -3653,6 +3653,7 @@ export const hr: Record<string, string> = {
   'sbh.chartTitle': 'Ukupno po satima',
   'sbh.revenue': 'Prodaja',
   'sbh.orders': 'Narudžbe',
+  'sbh.dailyTitle': 'Promet po danima',
 
   // ── OPS-10 val 1 (v1.77.0) — analitika: troškovi rada (Pregled kartica) ──
   'labor.title': 'Troškovi rada',
@@ -4319,6 +4320,20 @@ export const hr: Record<string, string> = {
   'sp.empty': 'U odabranom razdoblju nema plaćenih narudžbi.',
   'sp.unassigned': 'Bez konobara',
   'sp.total': 'Ukupno',
+  // v1.311.1 (revizija dashboard luknj) — izdani popusti (P1: po zaposlenem,
+  // razlogu in vrsti + primerjava obdobja); vir = audit DISCOUNT_APPLIED.
+  'discu.title': 'Izdani popusti',
+  'discu.desc': 'Iznosi popusta na plaćenim računima razdoblja — po zaposlenom, pravilu i vrsti; usporedba s prethodnim razdobljem.',
+  'discu.byStaff': 'Po zaposlenom',
+  'discu.byRule': 'Po pravilu (razlog)',
+  'discu.byType': 'Po vrsti',
+  'discu.thRule': 'Pravilo / razlog',
+  'discu.thType': 'Vrsta',
+  'discu.thAmount': 'Iznos',
+  'discu.thUses': 'Korištenja',
+  'discu.noReason': 'Bez razloga',
+  'discu.prev': 'Prethodno razdoblje',
+  'discu.empty': 'U razdoblju nije bilo izdanih popusta.',
   // v1.250.0 (PRIMERJAVA §24 — TEMPO INSIGHTS VAL) — prazni stolovi + rupe u posluživanju
   'tempo.title': 'Tempo uvidi — stolovi i posluživanje',
   'tempo.desc': 'Koji stol stoji prazan i gdje posluživanje zastaje — izvedeno iz narudžbi u odabranom razdoblju.',

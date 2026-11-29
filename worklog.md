@@ -5,6 +5,20 @@
 
 ---
 
+Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x
+Agent: glavni agent (Arena)
+Task: v1.311.1 — revizija dashboard luknj po verifikaciji trditev: dnevni graf prometa, poročilo izdanih popusti (P1), location filter poročilnih kartic (P2).
+
+Work Log:
+- VERIFIKA TRDITEV: cel pregled »Mesečni prodajni dashboard« proti kodi (✅15 / ⚠️6 / ❌3); odločitev lastnika = izpolni vse3 luknje (dnevni graf, popusti, lokacije) — D/E sta bila že prej (PR #158).
+- DNEVNI GRAF: SalesByHourCard dobi `dailyData` (seštevek `dayBuckets` po dnevu iz že obstoječih `days`) + novi ključ `sbh.dailyTitle`; BarChart pod urnim grafom — 0 novih APIjev.
+- POPUSTI API: NOV `GET /api/reports/discounts` — vir = audit `DISCOUNT_APPLIED` (Issue #19 trail edino nosi name/source/by/reasonText; Order nima discountId, OrderItem.discountAmount je mirovni legacy); §2 paid filter (paymentStatus ∈ {paid, partial}); `prevWindow` primerjava; `?locationId` prek locationParamScope; caveat zamenjav (DISCOUNT_REMOVED+APPLIED) dokumentiran v glavi rute.
+- POPUSTI UI: `DiscountUsageCard` (analitika-tab, module-level DiscuPivot) — Skupaj + primerjava obdobja +3 pivota (zaposleni / pravilo-razlog / vrsta) + CSV (literal, vzorec tempo); render na zavihku Popusti pod `hasPerm('reports.sales')`.
+- LOKACIJSKI FILTER: NOV `LocationFilterContext` + `useLocationFilter` (src/components/location-filter.tsx); provider `value={viewLoc}` okoli `<Tabs>` na dashboardu; NOV `locationParamScope` v lib/api (fail-closed: tuja lokacija → `{locationId:{in:[]}}`, NIKOLI pobeg); param dodan v5 rut (sales-by-hour, staff-performance, labor-cost, sources, menu-engineering); ožičene4 obstoječe kartice (sbh, labor, menu-eng, pour-cost, staff, sources =6) + nova discu. LaborCoverage ima lasten selector, tempo preskočeno (strukturna odprtost), food-cost API nima parametra.
+- i18n: +13 ključev sl+hr (`sbh.dailyTitle`1 + `discu.*`12) → 4384/4384; EN/DE/IT nedotaknjene (gostujoče predpone se ne dotikajo).
+- VAL: APP_VERSION 1.311.1 + compose image; tests sweep (toBe/APP_VERSION/compose/quoted/'val' +4371→4384 + worklog id); AUDIT live števec 4371→4384 + POSODOBITEV (v1.311.1) (zgodovinski delta4347→4371 ostane).
+- PREOSTANE: tests/v3111-dashboard-gaps.test.ts + cel suite + tsc (PG→SQLite nazaj) + eslint → PR → CI → VPRAŠATI za merge.
+
 Task ID: v1.311.0-gapwave-viri-in-marza-x
 Agent: glavni agent (Arena)
 Task: GAPWAVE val v1.311.0 — 🥇 UTM viri (PRIMERJAVA §41) + 🥈 marža v X/Z (§42) + 🥉 docs pravila poročil.

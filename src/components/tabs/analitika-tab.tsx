@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { api, fmtEUR, fmtFixedSI, downloadCSV, getToken } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
+import { useLocationFilter } from '@/components/location-filter'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, ReferenceLine, Legend,
 } from 'recharts'
-import { Loader2, RefreshCw, TrendingUp, CheckCircle2, Timer, Database, ChevronDown, Scale, Download, AlertTriangle, Users, Hourglass, Gauge } from 'lucide-react'
+import { Loader2, RefreshCw, TrendingUp, CheckCircle2, Timer, Database, ChevronDown, Scale, Download, AlertTriangle, Users, Hourglass, Gauge, Percent } from 'lucide-react'
 
 /* ─────────────── OPS-8 v1.71.0 — MENU ENGINEERING (Kasavana-Smith) ─────────────── */
 
@@ -61,6 +62,7 @@ function MeScatterTooltip({ active, payload, tx }: { active?: boolean; payload?:
 
 export function MenuEngineeringTab() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [days, setDays] = useState<'30' | '60' | '90'>('30')
   const [cat, setCat] = useState('ALL')
   const [data, setData] = useState<MeResp | null>(null)
@@ -74,7 +76,7 @@ export function MenuEngineeringTab() {
       setBusy(true)
       setErr('')
       try {
-        const d = await api<MeResp>(`/api/menu-engineering?days=${days}`)
+        const d = await api<MeResp>(`/api/menu-engineering?days=${days}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`)
         if (alive) { setData(d); setCat('ALL') }
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -83,7 +85,7 @@ export function MenuEngineeringTab() {
       }
     })()
     return () => { alive = false }
-  }, [days, reload])
+  }, [days, reload, loc])
 
   const items = data?.items ?? []
   const filtered = cat === 'ALL' ? items : items.filter((i) => i.category === cat)
@@ -1056,6 +1058,7 @@ const PC_BAND_STYLE: Record<ReturnType<typeof pourCostBand>, string> = {
 
 export function PourCostCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [days, setDays] = useState<'30' | '60' | '90'>('30')
   const [data, setData] = useState<MeResp | null>(null)
   const [busy, setBusy] = useState(false)
@@ -1068,7 +1071,7 @@ export function PourCostCard() {
       setBusy(true)
       setErr('')
       try {
-        const d = await api<MeResp>(`/api/menu-engineering?days=${days}`)
+        const d = await api<MeResp>(`/api/menu-engineering?days=${days}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -1077,7 +1080,7 @@ export function PourCostCard() {
       }
     })()
     return () => { alive = false }
-  }, [days, reload])
+  }, [days, reload, loc])
 
   // agregacija po kategorijah: prihodek = Σ postavk, COGS = Σ (cena porcije × količina)
   const byCat = new Map<string, { revenue: number; cogs: number; known: boolean }>()
@@ -1218,6 +1221,7 @@ interface SpResp {
 
 export function StaffPerformanceCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [days, setDays] = useState<'7' | '30' | '90'>('7')
   const [data, setData] = useState<SpResp | null>(null)
   const [busy, setBusy] = useState(false)
@@ -1230,7 +1234,7 @@ export function StaffPerformanceCard() {
       setBusy(true)
       setErr('')
       try {
-        const d = await api<SpResp>(`/api/reports/staff-performance?days=${days}`)
+        const d = await api<SpResp>(`/api/reports/staff-performance?days=${days}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -1239,7 +1243,7 @@ export function StaffPerformanceCard() {
       }
     })()
     return () => { alive = false }
-  }, [days, reload])
+  }, [days, reload, loc])
 
   const maxRev = Math.max(1, ...(data?.rows ?? []).map((r) => r.revenue))
 
@@ -1611,6 +1615,7 @@ const VIR_TYPES: Record<string, string> = {
 
 export function SourcesCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [days, setDays] = useState<'7' | '30' | '90'>('30')
   const [data, setData] = useState<VirResp | null>(null)
   const [busy, setBusy] = useState(false)
@@ -1626,7 +1631,7 @@ export function SourcesCard() {
         const to = new Date()
         const from = new Date(Date.now() - (Number(days) - 1) * 24 * 60 * 60 * 1000)
         const fmt = (d: Date) => d.toISOString().slice(0, 10)
-        const d = await api<VirResp>(`/api/reports/sources?from=${fmt(from)}&to=${fmt(to)}`)
+        const d = await api<VirResp>(`/api/reports/sources?from=${fmt(from)}&to=${fmt(to)}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -1635,7 +1640,7 @@ export function SourcesCard() {
       }
     })()
     return () => { alive = false }
-  }, [days, reload])
+  }, [days, reload, loc])
 
   const srcLabel = (s: string) => (VIR_SOURCES.includes(s) ? t(`vir.src.${s}`) : s)
   const typeLabel = (ty: string) => (VIR_TYPES[ty] ? t(VIR_TYPES[ty]) : ty)
@@ -1792,6 +1797,163 @@ export function SourcesCard() {
                 </table>
               )}
             </section>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+
+// ── v1.311.1 (revizija dashboard luknj — P1 »Popusti po zaposlenem, razlogu in
+// vrsti + primerjava s prejšnjim obdobjem«) ──────────────────────────────────
+interface DiscuRowT { key: string; amount: number; uses: number }
+interface DiscuRespT {
+  from: string
+  to: string
+  prevFrom: string
+  prevTo: string
+  totals: { amount: number; uses: number }
+  prev: { amount: number; uses: number }
+  byStaff: DiscuRowT[]
+  byRule: DiscuRowT[]
+  byType: DiscuRowT[]
+}
+
+/** Sentinela rute za popust brez pravila/razloga (ad-hoc znesek). */
+const DISCU_NOREASON = '__noreason__'
+const discuRuleLabel = (key: string, t: (k: string) => string) =>
+  key === DISCU_NOREASON ? t('discu.noReason') : key
+
+/** Ena pivot tabela (naslov stolpca prek label('__hdr__') — brez skritih ključev). */
+function DiscuPivot({ title, rows, label, t }: { title: string; rows: DiscuRowT[]; label: (k: string) => string; t: (k: string) => string }) {
+  return (
+    <section>
+      <h3 className="text-sm font-semibold mb-1">{title}</h3>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-xs text-stone-500">
+            <th className="py-1.5 pr-2 font-medium">{label('__hdr__')}</th>
+            <th className="py-1.5 pr-2 font-medium text-right">{t('discu.thUses')}</th>
+            <th className="py-1.5 pr-2 font-medium text-right">{t('discu.thAmount')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-b border-stone-100 last:border-0">
+              <td className="py-1.5 pr-2 font-medium">{label(r.key)}</td>
+              <td className="py-1.5 pr-2 text-right tabular-nums">{r.uses}</td>
+              <td className="py-1.5 pr-2 text-right tabular-nums">{fmtEUR(r.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+export function DiscountUsageCard() {
+  const { t } = useI18n()
+  const loc = useLocationFilter()
+  const [days, setDays] = useState<'7' | '30' | '90'>('30')
+  const [data, setData] = useState<DiscuRespT | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      setBusy(true)
+      setErr('')
+      try {
+        const to = new Date()
+        const from = new Date(Date.now() - (Number(days) - 1) * 24 * 60 * 60 * 1000)
+        const iso = (d: Date) => d.toISOString().slice(0, 10)
+        const d = await api<DiscuRespT>(
+          `/api/reports/discounts?from=${iso(from)}&to=${iso(to)}${loc ? `&locationId=${encodeURIComponent(loc)}` : ''}`
+        )
+        if (alive) setData(d)
+      } catch (e) {
+        if (alive) setErr(String((e as Error).message || e))
+      } finally {
+        if (alive) setBusy(false)
+      }
+    })()
+    return () => { alive = false }
+  }, [days, reload, loc])
+
+  const exportCsv = () => {
+    if (!data) return
+    const iso = (d: Date) => d.toISOString().slice(0, 10)
+    const to = new Date()
+    const from = new Date(Date.now() - (Number(days) - 1) * 24 * 60 * 60 * 1000)
+    const rows: (string | number | null)[][] = [
+      [t('discu.title')],
+      [t('me.period'), `${data.from} – ${data.to}`],
+      [],
+      [t('sp.total'), data.totals.amount.toFixed(2), data.totals.uses],
+      [t('discu.prev'), data.prev.amount.toFixed(2), data.prev.uses],
+      [],
+      [t('discu.byStaff')],
+      [t('urnik.employee'), t('discu.thUses'), t('discu.thAmount')],
+      ...data.byStaff.map((r) => [r.key, r.uses, r.amount.toFixed(2)]),
+      [],
+      [t('discu.byRule')],
+      [t('discu.thRule'), t('discu.thUses'), t('discu.thAmount')],
+      ...data.byRule.map((r) => [discuRuleLabel(r.key, t), r.uses, r.amount.toFixed(2)]),
+      [],
+      [t('discu.byType')],
+      [t('discu.thType'), t('discu.thUses'), t('discu.thAmount')],
+      ...data.byType.map((r) => [r.key, r.uses, r.amount.toFixed(2)]),
+    ]
+    downloadCSV(`popusti_${iso(from)}_${iso(to)}.csv`, rows)
+  }
+
+  return (
+    <Card data-region="discounts-usage-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-center gap-1.5 flex-wrap">
+          <Percent className="w-4 h-4" /> {t('discu.title')}
+          <span className="ml-auto flex items-center gap-2">
+            <Select value={days} onValueChange={(v) => setDays(v as '7' | '30' | '90')}>
+              <SelectTrigger className="h-7 w-24 text-xs" aria-label={t('me.period')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="7">{t('sp.days7')}</SelectItem>
+                <SelectItem value="30">{t('me.days30')}</SelectItem>
+                <SelectItem value="90">{t('me.days90')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => setReload((x) => x + 1)} aria-label={t('common.refresh')}>
+              {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={!data || data.totals.uses === 0} onClick={exportCsv} data-region="discounts-csv">
+              <Download className="w-3.5 h-3.5" /> CSV
+            </Button>
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-xs text-stone-500">{t('discu.desc')}</p>
+        {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
+        {!err && data && data.totals.uses === 0 && !busy && <p className="text-sm text-stone-500">{t('discu.empty')}</p>}
+        {data && data.totals.uses > 0 && (
+          <>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <div>
+                <p className="text-xs text-stone-500">{t('sp.total')}</p>
+                <p className="text-lg font-bold tabular-nums">{fmtEUR(data.totals.amount)} · {data.totals.uses} {t('discu.thUses').toLowerCase()}</p>
+              </div>
+              <div>
+                <p className="text-xs text-stone-500">{t('acct.xzCompare')} ({data.prevFrom} – {data.prevTo})</p>
+                <p className="text-lg font-bold tabular-nums">
+                  {data.prev.uses > 0 ? `${fmtEUR(data.prev.amount)} · ${data.prev.uses} ${t('discu.thUses').toLowerCase()}` : t('acct.xzNoPrev')}
+                </p>
+              </div>
+            </div>
+            <DiscuPivot t={t} title={t('discu.byStaff')} rows={data.byStaff} label={(k) => (k === '__hdr__' ? t('urnik.employee') : k)} />
+            <DiscuPivot t={t} title={t('discu.byRule')} rows={data.byRule} label={(k) => (k === '__hdr__' ? t('discu.thRule') : discuRuleLabel(k, t))} />
+            <DiscuPivot t={t} title={t('discu.byType')} rows={data.byType} label={(k) => (k === '__hdr__' ? t('discu.thType') : k)} />
           </>
         )}
       </CardContent>

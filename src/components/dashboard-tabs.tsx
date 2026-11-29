@@ -61,7 +61,7 @@ export { LabelRulesCard } from './tabs/label-rules-card'
 export { EnterpriseTab, MigrationsConsoleSection } from './tabs/enterprise-tab'
 export { StaffScheduleTab } from './tabs/urnik-izmen-tab'
 export type { StaffShiftRowT, TimeOffRowT } from './tabs/urnik-izmen-tab'
-export { MenuEngineeringTab, KdsStatsSection, FoodCostVarianceCard, PourCostCard, StaffPerformanceCard, TempoInsightsCard, SourcesCard } from './tabs/analitika-tab'
+export { MenuEngineeringTab, KdsStatsSection, FoodCostVarianceCard, PourCostCard, StaffPerformanceCard, TempoInsightsCard, SourcesCard, DiscountUsageCard } from './tabs/analitika-tab'
 export { ExceptionsReportCard } from './tabs/exceptions-card'
 /* Issue #22 (v1.115.0) — obračun plač: obdobja + zaklep + izvozi + plačne postavke */
 export { PayrollTab } from './tabs/payroll-tab'
