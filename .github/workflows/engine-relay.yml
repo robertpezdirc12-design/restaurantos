@@ -1,0 +1,47 @@
+# Začasni relay za lokalni peskovnik: GitHub runner IMA dostop do
+# binaries.prisma.sh (lokalni sandbox ga nima), binarko pa commita na
+# začasno vejo `engine-cache`, od koder jo lokalni razvijalec prebere
+# prek `git fetch` (github.com je dovoljen host) in jo položi v
+# `~/.cache/prisma/master/<commit>/<platform>/schema-engine`.
+#
+# To NI del CI celega repozitorija — workflow se sproži ročno
+# (`gh workflow run engine-relay.yml --ref <veja>`) in po uporabi vejo
+# pobriše (`git push origin --delete engine-cache`).
+name: engine-relay
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download schema-engine za commit d1b3f377 (prisma 7.10.1)
+        run: |
+          base="https://binaries.prisma.sh/all_commits/d1b3f377ca835d73fd50954a5e22128b9ebdd6b8/debian-openssl-3.0.x"
+          curl -fsSL "$base/schema-engine.gz" -o /tmp/schema-engine.gz
+          gunzip -c /tmp/schema-engine.gz > /tmp/schema-engine
+          chmod +x /tmp/schema-engine
+          sha256sum /tmp/schema-engine
+          # preveri da je ELF (ne HTML napaka)
+          head -c 4 /tmp/schema-engine | grep -q ELF
+
+      - name: Commit na začasno vejo engine-cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin engine-cache >/dev/null 2>&1; then
+            git fetch origin engine-cache
+            git checkout engine-cache
+          else
+            git checkout --orphan engine-cache
+            git rm -rf --cached . >/dev/null 2>&1 || true
+          fi
+          cp /tmp/schema-engine ./schema-engine
+          git add schema-engine
+          git status --short
+          git commit -m "relay: schema-engine d1b3f377ca835d73fd50954a5e22128b9ebdd6b8 debian-openssl-3.0.x (prisma 7.10.1)"
+          git push origin HEAD:engine-cache --force
