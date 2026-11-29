@@ -5,6 +5,17 @@
 
 ---
 
+Task ID: v1.312.0-prisma7-pospushna-verifikacija
+Agent: glavni agent (Arena)
+Task: Pospushna verifikacija vala v1.312.0 (Prisma 7) — dokaz implementacijskega vnosa po mergeju PR #161.
+
+Work Log:
+- MERGE: PR #161 ZLIT (4b63164, 2026-11-29T20:57:15Z, --merge po lastnikovem glasu); PR CI = 7/7 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel preview, Vercel comments, cubic) + dispatch46308743714 SUCCESS.
+- MAIN CI po mergeju: run46309383600 SUCCESS (4m13s) — vsi 4 check-i (tests, typecheck-prod, neon-smoke, sync) success; samo KNOWN drifti (0 nepričakovanih).
+- VERCEL PROD: deploy na 4b63164 success — prisma7 build dela v produkciji (adapter v server graphu; client bundle očiščen mrtvih db-uvozov, ki bi sicer vlekli pg v browser).
+- TRIJE PADCI, KI JIH JE CI RAZKRIL (lokalno skriti): (1) furs-post500 — lotGovernanceColumnsReady globalni query med transakcijo (cache poln lokalno, prazen v CI) → tx; (2) isto v inventory.ts deductStockForOrderTx + batch-preparations; (3) Vercel module-not-found — mrtev db-uvoz v table-combos/reservation-pacing/report-views iz client komponent.
+- PREOSTANE (standing loop): **14 majors** (definicije NI v repoju — poiskati/vprašati) → 409 wave → dashboard.
+
 Task ID: v1.312.0-prisma7-nadgradnja-x
 Agent: glavni agent (Arena)
 Task: v1.312.0 — Prisma 6→7 (7.10.1): driver adapterji, prisma.config.ts, preimenovani migrate flagi, offline engine cache; zaprte HIGH najdbi deepmerge-ts + effect.
