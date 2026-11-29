@@ -155,10 +155,13 @@ export async function runLocalSetup(options: LocalSetupOptions = {}): Promise<Lo
     : undefined
   const journalMode = applyDurability(dbPath).journalMode
 
-  prismaCommand(['db', 'push', '--schema', SQLITE_SCHEMA, '--skip-generate'], env)
+  prismaCommand(['db', 'push', '--schema', SQLITE_SCHEMA], env)
 
   const { PrismaClient } = await import('@prisma/client')
-  const db = new PrismaClient()
+  const { createPrismaAdapter } = await import('./prisma-adapter')
+  const db = new PrismaClient({
+    adapter: createPrismaAdapter(process.env.DATABASE_URL || 'file:./db/dev.db'),
+  })
   try {
     const existingEmployees = await db.employee.count()
 

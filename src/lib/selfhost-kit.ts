@@ -79,7 +79,7 @@ const DOCKERFILE_REQUIRED = [
   { needle: 'bun install --frozen-lockfile --ignore-scripts', why: 'namestitev brez skript (postinstall potrebuje node; generate teče eksplicitno)' },
   { needle: 'node_modules/prisma/build/index.js generate --schema prisma/schema.sqlite.prisma', why: 'sqlite odjemalec se generira eksplicitno (pot iz src/lib/local-setup.ts)' },
   { needle: 'DATABASE_URL=file:', why: 'gradnja potrebuje veljaven sqlite cilj (ograda za SSG)' },
-  { needle: 'db push --schema prisma/schema.sqlite.prisma --skip-generate', why: 'ograda pred buildom, da statične strani ne padajo na manjkajoči shemi' },
+  { needle: 'db push --schema prisma/schema.sqlite.prisma', why: 'ograda pred buildom, da statične strani ne padajo na manjkajoči shemi' },
   { needle: 'node_modules/next/dist/bin/next build', why: 'build prek bun (isti vzorec kot scripts/local-start.ts — node shebang ni na voljo)' },
   { needle: 'RESTAURANTOS_LOCAL=1', why: 'brez standalone izhoda — next start in brez gradnje ob vsakem zagonu' },
   { needle: 'NODE_ENV=production', why: 'produkciski build' },

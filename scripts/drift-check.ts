@@ -1288,20 +1288,26 @@ export interface DiffResult {
 /** Zaženi prisma migrate diff --exit-code in vrni { status, stdout, stderr }. */
 export function runDiff(fromUrl: string, schemaPath: string): DiffResult {
   try {
+    // Prisma 7: `--from-url` je odstranjen — URL zdaj pride iz prisma.config.ts,
+    // zato ga nastavimo v env child procesa in uporabimo `--from-config-datasource`.
     const stdout = execFileSync(
       'bunx',
       [
         'prisma',
         'migrate',
         'diff',
-        '--from-url',
-        fromUrl,
-        '--to-schema-datamodel',
+        '--from-config-datasource',
+        '--to-schema',
         schemaPath,
         '--script',
         '--exit-code',
       ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 },
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, DATABASE_URL: fromUrl },
+      },
     )
     return { status: 0, stdout, stderr: '' }
   } catch (e) {

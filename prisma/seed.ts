@@ -5,8 +5,12 @@
 import { PrismaClient } from '@prisma/client'
 import { createHash } from 'crypto'
 import { employeePinFields } from '../src/lib/auth'
+import { createPrismaAdapter } from '../src/lib/prisma-adapter'
 
-const db = new PrismaClient()
+// Prisma 7: driver adapter je obvezen (glej src/lib/prisma-adapter.ts).
+const db = new PrismaClient({
+  adapter: createPrismaAdapter(process.env.DATABASE_URL || 'file:./db/dev.db'),
+})
 
 /** Determinističen, trkaneprožen ID iz semena (sha1, 20 znakov) */
 function nid(seed: string): string {

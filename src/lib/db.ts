@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from '@prisma/client'
+import { createPrismaAdapter } from './prisma-adapter'
 
 // Query log je IZBIREN (audit okt-2026 №23). Pri prižganem logu celoten testni
 // proračun natisne 17.044.192 B (59.255 `prisma:query` vrstic), kar je nad
@@ -15,9 +16,11 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
+// Prisma 7: driver adapter je obvezen (glej ./prisma-adapter).
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
+    adapter: createPrismaAdapter(process.env.DATABASE_URL || 'file:./db/dev.db'),
     log: LOG_LEVELS,
   })
 

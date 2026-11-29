@@ -384,9 +384,9 @@ describe('v1.247.0 D — zagon pogleda poteče obstoječe rute (en klik, isti va
 
 describe('v1.247.0 Ž — registri in pini', () => {
   test('Ž1: APP_VERSION dvignjena na 1.247.0', () => {
-    expect(APP_VERSION).toBe('1.311.1')
-    expect(read('src/lib/version.ts')).toContain("'1.311.1'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
+    expect(APP_VERSION).toBe('1.312.0')
+    expect(read('src/lib/version.ts')).toContain("'1.312.0'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.312.0')
   })
 
   test('Ž2: i18n — 3968 ključev SL in HR, popolna pariteta', () => {
@@ -435,12 +435,18 @@ describe('v1.247.0 Ž — registri in pini', () => {
     const lib = read('src/lib/report-views.ts')
     expect(lib).toContain("export const SAVED_REPORT_VIEWS_MARKER = 'saved-report-views-config'")
     expect(lib).toContain("from '@/lib/sales-by-hour'")
-    expect(lib).toContain("from '@/lib/ops-checklists'")
+    // Prisma 7: isValidDateKey je bil premaknjen na @/lib/openinghours —
+    // ops-checklists uvaža `db` (→ adapter → pg, node-only) in bi ga ta
+    // CLIENT modul potegnil v browser bundle in podrl `next build`. Ključno
+    // načelo testa OSTANE: helper je PONOVNO UPORABLJEN iz obstoječega
+    // čistega modula, NE podvojen v tem datoteki.
+    expect(lib).toContain("from '@/lib/openinghours'")
+    expect(lib).not.toContain("from '@/lib/ops-checklists'")
     expect(lib).not.toContain('function localDateKey')
   })
 
   test('Ž7: worklog vrhnji vnos nosi Task ID v1.247.0', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
   })
 })

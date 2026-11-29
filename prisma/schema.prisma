@@ -2,9 +2,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// Prisma 7: shema ne sme več vsebovati env(...) klica za URL — bere ga prisma.config.ts.
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model AIConversation {

@@ -14,7 +14,9 @@ import { join } from 'node:path'
  * `uuid@11.1.0` (GHSA-w5hq-g745-h8pq).
  *
  * Popravek ni „posodobi na najnovejše“, ampak NADGRADNJA Z DOKAZOM
- * (izmerjeno pred in po; po nadgradnji na 827 paketih ostanejo 4 HIGH):
+ * (izmerjeno pred in po; po nadgradnji na Prisma 7 — v1.312.0 — ostanejo
+ * 2 HIGH: braces in node-forge; deepmerge-ts in effect je zaprla sama
+ * nadgradnja, ker @prisma/config@7.10.1 prinese novejši verziji):
  *   next 16.4.2   (spodnja meja 16.3.8 — najvišja meja med vsemi najdbami),
  *   sharp 0.35.5  (spodnja meja enaka popravku librsvg),
  *   odstranjeni next-auth / next-intl / uuid,
@@ -25,8 +27,9 @@ import { join } from 'node:path'
  *   opravil in pin dvignil na 7.1.1.
  *
  * Preostale najdbe so sprejete z zapisano utemeljitvijo (test skupina D):
- * braces 3.0.3 (ni popravka), deepmerge-ts 7.1.5 in effect 3.18.4 (exact pin
- * @prisma/config, samo build-time), node-forge 1.4.0 (samo PKCS#12 branje).
+ * braces 3.0.3 in node-forge 1.4.4 (brez popravkov; node-forge samo
+ * PKCS#12 branje). Deepmerge-ts in effect nista več na seznamu sprejetih —
+ * Prisma 7 (v1.312.0) je prinesel8.0.2 oz. 3.20.0 (glej SECURITY-BOUNDARY).
  *
  * Test zaklene STANJE, ki je bilo izmerjeno z OSV: če kdo v prihodnje spusti
  * različico pod mejo, doda nazaj odstranjen paket ali v lockfile pripelje

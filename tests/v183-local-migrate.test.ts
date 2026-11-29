@@ -11,7 +11,8 @@
  *  - `bun run db:push` nosi `--accept-data-loss` in je zato za živo obrat
  *    prepovedan (worklog.md:3678 beleži nesrečo, kjer je ta zastavica izbrisala
  *    stolpce);
- *  - `prisma migrate diff --from-url <živa> --to-schema-datamodel <zrcalo>` na
+ *  - `prisma migrate diff --from-config-datasource --to-schema <zrcalo>`
+ *    (Prisma 7; v6: `--from-url <živa> --to-schema-datamodel`) na
  *    sveži, popolnoma usklajeni bazi vrne 32 B („-- This is an empty migration."),
  *    na bazi, ki jo je mesecev nabiral `db push`, pa 2796 B `-- RedefineTables`
  *    šuma, ker sta bila `PayLink` in `PrintJob` nekdaj ustvarjena iz POSTGRES
@@ -1050,7 +1051,11 @@ describe('G — ukaz in dokumenta', () => {
     const shema = join(dir, 'mini.prisma')
     writeFileSync(
       shema,
-      `generator client {\n  provider = "prisma-client-js"\n}\n\ndatasource db {\n  provider = "sqlite"\n  url      = env("DATABASE_URL")\n}\n\nmodel Store {\n  id   String  @id\n  name String\n  note String?\n}\n`,
+      // Prisma 7: shema ne sme več vsebovati `url = env(...)` — URL bere
+      // prisma.config.ts (default je DATABASE_URL iz child env, ki ga nastavi
+      // `--db`). Shema brez `url` je v7 veljavna; starejša z `url` bi padla
+      // v parserju in G8 ne bi mogel načrtovati.
+      `generator client {\n  provider = "prisma-client-js"\n}\n\ndatasource db {\n  provider = "sqlite"\n}\n\nmodel Store {\n  id   String  @id\n  name String\n  note String?\n}\n`,
     )
 
     const r = pozeniCLI(['--db', baza, '--schema', shema, '--json'])

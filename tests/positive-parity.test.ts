@@ -20,9 +20,9 @@ import { APP_VERSION } from '@/lib/version'
 const root = join(import.meta.dir, '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf-8')
 
-describe('val1.311.1 — verzija', () => {
-  test('APP_VERSION je1.311.1', () => {
-    expect(APP_VERSION).toBe('1.311.1')
+describe('val1.312.0 — verzija', () => {
+  test('APP_VERSION je1.312.0', () => {
+    expect(APP_VERSION).toBe('1.312.0')
   })
 })
 

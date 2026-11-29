@@ -53,7 +53,7 @@ quality-gate:
     # (tam runner ima git).
     - bash -c 'command -v git >/dev/null 2>&1 || { apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq --no-install-recommends git >/dev/null 2>&1; } || echo "GIT-MISSING — B2 skupina (sync guard) bo preskočena"'
     # sveža SQLite baza (isti korak kot ci.yml:182) — WITHOUT this the suite is not equivalent
-    - bunx prisma db push --schema prisma/schema.sqlite.prisma --skip-generate
+    - bunx prisma db push --schema prisma/schema.sqlite.prisma
     # №26 (audit okt-2026): vrstni red je OBRNJEN glede na prejšnjega. Dotlej sta
     # bila `check-schema-drift.cjs` in `check-secrets.sh` zadnja koraka za
     # `bun run test`, job pa se ustavi ob prvi napaki (GitLab vsako vrstico

@@ -5,6 +5,25 @@
 
 ---
 
+Task ID: v1.312.0-prisma7-nadgradnja-x
+Agent: glavni agent (Arena)
+Task: v1.312.0 — Prisma 6→7 (7.10.1): driver adapterji, prisma.config.ts, preimenovani migrate flagi, offline engine cache; zaprte HIGH najdbi deepmerge-ts + effect.
+
+Work Log:
+- PIN: `prisma` in `@prisma/client` 6.11.1 → **7.10.1** (exact pin); NOVA `@prisma/adapter-pg` + `@prisma/adapter-libsql` 7.10.1 (better-sqlite3 zavrnjen — node-gyp headers blokirani v peskovniku). bun.lock posodobljen (`--lockfile-only`; polni `bun install` lokalno pada na proxy ConnectionClosed — CI nima tega problema).
+- CONFIG: NOVA `prisma.config.ts` (typechecked): izbira sheme glede na `url.startsWith('file:')` + `datasource.url` fallback `process.env.DATABASE_URL || 'file:./db/dev.db'` — `env()` helper iz `prisma/config` THROWA brez env spremenljivke (tudi z 2 arg) in c12 loader ima `dotenv: false`.
+- SHemi: `url = env("DATABASE_URL")` odstranjen iz OBEH shem (v7 prepovedano).
+- ADAPTER: NOVI `src/lib/prisma-adapter.ts` (`createPrismaAdapter`: file: → PrismaLibSql, drugače PrismaPg);4 PrismaClient site → adapter (db.ts z ohranjenim LOG_LEVELS, local-setup, seed, seed-demo). **`timestampFormat: 'unixepoch-ms'`** — v6 (query engine) je shranjeval DateTime kot INTEGER (epoch ms), privzeti v7 adapter kot ISO8601 TEXT; na obstoječih bazah bi se mešala oba formata in SQLite `ORDER BY` razvršča NUMBER pred TEXT (demo-login bi izbral račun po naključju, veriga audit logov bi padla) — `unixepoch-ms` ohrani v6 format.
+- FLAGI: `--to-schema-datamodel` → `--to-schema` (ci.yml:80, drift-check, local-migrate F1/F2); `--from-url` → `--from-config-datasource` + DATABASE_URL v child env (drift-check runDiff); `--skip-generate` odstranjen iz ci.yml, .gitlab-ci.yml, demo-start, local-setup, selfhost-kit (v7 ga nima).
+- TESTI: mini shema v v183 brez `url = env` (v7 parser zavrne); v227 `bun -e` PrismaClient z adapterjem (2 mesta); pin-i v207×2 / v227 / v287 / v292 posodobljeni; `audit1516`/`audit1719` preživijo (substring brez flaga).
+- **TRANSAKCIJSKI DEADLOCK**: `lotGovernanceColumnsReady()` je med transakcijo klical globalni `db.$queryRawUnsafe` — libsql adapter deli ISTI client, zato je počakal na lastno transakcijo in padel čez Prisma default5000 ms ("expired transaction", waste POST →500). Popravek: funkcija sprejme opcionalen `exec` (tx) in `allocateBatchesTx` poda `tx`.
+- ENGINE (offline db push): engine-relay workflow na arena veji (push-sprožilec — `workflow_dispatch` za ne-default vejo vrne404) → run SUCCESS → lokalni cache `~/.cache/prisma/master/d1b3f377…/schema-engine` + **`schema-engine.sha256` (64 hex brez newline — OBVEZNA, sicer `binaryNeedsToBeDownloaded` downloada)** → `db push` VERIFICIRAN ("Done in 8ms"); relay odstranjen (workflow pin test audit2324).
+- DEV.DB migracija:25 `AuditLog.timestamp` ISO-text → integer (ostanki prvega v7 runa PRED `unixepoch-ms` popravkom — mešani formati so lomili `orderBy timestamp desc` v verigi); backup `/tmp/dev.db.bak-prisma7`.
+- SECURITY-BOUNDARY: HIGH4 → **2** — `deepmerge-ts`8.0.2 in `effect`3.20.0 je prinesla nadgradnja na Prisma7 (`@prisma/config@7.10.1`); ostajata sprejeti `braces`3.0.3 in `node-forge`1.4.4 (oba brez novejšega popravka); needle besede v dependency-advisories testu OSTANEJO.
+- VAL: APP_VERSION 1.312.0 + compose; tests sweep `'1.311.1'`152 + `restaurantos:`71 + escaped `1\.311.1`15 + `Task ID`62 + val/je2 =300+2; zgodovinski `v1.311.1` komentarji (23) OSTANEJO; worklog id62 na `v1.312.0-prisma7-nadgradnja-x`.
+- VERIFIKACIJA: **6261 pass /0 fail**; tsc0; eslint0; check-secrets OK; check-schema-drift OK (142 modelov obe shemi).
+- PREOSTANE: nov pin test v3120 + cel suite + tsc + eslint → PR → CI → VPRAŠATI za merge.
+
 Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x
 Agent: glavni agent (Arena)
 Task: v1.311.1 — revizija dashboard luknj po verifikaciji trditev: dnevni graf prometa, poročilo izdanih popusti (P1), location filter poročilnih kartic (P2).

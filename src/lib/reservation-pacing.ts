@@ -33,7 +33,10 @@
  */
 
 import type { Prisma } from '@prisma/client'
-import { db } from '@/lib/db'
+// Prisma 7: `import { db }` je bil ODSTRANJEN — ta modul uvažajo CLIENT
+// komponente ('use client' dashboard) in bi `db` → adapter → `pg` (node-only)
+// potegnil v client bundle in podrl `next build` (module-not-found). Mrtev
+// re-export `pacingDb` ni imel nobenega uporabnika; `db` je kanoničen v @/lib/db.
 import { jparse } from '@/lib/map'
 
 /** Marker Integration vrstice s konfiguracijo (per lokacija). */
@@ -187,5 +190,4 @@ export function coversByWindow(
   return [...buckets.values()].sort((a, b) => a.start.localeCompare(b.start))
 }
 
-/** Kanonična referenca na db (uvoz testom/reputaciji — en sam vir). */
-export const pacingDb = db
+// pacingDb (mrtev re-export `db`) je bil odstranjen — glej opis na vrhu datoteke.

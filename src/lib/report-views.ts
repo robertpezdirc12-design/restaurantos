@@ -25,12 +25,21 @@
  */
 
 import type { Prisma } from '@prisma/client'
-import { db } from '@/lib/db'
+// Prisma 7: `import { db }` je bil ODSTRANJEN (bil je mrtev — `db` se v tem
+// modulu nikjer ne uporablja; `loadSavedReportViews` sprejme `client` kot
+// parameter). Ta modul uvažajo CLIENT komponente ('use client' dashboard) in
+// bi `db` → adapter → `pg` (node-only) potegnil v client bundle in podrl
+// `next build` (module-not-found [Client Component Browser]).
 import { jparse } from '@/lib/map'
 // ponovna uporaba ČISTIH datumskih helperjev (disciplina »ne podvajamo« —
 // isti vzorec kot seatCandidatesForParty v table-combos, skupna resnica)
 import { dayKeyOf } from '@/lib/sales-by-hour'
-import { isValidDateKey } from '@/lib/ops-checklists'
+// Prisma 7: `isValidDateKey` je bil PREMAKNIJEN z @/lib/ops-checklists na
+// @/lib/openinghours — ops-checklists uvaža `db` (→ adapter → pg, node-only)
+// in bi ga ta CLIENT modul potegnil v browser bundle in podrl `next build`.
+// openinghours je čist modul (0 DB uvozov) z isto obrambno validacijo
+// YYYY-MM-DD; report-views rabi SAMO boolean (ne type guard).
+import { isValidDateKey } from '@/lib/openinghours'
 
 /** Marker Integration vrstice s shranjenimi pogledi poročil (per lokacija). */
 export const SAVED_REPORT_VIEWS_MARKER = 'saved-report-views-config'

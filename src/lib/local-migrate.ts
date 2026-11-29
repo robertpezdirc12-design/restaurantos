@@ -10,7 +10,8 @@
  *    NI, `migrate deploy` nima česa izvesti;
  *  - `bun run db:push` nosi `--accept-data-loss` in je za živo obrat prepovedan
  *    (worklog.md:3678 beleži nesrečo, kjer je ta zastavica izbrisala stolpce);
- *  - `migrate diff --from-url <živa> --to-schema-datamodel <zrcalo>` na sveži
+ *  - `migrate diff --from-config-datasource --to-schema <zrcalo>` (Prisma 7;
+ *    v6: `--from-url <živa> --to-schema-datamodel`) na sveži
  *    usklajeni bazi vrne 32 B (`-- This is an empty migration.`), na bazi, ki jo
  *    je mesecev nabiral `db push`, pa 2796 B `-- RedefineTables` šuma, ker sta
  *    `PayLink` in `PrintJob` nastala iz POSTGRES DDL-ja (`DECIMAL(65,30)`,
@@ -541,7 +542,7 @@ export function canonicalDdlFromSchema(schemaPath: string, cwd: string = process
   if (!existsSync(absolutna)) {
     throw new Error(`[local] Zrcalne sheme ${schemaPath} ni, zato kanoničnega DDL-ja ni bilo mogoče narediti. Sheme ni bilo mogoče spremeniti.`)
   }
-  const rezultat = rod.spawnSync(['bunx', 'prisma', 'migrate', 'diff', '--from-empty', '--to-schema-datamodel', absolutna, '--script'], { cwd })
+  const rezultat = rod.spawnSync(['bunx', 'prisma', 'migrate', 'diff', '--from-empty', '--to-schema', absolutna, '--script'], { cwd })
   if (rezultat.exitCode !== 0) {
     throw new Error(
       `[local] Kanoničnega DDL-ja ni bilo mogoče narediti: ukaz "prisma migrate diff --from-empty" ni uspel (izhodna koda ${rezultat.exitCode}): ${rezultat.stderr

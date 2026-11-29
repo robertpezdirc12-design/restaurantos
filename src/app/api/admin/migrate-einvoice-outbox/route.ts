@@ -17,7 +17,8 @@ import { nid } from '@/lib/map'
  * Samo centralne vloge (requireCentralRole — N4 audit P1). Idempotentno:
  * preverba SELECT FROM "EInvoiceOutbox" → alreadyApplied brez DDL. Fiksne
  * DDL izjave (brez prostoformskega SQL), IDENTIČNE izhodu
- * `prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma`
+ * `prisma migrate diff --from-empty --to-schema prisma/schema.prisma`
+ * (Prisma 7; v6 oblika: `--to-schema-datamodel`)
  * (preverjeno v validaciji vala: DECIMAL(65,30) / TIMESTAMP(3) / imena
  * indeksov / FK ON DELETE SET NULL ON UPDATE CASCADE).
  *
