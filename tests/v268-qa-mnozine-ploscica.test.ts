@@ -209,9 +209,9 @@ describe('v1.268.0 Č3 — ploščica mize: višina + dedup noge', () => {
 
 describe('v1.268.0 Ž — registri', () => {
   test('Ž1: verzija 1.268.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.309.0')
-    expect(read('src/lib/version.ts')).toContain("'1.309.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.309.0')
+    expect(APP_VERSION).toBe('1.310.0')
+    expect(read('src/lib/version.ts')).toContain("'1.310.0'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.310.0')
   })
 
   test('Ž2: i18n pariteta SL/HR 4320/4320 (+20 ključev vala)', () => {
@@ -221,16 +221,16 @@ describe('v1.268.0 Ž — registri', () => {
         expect(hr[`noun.${noun}.${form}`]).toBeTruthy()
       }
     }
-    expect(Object.keys(sl).length).toBe(4324)
-    expect(Object.keys(hr).length).toBe(4324)
+    expect(Object.keys(sl).length).toBe(4347)
+    expect(Object.keys(hr).length).toBe(4347)
   })
 
   test('Ž3: AUDIT števci usklajeni (doc-truth)', () => {
-    expect(read('docs/RESTAURANTOS-AUDIT.md')).toContain('4324 ključev SL in 4324 HR')
+    expect(read('docs/RESTAURANTOS-AUDIT.md')).toContain('4347 ključev SL in 4347 HR')
   })
 
   test('Ž4: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.309.0-nadzorni-val-stabilnosti-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.310.0-nadzorni-val-stabilnosti-x')
   })
 })

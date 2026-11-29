@@ -129,6 +129,10 @@ const statusBadgeBg: Record<string, string> = {
 /** OPS-9 val 3: provider ETA → "HH:MM" (null-safe; only rendered when the field is set). */
 const fmtEta = (iso: string): string => new Date(iso).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' })
 
+/** POSitive-slog luč: naročilo v statusu PENDING, ki čaka dlje od tega praga,
+ *  dobi rdečo pulzirajočo luč (opazno tudi ko je odjemalec stran od zaslona). */
+export const LAMP_MS = 15000
+
 export function DeliveryTab({ orders, zones, platformIntegrations, onReload }: {
   orders: DeliveryOrderT[]
   zones: DeliveryZoneT[]
@@ -137,6 +141,12 @@ export function DeliveryTab({ orders, zones, platformIntegrations, onReload }: {
 }) {
   const { t, tN } = useI18n()
   const [busy, setBusy] = useState<string | null>(null)
+  // luč:1-s tiker (LAMP_MS) — kartice PENDING same postanejo zastarele
+  const [lampNow, setLampNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setLampNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
   const [driverFor, setDriverFor] = useState<DeliveryOrderT | null>(null)
   // OPS-8 val 3 (v1.73.0): driver as Employee — 'MANUAL' sentinel keeps the free-text fallback
   const [driver, setDriver] = useState({ name: '', phone: '', employeeId: 'MANUAL' })
@@ -164,6 +174,10 @@ export function DeliveryTab({ orders, zones, platformIntegrations, onReload }: {
   // src/lib/delivery-view.ts (enotsko testirana, client-safe).
   const active = orders.filter(deliveryOrderIsActive)
   const history = orders.filter((o) => !active.includes(o))
+  // Luč (POSitive-pariteta): PENDING dostava, ki čaka več kot LAMP_MS → rdeča.
+  const lampStale = (o: DeliveryOrderT): boolean =>
+    o.delivery?.status === 'PENDING' && lampNow - new Date(o.createdAt).getTime() > LAMP_MS
+  const lampCount = active.filter(lampStale).length
 
   async function transition(o: DeliveryOrderT, to: string, extra?: { driverName?: string; driverPhone?: string; note?: string }) {
     setBusy(o.id)
@@ -203,7 +217,20 @@ export function DeliveryTab({ orders, zones, platformIntegrations, onReload }: {
     <div className="space-y-6">
       {/* Aktivna dostavna naročila */}
       <div>
-        <h3 className="text-sm font-semibold text-stone-500 mb-2 flex items-center gap-1.5"><Truck className="w-4 h-4" /> {t('dost.active', { n: active.length })}</h3>
+        <h3 className="text-sm font-semibold text-stone-500 mb-2 flex items-center gap-1.5">
+          <Truck className="w-4 h-4" /> {t('dost.active', { n: active.length })}
+          {lampCount > 0 && (
+            <span
+              data-region="delivery-lamp"
+              className="ml-1 inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white animate-pulse"
+              role="status"
+              aria-live="polite"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden />
+              {t('dost.lamp', { n: lampCount })}
+            </span>
+          )}
+        </h3>
         {active.length === 0 && (
           <Card><CardContent className="p-6 text-center text-sm text-stone-500">{t('dost.activeNone')}</CardContent></Card>
         )}
@@ -231,8 +258,9 @@ export function DeliveryTab({ orders, zones, platformIntegrations, onReload }: {
             }
             const plat = platformOf(o.note)
             const next = NEXT_STATUS[d.status]
+            const stale = lampStale(o)
             return (
-              <Card key={o.id}>
+              <Card key={o.id} className={stale ? 'ring-2 ring-red-500 animate-pulse' : undefined}>
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-base">#{o.orderNumber} <Badge variant="outline" className="ml-1">{plat}</Badge></CardTitle>
