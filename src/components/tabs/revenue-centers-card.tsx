@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react'
 import { api, fmtEUR } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
+import { useLocationFilter } from '@/components/location-filter'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +59,7 @@ export function RevenueCentersCard(props: {
   to: string
 }) {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [data, setData] = useState<RcRespT | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -68,7 +70,8 @@ export function RevenueCentersCard(props: {
     ;(async () => {
       setBusy(true); setErr('')
       try {
-        const d = await api<RcRespT>(`/api/reports/revenue-centers?from=${props.from}&to=${props.to}`)
+        const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+        const d = await api<RcRespT>(`/api/reports/revenue-centers?from=${props.from}&to=${props.to}${locQ}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -77,7 +80,7 @@ export function RevenueCentersCard(props: {
       }
     })()
     return () => { alive = false }
-  }, [props.from, props.to, reload])
+  }, [props.from, props.to, reload, loc])
 
   const rows = data?.rows || []
   const hasData = !!data && data.totals.orders > 0

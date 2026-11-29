@@ -59,14 +59,22 @@ export async function POST(req: NextRequest) {
   const orgGuard = await assertOrgScope(user, locationId)
   if (orgGuard) return orgGuard
   const exists = await db.table.findUnique({ where: { number_locationId: { number, locationId } } })
-  if (exists) return fail(`Miza s številko ${number} že obstaja.`)
-  const table = await db.table.create({
-    data: {
-      id: nid(), number, capacity: Number(body?.seats ?? body?.capacity) || 4,
-      area: String(body?.zone ?? body?.area ?? 'Glavna dvorana'), posX: Number(body?.posX) || 40, posY: Number(body?.posY) || 40,
-      status: tableStatusToDB('FREE') as TableStatus, locationId,
-    },
-  })
+  if (exists) return fail(`Miza s številko ${number} že obstaja.`, 409)
+  let table
+  try {
+    table = await db.table.create({
+      data: {
+        id: nid(), number, capacity: Number(body?.seats ?? body?.capacity) || 4,
+        area: String(body?.zone ?? body?.area ?? 'Glavna dvorana'), posX: Number(body?.posX) || 40, posY: Number(body?.posY) || 40,
+        status: tableStatusToDB('FREE') as TableStatus, locationId,
+      },
+    })
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'P2002') {
+      return fail(`Miza s številko ${number} že obstaja.`, 409)
+    }
+    throw e
+  }
   // 33-c (audit §6): kreiranje mize je zdaj revidirano (prej brez revizije)
   await writeAudit(db, { userId: user.sub, action: 'TABLE_CREATE', entityType: 'Table', entityId: table.id, details: jstr({ number, capacity: table.capacity, area: table.area }), locationId: locationId })
   return ok({ table: mapTable(table) }, 201)

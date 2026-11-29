@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, fmtEUR, downloadCSV, getToken, fmtNumSI } from '@/lib/client'
 import { newOperationId } from '@/lib/offline-queue'
 import { useI18n } from '@/components/i18n'
+import { useLocationFilter } from '@/components/location-filter'
 import { toast } from '@/hooks/use-toast'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
@@ -639,6 +640,7 @@ const DeltaRow = ({ label, pct, t }: { label: string; pct: number | null; t: (ke
 
 export function AccountingExportCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const firstOfMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10) })()
   const today = new Date().toISOString().slice(0, 10)
   const [from, setFrom] = useState(firstOfMonth)
@@ -660,7 +662,8 @@ export function AccountingExportCard() {
     try {
       const token = getToken()
       const openQ = section === 'zz' ? `&open=${xzOpen ? '1' : '0'}` : ''
-      const res = await fetch(`/api/reports/export?from=${from}&to=${to}&format=${fmt}&section=${section}${openQ}`, {
+      const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+      const res = await fetch(`/api/reports/export?from=${from}&to=${to}&format=${fmt}&section=${section}${openQ}${locQ}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) {
@@ -689,7 +692,8 @@ export function AccountingExportCard() {
     setXzBusy(true); setXzErr('')
     try {
       const token = getToken()
-      const res = await fetch(`/api/reports/export?from=${from}&to=${to}&format=json&section=zz&open=${xzOpen ? '1' : '0'}`, {
+      const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+      const res = await fetch(`/api/reports/export?from=${from}&to=${to}&format=json&section=zz&open=${xzOpen ? '1' : '0'}${locQ}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) {

@@ -19,6 +19,32 @@ export function getUser(): { id: string; name: string; role: string; email?: str
   return raw ? JSON.parse(raw) : null
 }
 
+/**
+ * Strukturirana HTTP napaka iz `api()` — ohrani `status`, morebitno strežniško
+ * `code` ter celotno telo `data` (npr. `409 Conflict`), namesto da bi klicalec
+ * moral zaiti v raw `fetch()`. Je običajen `Error` z enakim `.message`, zato
+ * vsa obstoječa `catch (e) { toast((e as Error).message) }` mesta delujejo
+ * nespremenjeno, hkrati pa `isNetworkError()` v `offline-queue.ts` HTTP napak
+ * NIKOLI ne pošlje v offline vrsto.
+ */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+  readonly data: Record<string, unknown>
+
+  constructor(status: number, message: string, data: Record<string, unknown> = {}, code?: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.data = data
+    this.code = code
+  }
+}
+
+export function isConflictError(err: unknown): err is ApiError {
+  return err instanceof ApiError && err.status === 409
+}
+
 export async function api<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken()
   const res = await fetch(path, {
@@ -33,11 +59,21 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
     localStorage.removeItem('ro_token')
     localStorage.removeItem('ro_user')
     window.location.href = '/'
-    throw new Error('unauthorized')
+    throw new ApiError(401, 'unauthorized')
   }
-  const data = await res.json()
-  if (!res.ok) throw new Error((data as { error?: string }).error || 'Napaka zahteve')
-  return data as T
+  let raw: unknown = {}
+  try {
+    raw = await res.json()
+  } catch {
+    raw = {}
+  }
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  if (!res.ok) {
+    const msg = typeof obj.error === 'string' && obj.error ? obj.error : `Napaka zahteve (${res.status})`
+    const code = typeof obj.code === 'string' ? obj.code : undefined
+    throw new ApiError(res.status, msg, obj, code)
+  }
+  return raw as T
 }
 
 /**

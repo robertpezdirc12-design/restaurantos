@@ -5,6 +5,17 @@
 
 ---
 
+Task ID: v1.312.0-409-dashboard-val
+Agent: glavni agent (Arena)
+Task: Val `409 wave / dashboard` — strukturirana HTTP 409 obnova na odjemalcu + varovalke miz in popolna lokacijska ožičitev dashboarda/poročil.
+
+Work Log:
+- 409 KLIENT (`src/lib/client.ts`): `ApiError(status, message, data, code)` + `isConflictError(err)` + varno razčlenjevanje ne-JSON napak v `api()` (`isNetworkError()` v `offline-queue.ts` ostane imun na HTTP napake).
+- 409 STREŽNIK (`src/app/api/tables/route.ts`, `src/app/api/tables/[id]/route.ts`): `POST /api/tables` ob duplikatu številke in `P2002` vrača `409` (namesto `400`/`500`); `PATCH /api/tables/[id]` ujame `P2002`/`P2025`; `DELETE /api/tables/[id]` zavrne brisanje mize z aktivnim/zadržanim naročilom s `409` (+ `P2025 → 404`).
+- 409 UI OBNOVA (`src/app/dashboard/page.tsx`, `src/app/handheld/page.tsx`, `src/components/tabs/finance-tab.tsx`): ob `isConflictError(err)` se takoj osvežijo stale naročilo/izstavki/račun (`refreshOrderConflict`, `refreshPayingConflict`), tloris/mize/rezervacije (`load()`, `teRefreshRows()`), handheld stanje (`load(true)`) in stanje izmene (`onReload()`).
+- DASHBOARD LOKACIJSKI FILTER: `locationParamScope` dodan še v 7 API točk + izvoz (`reports/financial`, `reports/food-cost`, `reports/tempo`, `reports/revenue-centers`, `reports/exceptions`, `reports/ai-insights`, `reports/labor-forecast` + `labor-forecast-data.ts`, `reports/export`); ožičenih vseh 7 poročilnih kartic (`FoodCostVarianceCard`, `TempoInsightsCard`, `RevenueCentersCard`, `ExceptionsReportCard`, `LaborForecastCard`, `AiInsightsCard`, `AccountingExportCard`) + takojšen refetch `/api/reports/financial` in `/api/menus` ob preklopu `viewLoc` v glavi dashboarda.
+- TESTI: dodan `tests/v3120-wave409-dashboard.test.ts` (ApiError/409, live SQLite mize 409, live SQLite izolacija `?locationId=` za vseh 8 rut, UI/worklog pini); `4384/4384` i18n in `APP_VERSION 1.312.0` nedotaknjena.
+
 Task ID: v1.312.0-prisma7-review-popravki
 Agent: glavni agent (Arena)
 Task: Odprava verified najdb pregleda `cubic-dev-ai` iz PR #161 (3×P1, P2, P3) in P3 opombe iz PR #162.

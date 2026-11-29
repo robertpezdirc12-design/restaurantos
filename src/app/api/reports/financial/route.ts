@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth, requirePermission, isResponse, ok, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 
 export async function GET(req: NextRequest) {
@@ -12,8 +12,8 @@ export async function GET(req: NextRequest) {
   startOfMonth.setDate(1)
   startOfMonth.setHours(0, 0, 0, 0)
 
-  // Issue #4 §1: vsi finančni agregati so location-scoped (centralne vloge vidijo vse)
-  const scope = await locationScope(user)
+  // Issue #4 §1 + v1.312.0 dashboard wave: location-scoped (+ optional ?locationId= fail-closed)
+  const scope = locationParamScope(await locationScope(user), new URL(req.url).searchParams.get('locationId'))
   const [todayPaid, monthPaid, monthExpenses, byTax] = await Promise.all([
     db.order.aggregate({
       where: { paymentStatus: 'paid', paidAt: { gte: startOfDay }, ...scope },

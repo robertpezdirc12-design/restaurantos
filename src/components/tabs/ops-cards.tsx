@@ -2426,6 +2426,7 @@ const LF_DOW_KEY = (dow: number): string => `ai.dow.${Math.min(7, Math.max(1, do
 
 export function LaborForecastCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [ref, inView] = useInViewOnce<HTMLDivElement>()
   const [data, setData] = useState<LfResp | null>(null)
   const [busy, setBusy] = useState(false)
@@ -2439,7 +2440,8 @@ export function LaborForecastCard() {
     ;(async () => {
       setBusy(true); setErr('')
       try {
-        const d = await api<LfResp>('/api/reports/labor-forecast?days=28&horizon=7')
+        const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+        const d = await api<LfResp>(`/api/reports/labor-forecast?days=28&horizon=7${locQ}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -2448,7 +2450,7 @@ export function LaborForecastCard() {
       }
     })()
     return () => { alive = false }
-  }, [inView, reload])
+  }, [inView, reload, loc])
 
   const csvExport = async () => {
     setCsvBusy(true)
@@ -2458,7 +2460,8 @@ export function LaborForecastCard() {
       const from = new Date(to.getTime() - 28 * 86400000)
       // sekcija uporablja historyDays/horizonDays (from/to ignorira) — isti
       // obračun kot UI (vzorec labor-pokritost sekcije)
-      await downloadReportSection('labor-forecast', iso(from), iso(to), `labor-forecast_${iso(to)}.csv`, 'historyDays=28&horizonDays=7')
+      const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+      await downloadReportSection('labor-forecast', iso(from), iso(to), `labor-forecast_${iso(to)}.csv`, `historyDays=28&horizonDays=7${locQ}`)
     } catch (e) {
       toast({ title: String((e as Error).message || e), variant: 'destructive' })
     } finally {
@@ -2611,6 +2614,7 @@ const AI_SEVERITY_DOT: Record<string, string> = {
 
 export function AiInsightsCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [ref, inView] = useInViewOnce<HTMLDivElement>()
   const [data, setData] = useState<AiResp | null>(null)
   const [busy, setBusy] = useState(false)
@@ -2623,7 +2627,8 @@ export function AiInsightsCard() {
     ;(async () => {
       setBusy(true); setErr('')
       try {
-        const d = await api<AiResp>('/api/reports/ai-insights?days=28')
+        const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+        const d = await api<AiResp>(`/api/reports/ai-insights?days=28${locQ}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -2632,7 +2637,7 @@ export function AiInsightsCard() {
       }
     })()
     return () => { alive = false }
-  }, [inView, reload])
+  }, [inView, reload, loc])
 
   // 'peak' dobi poseben param `when` (lokaliziran dan tedna + ura) — strežnik
   // ne pozna jezika, zato se sestavlja tukaj (vzorec guestStatusKey obratno).

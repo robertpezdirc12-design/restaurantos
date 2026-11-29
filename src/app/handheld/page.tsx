@@ -26,7 +26,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
-import { api, fmtEUR, getToken, getUser } from '@/lib/client'
+import { api, fmtEUR, getToken, getUser, isConflictError } from '@/lib/client'
 import { flushQueue, isNetworkError, newOperationId, subscribeQueue, tryEnqueueOp } from '@/lib/offline-queue'
 import { menuRefreshDue } from '@/lib/poll-plan'
 import { processTerminalPayment } from '@/lib/devices/terminal'
@@ -264,7 +264,10 @@ function HandheldInner() {
       await api(`/api/tables/${tb.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'FREE' }) })
       await load(true)
       if (view === 'paid') { setView('tables'); setSelTableId(null) }
-    } catch (err) { setNotice((err as Error).message) }
+    } catch (err) {
+      if (isConflictError(err)) void load(true).catch(() => null)
+      setNotice((err as Error).message)
+    }
   }
 
   function dec(id: string) {
@@ -296,7 +299,10 @@ function HandheldInner() {
         if (!rezultat.ok) { setNotice(t('net.queueFull')); return }
         setCart({}); setNotes({}); setAllergenNotes({}); setNoteOpen(null); setView('tables'); setSelTableId(null)
         setNotice(t('tlb.queued'))
-      } else setNotice((err as Error).message)
+      } else {
+        if (isConflictError(err)) void load(true).catch(() => null)
+        setNotice((err as Error).message)
+      }
     } finally { setSending(false) }
   }
 
@@ -320,7 +326,10 @@ function HandheldInner() {
         if (!rezultat.ok) { setNotice(t('net.queueFull')); return }
         setCart({}); setNotes({}); setNoteOpen(null); setView('tables'); setSelTableId(null)
         setNotice(t('tlb.queuedAdd'))
-      } else setNotice((err as Error).message)
+      } else {
+        if (isConflictError(err)) void load(true).catch(() => null)
+        setNotice((err as Error).message)
+      }
     } finally { setSending(false) }
   }
 
@@ -332,7 +341,10 @@ function HandheldInner() {
       const d = await api<{ firedCount: number; alreadyFired: boolean }>(`/api/orders/${openOrder.id}/fire`, { method: 'POST', body: JSON.stringify({}) })
       setNotice(d.alreadyFired ? t('hh.noPending') : t('hh.firedOk', { n: d.firedCount }))
       await load(true)
-    } catch (err) { setNotice((err as Error).message) } finally { setFiring(false) }
+    } catch (err) {
+      if (isConflictError(err)) void load(true).catch(() => null)
+      setNotice((err as Error).message)
+    } finally { setFiring(false) }
   }
 
   async function goBill() {
@@ -400,6 +412,7 @@ function HandheldInner() {
       setPlinks(d.links ?? [])
       setPlinkPhones({})
     } catch (err) {
+      if (isConflictError(err)) void load(true).catch(() => null)
       setNotice((err as Error).message)
     } finally { setPlinkBusy(false) }
   }
@@ -418,6 +431,7 @@ function HandheldInner() {
       })
       setPlinks(d.links ?? null)
     } catch (err) {
+      if (isConflictError(err)) void load(true).catch(() => null)
       setNotice((err as Error).message)
     } finally { setPlinkBusy(false) }
   }

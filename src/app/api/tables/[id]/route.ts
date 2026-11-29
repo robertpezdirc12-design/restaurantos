@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
-import { tableStatusToDB, tableStatusToUI, jstr } from '@/lib/map'
+import { tableStatusToDB, tableStatusToUI, jstr, ORDER_ACTIVE_DB } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { assertTableClaimable, CLAIM_WINDOW_MIN } from '@/lib/table-claim'
 
@@ -74,7 +74,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
     }
   }
-  const table = await db.table.update({ where: { id }, data })
+  let table
+  try {
+    table = await db.table.update({ where: { id }, data })
+  } catch (e) {
+    const code = (e as { code?: string })?.code
+    if (code === 'P2002') return fail(`Miza s številko ${data.number ?? existing.number} že obstaja.`, 409)
+    if (code === 'P2025') return fail('Miza ne obstaja.', 404)
+    throw e
+  }
   // v1.229.0: revizija konfiguracije (status ostane operativen brez revizije — vsak 15 s
   // cikel bi zasipal verigo; enaka disciplina kot POST/DELETE).
   if (data.number !== undefined || data.capacity !== undefined || data.area !== undefined) {
@@ -95,7 +103,18 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   // Issue #4 §1: brisanje tujokra lokacijskega vira je zavrnjeno (fail-closed)
   const locRes = await guardResource(user, existing.locationId)
   if (locRes) return locRes
-  await db.table.delete({ where: { id } })
+  const openOrders = await db.order.count({
+    where: { tableId: id, status: { in: [...ORDER_ACTIVE_DB, 'hold'] } },
+  })
+  if (openOrders > 0) {
+    return fail('Mize z aktivnim ali zadržanim naročilom ni mogoče izbrisati.', 409)
+  }
+  try {
+    await db.table.delete({ where: { id } })
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'P2025') return fail('Miza ne obstaja.', 404)
+    throw e
+  }
   // 33-c (audit §6): brisanje mize je zdaj revidirano (prej brez revizije)
   await writeAudit(db, { userId: user.sub, action: 'TABLE_DELETE', entityType: 'Table', entityId: id, details: jstr({ number: existing.number }), locationId: existing.locationId })
   return ok({ deleted: true })
