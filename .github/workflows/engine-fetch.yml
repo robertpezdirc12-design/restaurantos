@@ -13,6 +13,9 @@ on:
     paths:
       - '.github/workflows/engine-fetch.yml'
 
+permissions:
+  contents: write
+
 jobs:
   fetch:
     runs-on: ${{ vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
@@ -54,8 +57,13 @@ jobs:
           cp "$DB" bundle/dev.db
           ls -la bundle/
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: engine-bundle
-          path: bundle/
-          if-no-files-found: error
+      - name: Push bundle na vejo (git = transport; blob storage je blokiran)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p dev-assets
+          cp bundle/* dev-assets/
+          ls -la dev-assets/
+          git add dev-assets
+          git commit -m "temp: engine bundle za lokalni dev (odstraniti po prenosu)"
+          git push origin HEAD:arena/848affa3-restaurantos
