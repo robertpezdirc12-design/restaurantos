@@ -30,7 +30,11 @@
  */
 
 import type { Prisma } from '@prisma/client'
-import { db } from '@/lib/db'
+// Prisma 7: `import { db }` je bil ODSTRANJEN — ta modul uvažajo CLIENT
+// komponente ('use client' dashboard) in bi `db` → adapter → `pg` (node-only,
+// brez browser builda) potegnil v client bundle in podrl `next build`
+// (module-not-found [Client Component Browser]). Mrtev re-export `combosDb`
+// ni imel nobenega uporabnika; `db` je kanoničen v @/lib/db.
 import { jparse } from '@/lib/map'
 import { autoassignTableForBooking, busyTableIdsForWindow, type AutoassignPick } from '@/lib/table-autoassign'
 
@@ -220,5 +224,4 @@ export function seatCandidatesForParty(args: {
   return out.sort((a, b) => a.seats - b.seats || a.label.localeCompare(b.label, 'sl'))
 }
 
-/** Kanonična referenca na db (en sam vir za teste/reputacijo). */
-export const combosDb = db
+// combosDb (mrtev re-export `db`) je bil odstranjen — glej opis na vrhu datoteke.

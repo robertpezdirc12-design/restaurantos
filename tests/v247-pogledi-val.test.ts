@@ -435,7 +435,13 @@ describe('v1.247.0 Ž — registri in pini', () => {
     const lib = read('src/lib/report-views.ts')
     expect(lib).toContain("export const SAVED_REPORT_VIEWS_MARKER = 'saved-report-views-config'")
     expect(lib).toContain("from '@/lib/sales-by-hour'")
-    expect(lib).toContain("from '@/lib/ops-checklists'")
+    // Prisma 7: isValidDateKey je bil premaknjen na @/lib/openinghours —
+    // ops-checklists uvaža `db` (→ adapter → pg, node-only) in bi ga ta
+    // CLIENT modul potegnil v browser bundle in podrl `next build`. Ključno
+    // načelo testa OSTANE: helper je PONOVNO UPORABLJEN iz obstoječega
+    // čistega modula, NE podvojen v tem datoteki.
+    expect(lib).toContain("from '@/lib/openinghours'")
+    expect(lib).not.toContain("from '@/lib/ops-checklists'")
     expect(lib).not.toContain('function localDateKey')
   })
 
