@@ -111,7 +111,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         // FEFO series plan (issue #15: lot governance) — uporabne serije samo:
         // blokirane (karantena/odpoklic), pretekle in odstranjene so IZKLJUČENE
         // iz porabe pri pripravi; dialekt-determinističen vrstni red (nulls zadnji).
-        const lotReady = await lotGovernanceColumnsReady()
+        // tx namesto globalnega db: glej lotGovernanceColumnsReady (Prisma 7
+        // libsql — globalni query med transakcijo deadlocka do timeouta).
+        const lotReady = await lotGovernanceColumnsReady(tx)
         const now = new Date()
         const batchesRaw = await tx.inventoryBatch.findMany({
           where: {
