@@ -96,6 +96,22 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       data.sessionVersion = (Number(target.sessionVersion) || 0) + 1
     }
   }
+  // E-POŠTA — identiteta za Google prijavo (auth/google/callback išče zaposlenega
+  // po njej; brez ujemanja = "neznan/deaktiviran račun"). Sprememba PREŽIVI PIN
+  // prijavo: login najprej preverja pinLookup = f(pin) — neodvisen od emaila
+  // (employeePinFields); stolpec `pin` = hashPin(pin, email) ostane star do
+  // naslednjega PIN reseta, login pa ima OR vejo na pinLookup. Žeton ne nosi
+  // emaila (sub=id) → brez sessionVersion; sprememba je občutljiva (audit).
+  if (body.email !== undefined) {
+    const email = String(body.email).trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Neveljaven e-poštni naslov.', 400)
+    if (email !== target.email) {
+      const clash = await db.employee.findFirst({ where: { email, NOT: { id } }, select: { id: true } })
+      if (clash) return fail('E-poštni naslov je že v uporabi.', 409)
+      data.email = email
+      sensitive.push(`sprememba e-pošte v ${email}`)
+    }
+  }
   // DOVOLJENJA (permission overrides)
   if (body.permissionOverrides !== undefined) {
     if (!Array.isArray(body.permissionOverrides)) return fail('permissionOverrides mora biti seznam.', 400)

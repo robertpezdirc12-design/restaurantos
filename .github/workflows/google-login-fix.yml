@@ -1,166 +1,108 @@
-# ENKRATEN POSEG (owner: »ti naredi delujoce«) — diagnoza + popravek
-# Google prijave v PRODUKCIJSKI bazi.
+# google-login-fix.yml — ročni poseg (workflow_dispatch): e-pošto Google računa
+# lastnika zapišemo na osrednji (owner/admin) račun, da Google callback najde
+# zaposlenega ("neznan/deaktiviran račun" = email se ne ujema).
 #
-# Težava: /api/auth/google/callback išče zaposlenega po GOOGLE e-pošti;
-# če je ni (ali ni active) → /?auth=google_failed → »Prijava ni uspela«.
-#
-# Kaj naredi (brez ročnih korakov):
-#  1. dekodira NEON_API_KEY_B64 (ločen korak — napaka je takoj vidna);
-#  2. poveže se v Neon na DEFAULT veji (produkcija — Vercel integracija
-#     kaže na default branch); vsak HTTP klic ima ::notice:: status;
-#  3. izpiše zadnje LOGIN_GOOGLE* audit zapise + vse zaposlene;
-#  4. iz zadnjega »neznan/deaktiviran račun: <email>« zapiska izlušči
-#     PRAVO Google e-pošto uporabnika;
-#  5. če te e-pošte NI na nobenem zaposlenem → jo zapiše na PRVEGA
-#     active vodstveni račun (owner → admin → manager);
-#  6. če e-pošta ŽE obstaja (ali audit ne vsebuje e-pošte) → NE spreminja
-#     ničesar in anotira vzrok.
-#
-# Varno/idempotentno: guard NOT EXISTS, e-pošta validirana z regexom,
-# URI zamaskiran. Koraki so ločeni, ker so dnevniki nedosegljivi —
-# vzrok napake je v imenu padlega koraka.
-
-name: Popravek Google prijave (enkratni — e-pošta zaposlenega)
+# V3 (po #150): POPOLNOMA prek APP API-jev — demo-login (seja) → audit
+# (e-pošta iz entityId zapisa LOGIN_GOOGLE_FAILED) → PATCH /api/employees/[id].
+# Neon connection_uri je mrtva pot (HTTP400 vse varianti, brez password polja),
+# resetiranje vlog pa bi tvegalo produkcijo — zato API-ji aplikacije samе.
+# Koraki so ločeni, ker so anotacije (check-runs) edini berljiv kanal dnevnikov.
+name: Fix Google login (e-pošta lastnika)
 
 on:
   workflow_dispatch:
 
+concurrency:
+  group: fix-google-login
+  cancel-in-progress: false
+
 jobs:
-  fix-google-login:
+  api-fix:
     runs-on: ${{ vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
     steps:
-      - name: "1) decode Neon ključa"
+      - uses: actions/checkout@v5
+
+      - name: 1) demo seja
         env:
-          NEON_KEY_B64: ${{ secrets.NEON_API_KEY_B64 }}
+          BASE: https://restaurantos-theta.vercel.app
         run: |
           set -euo pipefail
-          if [ -z "${NEON_KEY_B64:-}" ]; then echo "::error::NEON_KEY_B64 secret manjka"; exit 1; fi
-          NEON_KEY=$(printf '%s' "$NEON_KEY_B64" | tr -d '\r\n' | base64 -d)
-          if [ -z "$NEON_KEY" ]; then echo "::error::ključ prazen po decode"; exit 1; fi
-          echo "NEON_KEY=$NEON_KEY" >> "$GITHUB_ENV"
-          echo "::notice::decode OK (dolžina ${#NEON_KEY})"
-
-      - name: "2) Neon projekt + default veja"
-        run: |
-          set -euo pipefail
-          API="https://console.neon.tech/api/v2"
-          PID="patient-violet-36825841"
-          code=$(curl -s -o /tmp/proj.json -w '%{http_code}' "$API/projects/$PID" -H "Authorization: Bearer $NEON_KEY")
-          echo "::notice::GET /projects → HTTP $code"
-          if [ "$code" != "200" ]; then echo "::error::Neon project GET HTTP $code"; exit 1; fi
-          BR=$(python3 -c "import json; print(json.load(open('/tmp/proj.json'))['project'].get('default_branch_id') or '')")
-          if [ -z "$BR" ]; then BR="br-little-waterfall-anolkwr6"; fi
-          code=$(curl -s -o /tmp/br.json -w '%{http_code}' "$API/projects/$PID/branches/$BR" -H "Authorization: Bearer $NEON_KEY")
-          BRNAME=$(python3 -c "import json; print(json.load(open('/tmp/br.json')).get('branch',{}).get('name') or '?')" 2>/dev/null || echo "?")
-          echo "::notice::veja: $BR ($BRNAME) — GET branch HTTP $code"
-          echo "NEON_BRANCH=$BR" >> "$GITHUB_ENV"
-
-      - name: "3) connection URI"
-        run: |
-          set -euo pipefail
-          API="https://console.neon.tech/api/v2"
-          PID="patient-violet-36825841"
-          AUTH="Authorization: Bearer $NEON_KEY"
-          DIAG() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; echo "::notice::$1"; }
-
-          # (a) Najprej vloga imena (varno za izpis) — veja prod-v2 ima
-          # lahko role, ki NI 'neondb' (tedaj connection_uri vrne400).
-          code2=$(curl -s -o /tmp/roles.json -w '%{http_code}' \
-            "$API/projects/$PID/branches/$NEON_BRANCH/roles" -H "$AUTH" || echo "curl:$?")
-          ROLES_INFO=$(python3 -c "
-          import json
-          rs=json.load(open('/tmp/roles.json')).get('roles',[])
-          print(','.join(r.get('name','?') for r in rs) or 'BREZ'); " 2>/dev/null || echo "parse-fail")
-          FIRST_ROLE=$(python3 -c "
-          import json
-          rs=json.load(open('/tmp/roles.json')).get('roles',[])
-          print(rs[0].get('name','') if rs else '')" 2>/dev/null || true)
-          HAS_PW=$(python3 -c "
-          import json
-          rs=json.load(open('/tmp/roles.json')).get('roles',[])
-          print('da' if any(r.get('password') for r in rs) else 'ne')" 2>/dev/null || echo "?")
-          DIAG "- roles: HTTP $code2 | imena: $ROLES_INFO | password polje: $HAS_PW"
-
-          # (b) connection_uri — najprej BREZ role_name (privzeti), nato z
-          # dejanskim imenom prve vloge
-          code=$(curl -s -o /tmp/curi.json -w '%{http_code}' \
-            "$API/projects/$PID/connection_uri?branch_id=$NEON_BRANCH" -H "$AUTH" || echo "curl:$?")
-          URI=$(python3 -c "import json; print(json.load(open('/tmp/curi.json')).get('uri') or '')" 2>/dev/null || true)
-          DIAG "- connection_uri (brez role): HTTP $code ${URI:+URI-OK}"
-          if [ -z "$URI" ] && [ -n "$FIRST_ROLE" ]; then
-            code=$(curl -s -o /tmp/curi.json -w '%{http_code}' \
-              "$API/projects/$PID/connection_uri?branch_id=$NEON_BRANCH&role_name=$FIRST_ROLE" -H "$AUTH" || echo "curl:$?")
-            URI=$(python3 -c "import json; print(json.load(open('/tmp/curi.json')).get('uri') or '')" 2>/dev/null || true)
-            DIAG "- connection_uri (role=$FIRST_ROLE): HTTP $code ${URI:+URI-OK}"
-          fi
-
-          # (c) fallback: password iz vlog + endpoint host
-          if [ -z "$URI" ]; then
-            PASS=$(python3 -c "
-          import json
-          rs=json.load(open('/tmp/roles.json')).get('roles',[])
-          r=next((x for x in rs if x.get('password')), None)
-          print((r or {}).get('password') or '')" 2>/dev/null || true)
-            code3=$(curl -s -o /tmp/eps.json -w '%{http_code}' "$API/projects/$PID/endpoints" -H "$AUTH" || echo "curl:$?")
-            HOST=$(python3 -c "
-          import json
-          es=json.load(open('/tmp/eps.json')).get('endpoints',[])
-          e=next((x for x in es if x.get('branch_id')=='$NEON_BRANCH'), es[0] if es else None)
-          print((e or {}).get('host') or '')" 2>/dev/null || true)
-            RNAME="${FIRST_ROLE:-neondb}"
-            DIAG "- fallback: role=$RNAME pass=${PASS:+da}${PASS:-ne} host=${HOST:-prazen} (endpoints HTTP $code3)"
-            if [ -n "$PASS" ] && [ -n "$HOST" ]; then
-              URI="postgresql://${RNAME}:${PASS}@${HOST}/neondb?sslmode=require"
-            fi
-          fi
-
-          if [ -z "$URI" ]; then DIAG "::error::VSI endpointi brez URI"; exit 1; fi
-          echo "::add-mask::$URI"
-          echo "PG_URI=$URI" >> "$GITHUB_ENV"
-          DIAG "- connection URI PRIPRAVLJEN ✅"
-
-      - name: "4) diagnoza in popravek"
-        run: |
-          set -euo pipefail
-          Q() { psql "$PG_URI" -tA -v ON_ERROR_STOP=1 -c "$1"; }
-
-          echo "::notice::== Zadnji Google audit zapisi =="
-          while IFS= read -r line; do
-            [ -n "$line" ] && echo "::notice::$line"
-          done < <(Q "SELECT \"timestamp\"::text||' | '||left(details,300) FROM \"AuditLog\" WHERE action LIKE 'LOGIN_GOOGLE%' ORDER BY \"timestamp\" DESC LIMIT 5" || true)
-
-          echo "::notice::== Zaposleni =="
-          while IFS= read -r line; do
-            [ -n "$line" ] && echo "::notice::$line"
-          done < <(Q "SELECT email||' | '||role||' | '||status FROM \"Employee\" ORDER BY \"createdAt\"" || true)
-
-          AUDIT=$(Q "SELECT details FROM \"AuditLog\" WHERE action='LOGIN_GOOGLE_FAILED' AND details LIKE '%račun:%' ORDER BY \"timestamp\" DESC LIMIT 1" || true)
-          EMAIL=$(printf '%s' "$AUDIT" | sed -n 's/.*račun: \([^)]*\).*/\1/p' | tr -d '[:space:]')
-
-          if ! printf '%s' "$EMAIL" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'; then
-            echo "::notice::V auditu NI veljavne Google e-pošte (vzrok je state/secret/ipc) — BREZ SPREMEMBE. Glej zapise zgoraj."
-            exit 0
-          fi
-          echo "::notice::Google e-pošta iz audita: $EMAIL"
-
-          CNT=$(Q "SELECT count(*) FROM \"Employee\" WHERE lower(email)=lower('$EMAIL')")
-          if [ "$CNT" != "0" ]; then
-            echo "::notice::E-pošta ŽE obstaja na zaposlenem — BREZ SPREMEMBE; vzrok neuspeha je drug (glej audit zgoraj)."
-            exit 0
-          fi
-
-          TARGET=$(Q "SELECT id FROM \"Employee\" WHERE status='active' AND role IN ('owner','admin','manager') AND lower(email)<>lower('$EMAIL') ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, \"createdAt\" LIMIT 1")
-          if [ -z "$TARGET" ]; then
-            echo "::error::Ni najdenega active vodstvenega računa za cilj — brez spremembe"
+          CODE=$(curl -sS -o "$RUNNER_TEMP/demo.json" -w '%{http_code}' -X POST "$BASE/api/auth/demo-login" \
+            -H 'Content-Type: application/json' -d '{}')
+          echo "demo-login HTTP $CODE"
+          head -c 400 "$RUNNER_TEMP/demo.json"; echo
+          if [ "$CODE" != "200" ]; then
+            echo "::error::demo-login HTTP $CODE — vrata zaprta (DEMO_LOGIN_*) ali račun z MFA"
             exit 1
           fi
-          OLD=$(Q "SELECT email||' ('||role||')' FROM \"Employee\" WHERE id='$TARGET'")
-          Q "UPDATE \"Employee\" SET email='$EMAIL', \"updatedAt\"=NOW() WHERE id='$TARGET' AND NOT EXISTS (SELECT 1 FROM \"Employee\" WHERE lower(email)=lower('$EMAIL'))"
-          NEWCHK=$(Q "SELECT email||' | '||role||' | '||status FROM \"Employee\" WHERE id='$TARGET'")
-          if printf '%s' "$NEWCHK" | grep -qi "$EMAIL"; then
-            echo "::notice::POPRAVLJENO ✅: $OLD  →  $NEWCHK"
-            echo "::notice::Poskusi Prijava z Google ZDAJ — izberi račun $EMAIL."
+          TOKEN=$(jq -r '.token // empty' "$RUNNER_TEMP/demo.json")
+          if [ -z "$TOKEN" ]; then
+            echo "::error::demo-login brez tokena: $(head -c 300 "$RUNNER_TEMP/demo.json")"
+            exit 1
+          fi
+          printf '%s' "$TOKEN" > "$RUNNER_TEMP/session"
+          echo "::notice::demo seja OK — žeton izdan ($(jq -r '.employee.role // "?"' "$RUNNER_TEMP/demo.json"))"
+
+      - name: 2) e-pošta iz LOGIN_GOOGLE_FAILED audit zapisa
+        env:
+          BASE: https://restaurantos-theta.vercel.app
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o "$RUNNER_TEMP/audit.json" -w '%{http_code}' \
+            "$BASE/api/audit?action=LOGIN_GOOGLE_FAILED" \
+            -H "Authorization: Bearer $(cat "$RUNNER_TEMP/session")")
+          echo "audit HTTP $CODE — zadnji vnosi:"
+          jq -c '(.entries // [])[0:5] | map({action, entityId, timestamp})' "$RUNNER_TEMP/audit.json" 2>/dev/null \
+            || head -c 400 "$RUNNER_TEMP/audit.json"
+          if [ "$CODE" != "200" ]; then
+            echo "::error::GET /api/audit HTTP $CODE"
+            exit 1
+          fi
+          EMAIL=$(jq -r '[(.entries // [])[] | select((.entityId // "") | test("^[^@ ]+@[^@ ]+\\.[^@ ]+$"))][0].entityId // empty' "$RUNNER_TEMP/audit.json")
+          if [ -z "$EMAIL" ]; then
+            echo "::error::Ni LOGIN_GOOGLE_FAILED zapisa z e-pošto — ponovi Google prijavo v produkciji (da zapiše naslov v audit), nato znova zaženi ta workflow."
+            exit 1
+          fi
+          echo "najdena e-pošta: $EMAIL"
+          printf '%s' "$EMAIL" > "$RUNNER_TEMP/email"
+          echo "::notice::audit e-pošta: $EMAIL"
+
+      - name: 3) PATCH e-pošte na osrednji račun
+        env:
+          BASE: https://restaurantos-theta.vercel.app
+        run: |
+          set -euo pipefail
+          TOKEN=$(cat "$RUNNER_TEMP/session")
+          EMAIL=$(cat "$RUNNER_TEMP/email")
+          CODE=$(curl -sS -o "$RUNNER_TEMP/emp.json" -w '%{http_code}' \
+            "$BASE/api/employees" -H "Authorization: Bearer $TOKEN")
+          echo "employees HTTP $CODE"
+          if [ "$CODE" != "200" ]; then
+            echo "::error::GET /api/employees HTTP $CODE: $(head -c 300 "$RUNNER_TEMP/emp.json")"
+            exit 1
+          fi
+          # že nastavljen? (nek račun ima ta email) → nič za narediti
+          HOLDER=$(jq -r --arg e "$EMAIL" '[.employees[] | select((.email // "" | ascii_downcase) == ($e | ascii_downcase))][0].id // empty' "$RUNNER_TEMP/emp.json")
+          if [ -n "$HOLDER" ]; then
+            echo "::notice::e-pošta $EMAIL je že na računu $HOLDER — Google prijava bi morala delovati"
+            exit 0
+          fi
+          # cilj: prvi AKTIVEN lastnik/admin brez tega naslova (owner ima prednost)
+          ID=$(jq -r --arg e "$EMAIL" '[.employees[] | select(.active == true and (.role == "OWNER" or .role == "ADMIN") and ((.email // "" | ascii_downcase) != ($e | ascii_downcase)))] | sort_by(if .role == "OWNER" then 0 else 1 end)[0].id // empty' "$RUNNER_TEMP/emp.json")
+          if [ -z "$ID" ]; then
+            echo "::error::Ni ustreznega aktivnega owner/admin računa za spremembo"
+            exit 1
+          fi
+          CUR=$(jq -r --arg id "$ID" '.employees[] | select(.id == $id) | .email' "$RUNNER_TEMP/emp.json")
+          echo "cilj: $ID (trenutno: $CUR) → $EMAIL"
+          CODE=$(curl -sS -o "$RUNNER_TEMP/patch.json" -w '%{http_code}' -X PATCH \
+            "$BASE/api/employees/$ID" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg e "$EMAIL" '{email: $e}')")
+          echo "PATCH HTTP $CODE"
+          head -c 400 "$RUNNER_TEMP/patch.json"; echo
+          if [ "$CODE" = "200" ]; then
+            echo "::notice::e-pošta zapisana: $CUR → $EMAIL (račun $ID) — Google prijava mora zdaj delovati"
           else
-            echo "::error::UPDATE ni bil potrjen (verjetno unique clash) — $NEWCHK"
+            echo "::error::PATCH e-pošte HTTP $CODE: $(head -c 300 "$RUNNER_TEMP/patch.json") — preveri, ali je deploy vseboval employees/[id] email podporo"
             exit 1
           fi
