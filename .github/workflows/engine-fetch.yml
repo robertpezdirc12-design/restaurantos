@@ -6,6 +6,12 @@ name: engine-fetch (lokalni dev)
 
 on:
   workflow_dispatch:
+  # push sprožilec: dispatch API ne pozna workflowov izven default veje,
+  # push pa prebere datoteke na POTISNjeni veji → prenos se sproži ob pushu.
+  push:
+    branches: [arena/848affa3-restaurantos]
+    paths:
+      - '.github/workflows/engine-fetch.yml'
 
 jobs:
   fetch:
