@@ -74,7 +74,7 @@ const PUBLIC_API_ROUTES: { methods: string[]; path: string; why: string }[] = [
   // vsebina); specifične route imajo prednost pred catch-all (Next resolucija).
   { methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'], path: '/api/[...path]', why: 'JSON 404 za neznane API poti — samo {error, path}, brez podatkov (Issue #91)' },
   { methods: ['GET', 'POST'], path: '/api/auth/demo-login', why: 'demo prijava — env DEMO_LOGIN_EMAIL pin + rate-limit 10/min po IP; GET vrne samo stanje vrat (brez imen/računov), zapre se z DEMO_LOGIN_ENABLED=0 ali DEMO_LOGIN_EXPIRES_AT (audit #7)' },
-  // v1.310.0 — prijava z Google (OAuth2): vse štiri poti so javne PO NAMENU
+  // v1.311.0 — prijava z Google (OAuth2): vse štiri poti so javne PO NAMENU
   // (identitete še NI). Varovalke: CSRF state32B httpOnly timing-safe +
   // enkratna poraba, rate-limit IP10/min, client_secret SAMO env, email_verified
   // + active-only + sessionVersion, MFA politika zrcali login pot (TOTP /

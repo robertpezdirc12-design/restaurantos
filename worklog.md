@@ -5,6 +5,21 @@
 
 ---
 
+Task ID: v1.311.0-gapwave-viri-in-marza-x
+Agent: glavni agent (Arena)
+Task: GAPWAVE val v1.311.0 — 🥇 UTM viri (PRIMERJAVA §41) + 🥈 marža v X/Z (§42) + 🥉 docs pravila poročil.
+
+Work Log:
+- SHHEMA + DDL CEREMONIJA: `Order.utmJson String @default("{}")` v OBEH shemah (schema.prisma + schema.sqlite.prisma); lokalni prisma generate + db push → "database in sync". `POST /api/admin/migrate-utm` (Issue#3 vzorec: ADD COLUMN IF NOT EXISTS, requireCentralRole, audit SCHEMA_MIGRATION_GAPWAVE_UTM) + vnos `gapwave-utm` v schema-migrations (probe columnExists) + KNOWN_DRIFTS v scripts/drift-check.ts (matcher isUtmStatement) — DOKUMENTIRANO kot NI "tiho" (main shema stolpec IMA → CI anotira KNOWN ADD; DDL-SEZNAM A.5).
+- ZAJEM (Faza B): src/lib/utm.ts (sanitizeUtm/parseUtmJson/utmCampaignKey — 4 belistena polja ≤64 zn); web-portal route: sanitize(body.utm) + post-create raw UPDATE v try/catch ZNOTRAJ if(!replayed) — P2022-varno (tipiziran dostop do utmJson NIKOLI); /s/[token] page: useEffect zajem window.location.search (prvi stik) + utm v POST body.
+- API (Faza C): GET /api/reports/sources — requirePermission('reports.sales') + locationScope; bySource/byType prek Prisma groupBy (plačana paid|partial — ista osnova kot food-cost); byCampaign prek $queryRaw s Prisma.sql fragmenti (dialect-neutral PG+SQLite; Prisma.join za IN); catch → byCampaign:[] + campaignsAvailable:false (graceful pred DDL); default obdobje 1. v mesecu→danes.
+- UI (Faza C): SourcesCard v analitika-tab (days 7/30/90, data-region="sources-card", kampanje+hint DDL) + export v dashboard-tabs + render na dashboardu pod StaffPerformanceCard (hasPerm reports.sales).
+- MARŽA (Faza D): XzReport +cogs/profit/marginPct (recipe_basis_current — theoretical po TRENUTNIH receptih; dokumentirana razlika od POSitive »fixiran ob prodaji«; marginPct null brez netSales); COGS v export route zz = receipti obdobja → orderIds → ne-void postavke → recipeCostFromRows (BOM, per dish) × količina; UI xz-margin-block (backoffice) + CSV blok DOBIČKOVNOST.
+- DOCS (Faza E): NOVA docs/POROCILA-PRAVILA.md (kaj NE šteje v prihodek, ENA paid osnova, COGS pravila+zakaj, UTM pravila, kazalo implementacij) + DDL-SEZNAM-PRODUKCIJA A.5 (gapwave-utm NI tiho) + KLIKNI(5).
+- i18n (Faza F): +24 ključev sl+hr (vir.*18, acct.xz*5, mig.gapwaveUtm.desc1) → 4371/4371; EN/DE/IT 275 nespremenjeno (testi kličejo slovarja sl+hr).
+- VAL: APP_VERSION 1.311.0, compose image, tests sweep (worklog id + 1.310.0→1.311.0), AUDIT števci 4347→4371.
+- PREOSTANE: Faza G test tests/gapwave-utm-margin.test.ts + cel suite + tsc + eslint → PR → CI → VPRAŠATI za merge.
+
 Task ID: v1.310.0-nadzorni-val-stabilnosti-x-pospushna-verifikacija
 Agent: glavni agent (Arena)
 Task: Pospushna verifikacija vala1.310.0 v živo — obvezni dokaz implementacijskega vnosa po mergeju PR #152.

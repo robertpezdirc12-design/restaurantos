@@ -405,8 +405,8 @@ describe('v1.215.0 — Č3: registri', () => {
 
   test('verzija 1.238.0 (toBe + ubežen regex)', async () => {
     const { APP_VERSION } = await import('../src/lib/version')
-    expect(APP_VERSION).toBe('1.310.0')
-    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1\.310.0'/)
+    expect(APP_VERSION).toBe('1.311.0')
+    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1\.311.0'/)
   })
 
   test('oznaka slike ↔ APP_VERSION (docker-compose.yml)', async () => {
@@ -423,7 +423,7 @@ describe('v1.215.0 — Č3: registri', () => {
   })
 
   test('worklog nosi vnos vala', () => {
-    // v1.310.0: zgodovina je razdeljena (aktivni del + ARCHIVE) — vnos v1.215.0
+    // v1.311.0: zgodovina je razdeljena (aktivni del + ARCHIVE) — vnos v1.215.0
     // je v arhivu, zato beremo oba dela.
     const w = read('worklog.md') + read('worklog-ARCHIVE.md')
     expect(w).toContain('Task ID: v1.215.0-ci-alarm-lifecycle')

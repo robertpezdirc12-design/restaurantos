@@ -1961,6 +1961,12 @@ model Order {
   idempotencyKey                         String?            @unique
   // Issue #3: izvor naročila (pos | qr | kiosk) — isti kanonični Order pipeline
   orderSource                            String             @default("pos")
+  // GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): prvi stik oglaševalske
+  // kampanje, ki je pripeljala spletno naročilo (web-portal /s). JSON niz —
+  // {source, medium, campaign, content?}, sanitizirano strežniško (max64 znakov
+  // na polje). NULL/prazen object = brez atribucije. Aditivni DDL (admin ruta
+  // /api/admin/migrate-utm, idempotenten ADD COLUMN IF NOT EXISTS).
+  utmJson                               String             @default("{}")
   Check                                  Check[]
   Course                                 Course[]
   KotDocument                            KotDocument[]

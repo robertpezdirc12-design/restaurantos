@@ -47,6 +47,7 @@ import { POST as receiptDisplayPolicyPOST } from '../migrate-receipt-display-pol
 import { POST as kdsTicketSequencePOST } from '../migrate-kds-ticket-sequence/route'
 import { POST as kdsExpoFirePOST } from '../migrate-kds-expo-fire/route'
 import { POST as jobTipPointsPOST } from '../migrate-job-tip-points/route'
+import { POST as gapwaveUtmPOST } from '../migrate-utm/route'
 
 /**
  * Task 65 (v1.63.0) — Migracijska konzola: status + en klik za vse DDL korake.
@@ -107,6 +108,7 @@ const HANDLERS: Record<string, (req: NextRequest) => Promise<Response>> = {
   'kds-ticket-sequence': kdsTicketSequencePOST,
   'kds-expo-fire': kdsExpoFirePOST,
   'job-tip-points': jobTipPointsPOST,
+  'gapwave-utm': gapwaveUtmPOST,
 }
 
 interface ConsoleResult {

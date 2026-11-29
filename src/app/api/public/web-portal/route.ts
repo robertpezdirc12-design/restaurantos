@@ -24,6 +24,7 @@ import { fmtEUR, slCount } from '@/lib/fmt'
 import { writeAudit } from '@/lib/audit-chain'
 import { pushEvent } from '@/lib/push'
 import { num } from '@/lib/map'
+import { sanitizeUtm } from '@/lib/utm'
 
 /**
  * P1 #8 (v1.190.0) — LASTNI SPLETNI PORTAL ZA NAROČILA (/s/<token>).
@@ -128,6 +129,10 @@ export async function POST(req: NextRequest) {
 
   // ── idempotenca (isti ključ kot POS/QR) ──
   const clientOperationId = String(body.clientOperationId || '').trim()
+
+  // GAPWAVE v1.311.0 — UTM prvi stik (PRIMERJAVA »campaign UTM tags«): belistena
+  // sanitizacija (source/medium/campaign/content, ≤64 znakov); prazen = brez atribucije.
+  const utm = sanitizeUtm(body.utm)
   if (clientOperationId.length < 8) return fail('Manjka idempotency ključ (clientOperationId).', 400)
 
   // ── kontakt gosta (PII — samo lastni vnos, omejena dolžina) ──
@@ -200,6 +205,17 @@ export async function POST(req: NextRequest) {
     })
 
     if (!replayed) {
+      // GAPWAVE v1.311.0 — best-effort zapis UTM (aditivni DDL Order.utmJson):
+      // raw SQL zato, ker prod stolpec pozna šele po kliku /api/admin/migrate-utm —
+      // create deluje tudi brez atribucije (unknown-column tiho odpade), brez P2022
+      // okna (glej KNOWN_DRIFTS gapwave-utm + docs/DDL-SEZNAM-PRODUKCIJA.md).
+      if (Object.keys(utm).length > 0) {
+        try {
+          await db.$executeRaw`UPDATE "Order" SET "utmJson" = ${JSON.stringify(utm)} WHERE "id" = ${order.id}`
+        } catch {
+          // DDL še ni apliciran — naročilo je varno, kampanja počaka na klik
+        }
+      }
       // 33-c: chain polja (tamper-evidentna veriga); PII (telefon/naslov) NE gre v revizijo
       await writeAudit(db, {
         userId: null,

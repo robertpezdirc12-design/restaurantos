@@ -1,5 +1,5 @@
 /**
- * canary-cron-deadman — pogodba cron dead-mana (2026-11-28, v1.310.0).
+ * canary-cron-deadman — pogodba cron dead-mana (2026-11-28, v1.311.0).
  *
  * Zakaj: push analiza `ci-canary-check.mjs` gleda SAMO rune, ki jih sproži push
  * na main. Za načrtovane rune (prod-smoke, neon-backup, web-smoke) je veljala

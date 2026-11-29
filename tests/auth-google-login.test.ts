@@ -3,7 +3,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * v1.310.0 — prijava z Google (OAuth2 authorization code + OIDC userinfo).
+ * v1.311.0 — prijava z Google (OAuth2 authorization code + OIDC userinfo).
  *
  * Varovalni pin-i (vir: lastnikova zahteva 2026-11-28; arhitektura custom
  * auth — brez next-auth):

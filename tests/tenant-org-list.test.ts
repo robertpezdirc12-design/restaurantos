@@ -239,7 +239,9 @@ describe('Task 54 — statična regresija: vse rute awaitajo locationScope', () 
     // v1.267.0 (PRIMERJAVA §41): kitchen/profile GET+PUU je ZAVESNO — globalna
     // vrstica brez lokacijske veze (E2E najdba #1) NE uporablja locationScope;
     // pin ostaja 86 (dvig SAMO z novo locationScope ruto)
-    expect(wired.length).toBe(86)
+    // GAPWAVE v1.311.0 (PRIMERJAVA §41): reports/sources GET je 87. (viri naročil
+    // + UTM kampanje — await locationScope pred groupBy/raw kampanjami) → 87
+    expect(wired.length).toBe(87)
   })
 })
 

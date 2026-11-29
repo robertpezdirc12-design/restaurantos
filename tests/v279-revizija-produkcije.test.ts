@@ -29,7 +29,7 @@ import { hr } from '../src/lib/i18n/hr'
  *    analitika, nabava, i18n ključi, re-izvoz client.ts)
  *  · Č3 — negativni sken: 0 ikonskih gumbov brek aria-label v popravljenih
  *    datotekah + i18n pariteta novih ključev
- *  · Ž · REGISTRI: verzija 1.279.0, worklog vrh Task ID, i18n 4347/4347,
+ *  · Ž · REGISTRI: verzija 1.279.0, worklog vrh Task ID, i18n 4371/4371,
  *    0 DDL, fmt.ts čisti sloj 0 uvozov
  */
 
@@ -136,9 +136,9 @@ describe('v279 Č2: pini najdbe 1 — aria-labeli (menu-modifiers/analitika/naba
     expect(src).toContain("aria-label={t('modifiers.option.add')}")
   })
 
-  test('analitika-tab: 3 RefreshCw gumbi z aria-label common.refresh', () => {
+  test('analitika-tab: 4 RefreshCw gumbi z aria-label common.refresh (v1.311.0: +SourcesCard)', () => {
     const src = read('src/components/tabs/analitika-tab.tsx')
-    expect(src.match(/aria-label=\{t\('common\.refresh'\)\}/g)?.length).toBe(3)
+    expect(src.match(/aria-label=\{t\('common\.refresh'\)\}/g)?.length).toBe(4)
   })
 
   test('nabava-tab: Trash2 pravila z aria-label recurring.deleteAria (ime dobavitelja)', () => {
@@ -200,12 +200,12 @@ describe('v279 Č3: negativni sken — 0 ikonskih gumbov brek imena v popravljen
 
 describe('v279 Ž: registri', () => {
   test('verzija 1.279.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.310.0')
+    expect(APP_VERSION).toBe('1.311.0')
   })
 
-  test('i18n števci 4347/4347 (+4 ključi v1.279.0) in pariteta novih ključev SL/HR', () => {
-    expect(Object.keys(sl).length).toBe(4347)
-    expect(Object.keys(hr).length).toBe(4347)
+  test('i18n števci 4371/4371 (+4 ključi v1.279.0) in pariteta novih ključev SL/HR', () => {
+    expect(Object.keys(sl).length).toBe(4371)
+    expect(Object.keys(hr).length).toBe(4371)
     expect(sl['modifiers.group.editAria']).toBe('Uredi skupino {name}')
     expect(hr['modifiers.group.editAria']).toBe('Uredi grupu {name}')
     expect(sl['modifiers.group.deleteAria']).toBe('Izbriši skupino {name}')
@@ -218,12 +218,12 @@ describe('v279 Ž: registri', () => {
 
   test('worklog vrh nosi Task ID vala (prevez 44 vrh-pinov)', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 15000)
-    expect(wl).toContain('Task ID: v1.310.0-nadzorni-val-stabilnosti-x')
+    expect(wl).toContain('Task ID: v1.311.0-gapwave-viri-in-marza-x')
   })
 
   test('AUDIT doc-truth: živi števec 4347 + POSODOBITEV v1.279.0', () => {
     const audit = read('docs/RESTAURANTOS-AUDIT.md')
-    expect(audit).toContain('- 4347 ključev SL in 4347 HR')
+    expect(audit).toContain('- 4371 ključev SL in 4371 HR')
     expect(audit).toContain('**POSODOBITEV (v1.279.0):**')
   })
 

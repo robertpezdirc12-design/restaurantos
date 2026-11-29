@@ -4,6 +4,10 @@
 > sonde (`tableExists`/`columnExists`) berejo neposredno producijsko bazo.
 > Ta dokument je **napoved/analiza**, kaj mora konzola pokazati, in razlaga, zakaj
 > so nekateri vnosov med "znanimi drifti" v CI, ne pa med čakajočimi kliki.
+>
+> **Dodatek v1.311.0 (GAPWAVE):** `gapwave-utm` (`Order.utmJson`) je **posebnost** —
+> glavna shema stolpec **IMA**, produkcija **NIMA** → CI ga anotira kot `ADD` (KNOWN,
+> zeleno) in **klik je potreben**. Ni "tiho" (glej A.5).
 
 ## Metodologija
 
@@ -17,7 +21,7 @@
 
 ---
 
-## A. PENDING — čaka lastnikov klik (4)
+## A. PENDING — čaka lastnikov klik (5)
 
 | # | ID migracije | Stolpec/tabela | Dokazi, da NI apliciran |
 |---|--------------|----------------|--------------------------|
@@ -25,13 +29,17 @@
 | 2 | `kds-ticket-sequence` | `Order.ticketSequence` | enaka logika; worklog v1.264: *„ŠE NI apliciran"* |
 | 3 | `kds-expo-fire` | `Location.kdsExpoFireEnabled` | enaka logika; worklog v1.265: *„ŠE NI aplikiran"* |
 | 4 | `job-tip-points` | `Job.tipPoints` | enaka logika; worklog v1.266: *„ŠE NI aplikiran"* (tudi v1.266 zapis: *„main shema ga nima = 0 nepričakovanih stavkov"* — namerno, da tipizirane poizvedbe ne padejo P2022) |
+| 5 | `gapwave-utm` | `Order.utmJson` | **NI „tiho"*: glavna shema **IMA** (`schema.prisma` L1969) + prod **NIMA** → CI anotira `ADD` (KNOWN v `KNOWN_DRIFTS`); lokalni `db push` je **lokalni** (Neon ni bil dotaknjen). Route: `POST /api/admin/migrate-utm` (tudi `Shema migracije` konzola — vnos `gapwave-utm` v registru). Pred klikom delujejo: ustvarjanje naročil + sources API (**kampanje prazne**); po kliku: kampanje v virih/CSV. |
 
-**Vsi4 so „tiho" pending** — drift-check jih **ne more videti**, ker main shema stolpcev namenoma
+**A.1–A.4 so „tiho" pending** — drift-check jih **ne more videti**, ker main shema stolpcev namenoma
 nima (vzorec „P2022 zastrupitev": glavna shema prevzame polja šele **po** lastnikovem kliku).
 Graceful degradacija deluje (aplikacije črpajo prek sond, `ddlPending` zastavice).
+**A.5 (`gapwave-utm`) je IZJEMA:** main shema stolpec ima → drift-check ga **vidi**
+(`isUtmStatement` + `KNOWN_DRIFTS` vnos, CI zelen) in konzola ga **mora** pokazati
+kot čakajočega. Klik je **aditiven in idempotenten** (`ADD COLUMN IF NOT EXISTS`).
 
 **Klik:** `Enterprise → Shema migracije → receipt-display-policy / kds-ticket-sequence /
-kds-expo-fire / job-tip-points` (ali „Uporabi vse čakajoče" — pokrije vse4 hkrati).
+kds-expo-fire / job-tip-points / gapwave-utm` (ali „Uporabi vse čakajoče" — pokrije vse5 hkrati).
 
 ---
 
@@ -87,10 +95,11 @@ Ko bodo ti koraki narejeni, drift anotacije na `fc2d9dd` izginejo:
 ## E. Hitri seznam za lastnika (povzetek)
 
 ```
-KLIKNI (4):  receipt-display-policy · kds-ticket-sequence · kds-expo-fire · job-tip-points
+KLIKNI (5):  receipt-display-policy · kds-ticket-sequence · kds-expo-fire · job-tip-points
+            + gapwave-utm (v1.311.0 — NI "tiho": main shema ga ima, CI anotira KNOWN ADD)
 NE KLIKNI:  vseh7 anotiranih (exception-reasons, settings-pending-merged, allergen-truth,
              lot-governance, haccp-ops, cash-movements, stroski-kategorije) = že aplicirani
-             + vseh40 drugih vnosov registra (44 skupaj − 4 pending)
+             + vseh40 drugih vnosov registra (44 skupaj − 4 pending; + gapwave-utm = A.5 → 45 skupaj)
 POTRDI:      če konzola za stare4 (payroll-surcharge-rates, equipment-maintenance,
              inventory-ean, documents) kaj drugega kot „Uporabljeno" → klikni (varno)
 ```

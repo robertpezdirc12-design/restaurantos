@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label'
 import { Loader2, ShoppingCart, Plus, Minus, WifiOff, RefreshCw, CheckCircle2, Clock, Store, Bike } from 'lucide-react'
 import { GuestI18nProvider, useGuestT, GuestLanguageToggle, guestStatusKey, useGuestApiError } from '@/components/guest-i18n'
 import { vatFromGross } from '@/lib/billing'
+import { sanitizeUtm } from '@/lib/utm'
 import type { BrandThemeView } from '@/lib/brand-themes'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -86,6 +87,9 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
   const [track, setTrack] = useState<TrackT | null>(null)
   const [trackStatus, setTrackStatus] = useState('')
   const [eta, setEta] = useState<number | null>(null)
+  // GAPWAVE v1.311.0 — UTM prvi stik (PRIMERJAVA »campaign UTM tags«): zajem
+  // iz URL-ja ob nalaganju (oglas → /s/[token]?utm_source=…), poslan s POST.
+  const [utm, setUtm] = useState<Record<string, string> | null>(null)
   // online/offline — zunanja vrednost prek useSyncExternalStore (getServerSnapshot = true,
   // isti prvi izris kot prejšnji useState(true); posodobitve prek online/offline dogodkov)
   const subscribeOnline = useCallback((cb: () => void) => {
@@ -109,6 +113,23 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
     }
     return opIdRef.current
   }
+
+  // GAPWAVE v1.311.0 — zajem UTM parametrov (enkrat ob mountu; sanitizacija
+  // na strežniku, tukaj le grobo branje query-ja — prazen query = null).
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search)
+      const captured = sanitizeUtm({
+        source: q.get('utm_source') || '',
+        medium: q.get('utm_medium') || '',
+        campaign: q.get('utm_campaign') || '',
+        content: q.get('utm_content') || '',
+      })
+      // mikrotaska — ne setState sinhrono v telesu efekta (react-hooks
+      // set-state-in-effect; ista disciplina kot track effect spodaj)
+      if (Object.keys(captured).length > 0) queueMicrotask(() => setUtm(captured))
+    } catch { /* pošteno ignoriramo — atribucija je priročnost, ne resnica */ }
+  }, [])
 
   // ── ob prvem risanju: obnovi sledenje (preživi osvežitev/zaprtje zavihka) ──
   // (mikrotaska — ne setState sinhrono v telesu efekta; še vedno pred prvim izrisom
@@ -238,6 +259,8 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
           fulfillment,
           customerName: name.trim(),
           customerPhone: phone.trim(),
+          // GAPWAVE v1.311.0 — UTM prvi stik (server sanitizira in zapiše po create)
+          ...(utm ? { utm } : {}),
           ...(fulfillment === 'delivery' ? { address: address.trim(), city: city.trim(), postCode: postCode.trim(), instructions: instructions.trim() } : {}),
           items: cart.map((l) => ({
             menuItemId: l.item.id,

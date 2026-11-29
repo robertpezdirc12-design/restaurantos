@@ -120,8 +120,8 @@ describe('№17 — baseline migracija je popolna projekcija sheme', () => {
 
 describe('№17 — drift allowlist in blokatorska pot', () => {
   test('allowlist ima 29 edinstvenih vnosov in vsak navaja admin DDL ruto', () => {
-    expect(KNOWN_DRIFTS).toHaveLength(36) // v1.202.0: +inventory-ean (OSS-9) // v1.200.0: +equipment-maintenance (OSS-1) // v1.197.0: +payroll-surcharge-rates (N-27-3)
-    expect(new Set(KNOWN_DRIFTS.map((k) => k.id)).size).toBe(36) // v1.263.0 §37: +receipt-display-policy
+    expect(KNOWN_DRIFTS).toHaveLength(37) // v1.202.0: +inventory-ean (OSS-9) // v1.200.0: +equipment-maintenance (OSS-1) // v1.197.0: +payroll-surcharge-rates (N-27-3)
+    expect(new Set(KNOWN_DRIFTS.map((k) => k.id)).size).toBe(37) // v1.263.0 §37: +receipt-display-policy
     for (const k of KNOWN_DRIFTS) expect(k.reason).toContain('/api/admin/migrate-')
   })
 
@@ -264,7 +264,7 @@ describe('№20 — scanner pokrije Markdown in 6-mestni PIN', () => {
     expect(hits).toEqual([])
 
     expect(read('DEPLOYMENT-STATUS.md')).toContain('[PIN ODSTRANJEN')
-    // v1.310.0: arhiviranje — zgodovina je razdeljena na worklog.md (aktivni del)
+    // v1.311.0: arhiviranje — zgodovina je razdeljena na worklog.md (aktivni del)
     // in worklog-ARCHIVE.md (stari); niz živi v arhivu, zato beremo oba dela.
     expect(read('worklog.md') + read('worklog-ARCHIVE.md')).toContain('[PIN ODSTRANJEN')
   })
