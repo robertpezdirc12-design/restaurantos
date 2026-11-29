@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { api, fmtEUR, getToken } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
+import { useLocationFilter } from '@/components/location-filter'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,6 +61,7 @@ const KIND_STYLE: Record<string, string> = {
 
 export function ExceptionsReportCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const now = new Date()
   const [from, setFrom] = useState(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10))
   const [to, setTo] = useState(now.toISOString().slice(0, 10))
@@ -74,7 +76,8 @@ export function ExceptionsReportCard() {
       setBusy(true)
       setErr('')
       try {
-        const d = await api<ExcResp>(`/api/reports/exceptions?from=${from}&to=${to}`)
+        const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+        const d = await api<ExcResp>(`/api/reports/exceptions?from=${from}&to=${to}${locQ}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -85,12 +88,13 @@ export function ExceptionsReportCard() {
     return () => {
       alive = false
     }
-  }, [from, to, reload])
+  }, [from, to, reload, loc])
 
   const downloadCsv = async () => {
     try {
       const token = getToken()
-      const res = await fetch(`/api/reports/exceptions?from=${from}&to=${to}&format=csv`, {
+      const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+      const res = await fetch(`/api/reports/exceptions?from=${from}&to=${to}&format=csv${locQ}`, {
         headers: token ? { authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) throw new Error(await res.text())

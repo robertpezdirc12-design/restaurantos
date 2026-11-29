@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import {
   serviceSpansInWindow,
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
   const nowMs = now.getTime()
   const sinceMs = since.getTime()
 
-  const locScope = await locationScope(user)
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   const locations = await db.location.findMany({
     where: scopeLocationIds(locScope),
     select: { id: true, name: true, timezone: true },

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAnyPermission, isResponse, ok, locationScope } from '@/lib/api'
+import { requireAnyPermission, isResponse, ok, locationScope, locationParamScope } from '@/lib/api'
 import { nid, num, r2 } from '@/lib/map'
 import { dayKeyOf } from '@/lib/sales-by-hour'
 import { liveMinutes, totalPayCents } from '@/lib/timeclock'
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
   const now = new Date()
 
-  const locScope = await locationScope(user)
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   const [paidOrders, items, menuItems, entries] = await Promise.all([
     db.order.findMany({
       where: { paidAt: { gte: since }, paymentStatus: 'paid', ...locScope },

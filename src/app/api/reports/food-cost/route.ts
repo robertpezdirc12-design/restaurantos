@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, fail, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import {
   buildFoodCostVariance,
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
   }
   const format = (url.searchParams.get('format') || 'json').toLowerCase()
 
-  const locScope = await locationScope(user)
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
 
   // ── 1) artikli v obsegu (lokacijsko/tenant omejitev strogo na InventoryItem) ──
   const invItems = await db.inventoryItem.findMany({

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { api, fmtEUR, fmtFixedSI, downloadCSV, getUser } from '@/lib/client'
+import { api, fmtEUR, fmtFixedSI, downloadCSV, getUser, isConflictError } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
@@ -59,7 +59,10 @@ export function ShiftsTab({ shifts, financial, canManage, onReload }: { shifts: 
     const p = parseCashInput(cash)
     if (!p.ok) { setBusy(false); toast({ title: p.err, variant: 'destructive' }); return }
     try { await api('/api/shifts', { method: 'POST', body: JSON.stringify({ openingCash: p.n }) }); setCash(''); setCashWarn(''); await onReload() }
-    catch (err) { toast({ title: (err as Error).message, variant: 'destructive' }) } finally { setBusy(false) }
+    catch (err) {
+      if (isConflictError(err)) void onReload()
+      toast({ title: (err as Error).message, variant: 'destructive' })
+    } finally { setBusy(false) }
   }
   async function stopShift() {
     const p = parseCashInput(cash)
@@ -82,6 +85,7 @@ export function ShiftsTab({ shifts, financial, canManage, onReload }: { shifts: 
       await onReload()
     }
     catch (err) {
+      if (isConflictError(err)) void onReload()
       const msg = (err as Error).message
       // Issue #16: razlika nad pragom → razširjen dialog (razlog + odobritev)
       if (/presega prag|razlog|odobrit/i.test(msg)) setAskVariance(true)
