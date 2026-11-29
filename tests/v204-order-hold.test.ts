@@ -504,6 +504,6 @@ describe('Č3 registri (map, UI statika, i18n, GAP, shema, verzija)', () => {
   })
 
   it('verzija 1.212.0', () => {
-    expect(APP_VERSION).toBe('1.311.1')
+    expect(APP_VERSION).toBe('1.312.0')
   })
 })

@@ -200,19 +200,27 @@ buildom ne more „uplavati“: kar je v `bun.lock`, gre v produkcijo.
 
 ### Preostale najdbe (sprejete, z razlogom)
 
-OSV po nadgradnji (827 nameščenih paketov): 4 paketi s po eno HIGH najdbo.
-Vse štiri so nedosegljive na naši poti izvajanja ali nimajo popravka:
+OSV po nadgradnji na Prisma 7 (v1.312.0): 2 HIGH najdbi ostajata sprejeti
+(ne dosegljivi s popravkom); 2 najdbi pa je zavrlo nadgradnjo samo:
 
-- **braces 3.0.3** — GHSA-vfj7-8cjw-p6xm, popravka ni. Tranzitivno prek
-  micromatch (lint/build); vhod odjemalca ne pride do vzorca.
-- **deepmerge-ts 7.1.5** — GHSA-ggr8-5vv4-36mx, popravek 8.0.0.
-  `@prisma/config` ga pripne točno; teče samo v Prisma CLI ob generate/build,
-  nikoli v strežniku. Nadgradnja na Prisma 7 je ločena izdaja.
-- **effect 3.18.4** — GHSA-38f7-945m-qr2g, popravek 3.20.0. Enak exact pin
-  `@prisma/config`; napaka zahteva sočasni Effect RPC promet, ki ga v CLI ni.
-- **node-forge 1.4.0** — GHSA-86w9-cpqp-85rv, popravka ni. Edina uporaba je
-  branje PKCS#12 v `src/lib/furs/client.ts` (`pkcs12FromAsn1` + pretvorbe v
-  PEM). Podpisovanje in preverjanje tečeta prek `node:crypto`
+Sprejeti (ni popravka, razlog zapisan spodaj):
+
+- **braces 3.0.3** — GHSA-vfj7-8cjw-p6xm, popravka ni (najnovejša verzija
+  je prav 3.0.3). Tranzitivno prek micromatch (lint/build); vhod odjemalca
+  ne pride do vzorca.
+- **node-forge 1.4.4** — GHSA-86w9-cpqp-85rv, novejšega popravka ni
+  (najnovejša verzija je 1.4.4; zgodnejši zapis 1.4.0 v tem dokumentu je
+  zastarel). Edina uporaba je branje PKCS#12 v `src/lib/furs/client.ts`
+  (`pkcs12FromAsn1` + pretvorbe v PEM). Podpisovanje in preverjanje tečeta
+  prek `node:crypto`
+
+Zaprto z nadgradnjo na Prisma 7 (v1.312.0) — `@prisma/config@7.10.1`
+prinese novejši verziji obeh nekdanjih točnih pinov:
+
+- **deepmerge-ts** (bilo 7.1.5) — GHSA-ggr8-5vv4-36mx, popravek 8.0.0 →
+  z nadgradnjo prineseno 8.0.2.
+- **effect** (bilo 3.18.4) — GHSA-38f7-945m-qr2g, popravek 3.20.0 →
+  z nadgradnjo prineseno 3.20.0.
   (`createSign('RSA-SHA256')`), zato ranljiva pot preverjanja podpisa ni
   dosegljiva. Ko bo popravek objavljen, se ocena ponovi.
 

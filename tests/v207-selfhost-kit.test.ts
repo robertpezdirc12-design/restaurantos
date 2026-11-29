@@ -44,7 +44,7 @@ describe('Č1 — validateDockerfileContract', () => {
       'RUN bun install --frozen-lockfile --ignore-scripts',
       'RUN bun node_modules/prisma/build/index.js generate --schema prisma/schema.sqlite.prisma',
       'ENV DATABASE_URL=file:/tmp/build-placeholder.db',
-      'RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma --skip-generate',
+      'RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma',
       'RUN bun node_modules/next/dist/bin/next build',
       'EXPOSE 3000',
       'HEALTHCHECK CMD bun -e "fetch(\'http://127.0.0.1:3000/api/health\')"',
@@ -69,7 +69,7 @@ describe('Č1 — validateDockerfileContract', () => {
       'RUN bun install --frozen-lockfile --ignore-scripts',
       'RUN bun node_modules/prisma/build/index.js generate --schema prisma/schema.sqlite.prisma',
       'ENV DATABASE_URL=file:/tmp/x.db',
-      'RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma --skip-generate',
+      'RUN bun node_modules/prisma/build/index.js db push --schema prisma/schema.sqlite.prisma',
       'RUN bun node_modules/next/dist/bin/next build',
       'EXPOSE 3000',
       'HEALTHCHECK CMD true',
@@ -233,7 +233,7 @@ describe('Č2 — kit na disku', () => {
 
 describe('Č3 — registri v1.207.0', () => {
   test('verzija 1.212.0', () => {
-    expect(APP_VERSION).toBe('1.311.1')
+    expect(APP_VERSION).toBe('1.312.0')
   })
 
   test('oznaka slike v compose sledi APP_VERSION (enkratna resnica)', () => {

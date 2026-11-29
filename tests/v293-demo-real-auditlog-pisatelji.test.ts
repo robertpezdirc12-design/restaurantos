@@ -184,16 +184,16 @@ describe('v293 Ç3: merilne pogodbe', () => {
 
 describe('v293 Ž: registri', () => {
   test('verzija 1.311.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.311.1')
+    expect(APP_VERSION).toBe('1.312.0')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.312.0')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
   })
 
   test('TEST_PREFIXES: 142 NESPREMJENJENO (v293 je analiza — 0 fikstur, 0 predpon, 0 posegov)', () => {

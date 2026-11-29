@@ -630,6 +630,6 @@ describe('Č4 UI statika + registri', () => {
   })
 
   it('verzija 1.212.0', () => {
-    expect(APP_VERSION).toBe('1.311.1')
+    expect(APP_VERSION).toBe('1.312.0')
   })
 })

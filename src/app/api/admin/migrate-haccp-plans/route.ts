@@ -16,8 +16,9 @@ import { resetHaccpPlansProbe } from '@/lib/haccp-plans'
  * Idempotentno: pred-aplicirna preverba (SELECT FROM "HaccpPlan") — ko tabela že
  * obstaja, se DDL NE izvede (alreadyApplied: true). Brez prostoformskega SQL —
  * izvajajo se izključno fiksne DDL izjave (enaka politika kot migrate-issue3/10/13).
- * DDL je identičen izhodu `prisma migrate diff --from-empty --to-schema-datamodel
- * prisma/schema.prisma` (obešena v worklogu Task 64) — po apliciranju drift izgine
+ * DDL je identičen izhodu `prisma migrate diff --from-empty --to-schema
+ * prisma/schema.prisma` (Prisma 7; v6: `--to-schema-datamodel`; obešena v
+ * worklogu Task 64) — po apliciranju drift izgine
  * in allowlist vnos 'haccp-plans' v scripts/drift-check.ts postane mrtva koda.
  * Audit: SCHEMA_MIGRATION_HACCP_PLANS.
  */

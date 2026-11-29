@@ -37,11 +37,25 @@ import { isMissingSchemaError } from '@/lib/prisma-missing'
  */
 let lotColsCache: boolean | null = null
 
-export async function lotGovernanceColumnsReady(): Promise<boolean> {
+/**
+ * @param exec — queryable, ki ga uporabimo namesto globalnega `db`.
+ *   Prisma 7 (libsql adapter, lokalna/CI SQLite datoteka): `tx` in globalni
+ *   `db` delita ISTI client — klic globalnega `db.$queryRawUnsafe` ZNOTRAJ
+ *   transakcije, ki je že zapisala (npr. FEFO alokacija po `updateMany`),
+ *   počaka na lastno transakcijo in pade čez Prisma default timeout 5000 ms
+ *   ("A query cannot be executed on an expired transaction"). Znotraj
+ *   transakcije zato obvezno podaj `tx` (query znotraj iste transakcije je
+ *   vedno dovoljen); brez `tx` (route-i zunaj transakcij) se uporabi `db`.
+ *   PG adapter (produkcija) ima pool in tega problema nima — popravek je
+ *   vseeno enoten, ker je neškodljiv na obeh poteh.
+ */
+export async function lotGovernanceColumnsReady(
+  exec?: { $queryRawUnsafe: (query: string) => Promise<unknown> },
+): Promise<boolean> {
   if (lotColsCache !== null) return lotColsCache
   try {
-    const { db } = await import('@/lib/db')
-    await db.$queryRawUnsafe(
+    const runner = exec ?? (await import('@/lib/db')).db
+    await runner.$queryRawUnsafe(
       `SELECT "alertDate", "removalDate", "holdReason", "holdAt", "holdById", "holdRef", "releaseAt", "releaseById", "releaseNote" FROM "InventoryBatch" LIMIT 1`,
     )
     lotColsCache = true

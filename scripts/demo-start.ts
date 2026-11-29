@@ -132,7 +132,7 @@ if (!generatedIsSqlite()) {
 }
 
 console.log(`[demo] Baza: ${dbPath}`)
-prisma(['db', 'push', '--schema', SQLITE_SCHEMA, '--skip-generate', '--accept-data-loss'], 'prisma db push')
+prisma(['db', 'push', '--schema', SQLITE_SCHEMA, '--accept-data-loss'], 'prisma db push')
 
 console.log('[demo] Nalagam demo podatke (meni, mize, naročila, zgodovina 7 dni) ...')
 for (const seed of SEEDS) {

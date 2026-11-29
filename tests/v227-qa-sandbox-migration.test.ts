@@ -50,7 +50,7 @@ describe('v227 A · seed.ts idempotenca po OBEH ključih create', () => {
 
       const push = spawnSync(
         'bunx',
-        ['prisma', 'db', 'push', '--schema', 'prisma/schema.sqlite.prisma', '--skip-generate'],
+        ['prisma', 'db', 'push', '--schema', 'prisma/schema.sqlite.prisma'],
         { cwd: ROOT, env, encoding: 'utf8', timeout: 120_000 },
       )
       expect(push.status).toBe(0)
@@ -65,7 +65,8 @@ describe('v227 A · seed.ts idempotenca po OBEH ključih create', () => {
         [
           '-e',
           `const {PrismaClient}=require('@prisma/client');` +
-            `const db=new PrismaClient();` +
+            `const {PrismaLibSql}=require('@prisma/adapter-libsql');` +
+            `const db=new PrismaClient({adapter:new PrismaLibSql({url:process.env.DATABASE_URL},{timestampFormat:'unixepoch-ms'})});` +
             `db.location.create({data:{id:'v227-foreign-loc',name:'Gostilna Pri Lipi',code:'LJU-DEMO',premisesId:'BLG001'}})` +
             `.then(()=>db.$disconnect())`,
         ],
@@ -85,7 +86,8 @@ describe('v227 A · seed.ts idempotenca po OBEH ključih create', () => {
         [
           '-e',
           `const {PrismaClient}=require('@prisma/client');` +
-            `const db=new PrismaClient();` +
+            `const {PrismaLibSql}=require('@prisma/adapter-libsql');` +
+            `const db=new PrismaClient({adapter:new PrismaLibSql({url:process.env.DATABASE_URL},{timestampFormat:'unixepoch-ms'})});` +
             `db.location.count().then(async n=>{console.log('N='+n);await db.$disconnect()})`,
         ],
         { cwd: ROOT, env, encoding: 'utf8', timeout: 60_000 },
@@ -136,12 +138,12 @@ describe('v227 B · harness-env-pin pravilo 2 je neodvisno od lokacije repo', ()
 
 describe('v227 Č · verzija + dokumentacija', () => {
   test('verzija je dvignjena na 1.238.0 (version.ts)', () => {
-    expect(APP_VERSION).toBe('1.311.1')
-    expect(read('src/lib/version.ts')).toContain("'1.311.1'")
+    expect(APP_VERSION).toBe('1.312.0')
+    expect(read('src/lib/version.ts')).toContain("'1.312.0'")
   })
 
   test('compose oznaka slike sledi verziji (selfhost pogodba)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.311.1')
+    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.312.0')
   })
 
   test('PRD nosi zapis QA-vala v1.227.0 (doc-truth)', () => {

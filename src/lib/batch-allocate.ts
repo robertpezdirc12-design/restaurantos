@@ -94,7 +94,9 @@ export async function allocateBatchesTx(
 
   // ── izrecna serija: celotna količina iz ene ──
   if (opts?.onlyBatchId) {
-    const lotReady = await lotGovernanceColumnsReady()
+    // tx namesto globalnega db: glej lotGovernanceColumnsReady (Prisma 7
+    // libsql — globalni query med transakcijo deadlocka do timeouta).
+    const lotReady = await lotGovernanceColumnsReady(tx)
     const batch = await tx.inventoryBatch.findUnique({
       where: { id: opts.onlyBatchId },
       // pre-DDL degradacija: brez removalDate stolpca teče legacy select (prodaja
@@ -158,7 +160,9 @@ export async function allocateBatchesTx(
 
   // ── FEFO čez uporabne serije (isti vir kot prodajna pot) ──
   const now = new Date()
-  const lotReady = await lotGovernanceColumnsReady()
+  // tx namesto globalnega db: glej lotGovernanceColumnsReady (Prisma 7
+  // libsql — globalni query med transakcijo deadlocka do timeouta).
+  const lotReady = await lotGovernanceColumnsReady(tx)
   const batchesRaw = await tx.inventoryBatch.findMany({
     where: {
       inventoryItemId: itemId,

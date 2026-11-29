@@ -176,9 +176,9 @@ describe('v1.255.0 Ž — registri', () => {
   const libSrc = read('src/lib/confirm-banner.ts')
 
   test('Ž1: verzija 1.257.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.311.1')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.311.1'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.311.1')
+    expect(APP_VERSION).toBe('1.312.0')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.312.0'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.312.0')
   })
 
   test('Ž2: i18n pariteta SL/HR 4093/4093 (+11 cb.*)', () => {
@@ -234,6 +234,6 @@ describe('v1.255.0 Ž — registri', () => {
 
   test('Ž5: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.311.1-dashboard-dnevni-graf-popusti-lokacije-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
   })
 })

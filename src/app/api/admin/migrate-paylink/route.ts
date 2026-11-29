@@ -14,7 +14,8 @@ import { resetPayLinkProbe } from '@/lib/paylink/core'
  * Samo centralne vloge (requireCentralRole — N4 audit P1). Idempotentno:
  * preverba SELECT FROM "PayLink" → alreadyApplied brez DDL. Fiksne DDL izjave
  * (brez prostoformskega SQL), identične izhodu `prisma migrate diff
- * --from-empty --to-schema-datamodel prisma/schema.prisma`. Audit:
+ * --from-empty --to-schema prisma/schema.prisma` (Prisma 7; v6:
+ * `--to-schema-datamodel`). Audit:
  * SCHEMA_MIGRATION_PAYLINK. Po apliciranju reset probe (druge lambda
  * instance najpozneje čez 60 s TTL).
  */
