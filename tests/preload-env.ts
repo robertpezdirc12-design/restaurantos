@@ -105,7 +105,7 @@ if (resolved.url.startsWith('file:')) {
   const candidates = dbPath.startsWith(REPO_ROOT + sep)
     ? [dbPath]
     : dbPath.startsWith('.')
-      ? [resolve(REPO_ROOT, dbPath), resolve(REPO_ROOT, 'prisma', dbPath)]
+      ? [resolve(process.cwd(), dbPath), resolve(process.cwd(), 'prisma', dbPath)]
       : []
   if (candidates.length > 0 && !candidates.some((c) => existsSync(c))) {
     console.error(

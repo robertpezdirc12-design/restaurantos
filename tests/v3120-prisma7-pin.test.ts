@@ -113,6 +113,9 @@ describe('v1.312.0 — Prisma 7 pin pogodba', () => {
     expect(() => resolveDatabaseUrl({ NODE_ENV: 'production', DATABASE_URL: '   ' } as NodeJS.ProcessEnv)).toThrow(
       /DATABASE_URL/,
     )
+    expect(() =>
+      resolveDatabaseUrl({ NODE_ENV: 'production', DATABASE_URL: ' file:./db/dev.db ' } as NodeJS.ProcessEnv),
+    ).toThrow(/presledkov/)
     expect(resolveDatabaseUrl({ NODE_ENV: 'production', RESTAURANTOS_LOCAL: '1' } as NodeJS.ProcessEnv)).toBe(
       'file:./db/dev.db',
     )

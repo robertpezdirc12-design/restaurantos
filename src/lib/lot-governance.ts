@@ -44,11 +44,13 @@ export const LOT_GOVERNANCE_COLUMNS = [
  * Ali lot-governance stolpci (alertDate, removalDate, hold*, release*) že obstajajo
  * v DB? Prisma klient jih generira ob BUILD času — select/findMany jih zahteva
  * takoj, produkcijski Postgres pa jih dobi šele z DDL (konzola). Ta probe
- * (module-level cache, en $queryRawUnsafe) omogoča VROČI POTI (FEFO ob plačilu!)
- * degradacijo na legacy where/select — prodaja NIKOLI ne sme pasti na šemu.
- * Vzorec: haccp-plans capability probe (src/lib/haccp-plans.ts).
+ * (60 s TTL za false po vzorcu haccp-plans/expenses-categories, da tople Lambda
+ * instance po DDL kliku na drugi instanci ne ostanejo ujete na legacy poti)
+ * omogoča VROČI POTI (FEFO ob plačilu!) degradacijo na legacy where/select —
+ * prodaja NIKOLI ne sme pasti na šemu.
  */
-let lotColsCache: boolean | null = null
+const PROBE_FALSE_TTL_MS = 60_000
+let lotColsCache: { value: boolean; at: number } | null = null
 
 /**
  * @param exec — queryable, ki ga uporabimo namesto globalnega `db`.
@@ -68,26 +70,33 @@ let lotColsCache: boolean | null = null
 export async function lotGovernanceColumnsReady(
   exec?: { $queryRawUnsafe: (query: string) => Promise<unknown> },
 ): Promise<boolean> {
-  if (lotColsCache !== null) return lotColsCache
+  if (lotColsCache !== null) {
+    if (lotColsCache.value || Date.now() - lotColsCache.at < PROBE_FALSE_TTL_MS) {
+      return lotColsCache.value
+    }
+    lotColsCache = null
+  }
   try {
     const runner = exec ?? (await import('@/lib/db')).db
     const useSqlite = isLocalDatabaseUrl(process.env.DATABASE_URL) || !process.env.DATABASE_URL?.trim()
+    let ready: boolean
     if (useSqlite) {
       const rows = (await runner.$queryRawUnsafe(`PRAGMA table_info("InventoryBatch")`)) as Array<{ name?: unknown }>
       const present = new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.name ?? '')))
-      lotColsCache = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
+      ready = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
     } else {
       const colList = LOT_GOVERNANCE_COLUMNS.map((c) => `'${c}'`).join(', ')
       const rows = (await runner.$queryRawUnsafe(
         `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'InventoryBatch' AND column_name IN (${colList})`,
       )) as Array<{ column_name?: unknown }>
       const present = new Set((Array.isArray(rows) ? rows : []).map((r) => String(r.column_name ?? '')))
-      lotColsCache = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
+      ready = LOT_GOVERNANCE_COLUMNS.every((c) => present.has(c))
     }
-    return lotColsCache
+    lotColsCache = { value: ready, at: Date.now() }
+    return ready
   } catch (e) {
     if (isMissingSchemaError(e)) {
-      lotColsCache = false
+      lotColsCache = { value: false, at: Date.now() }
       return false
     }
     throw e
@@ -106,7 +115,7 @@ export function __resetLotGovernanceCacheForTests(): void {
 
 /** test hook: VSILI cache vrednost (false = simulacija pre-DDL produkcijskega okna) */
 export function __setLotGovernanceCacheForTests(v: boolean | null): void {
-  lotColsCache = v
+  lotColsCache = v === null ? null : { value: v, at: Date.now() }
 }
 
 /** eksplicitni select za FEFO — legacy (brez novih stolpcev) ali poln. */

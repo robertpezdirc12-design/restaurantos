@@ -211,10 +211,10 @@ Sprejeti (ni popravka, razlog zapisan spodaj):
 - **node-forge 1.4.4** — GHSA-86w9-cpqp-85rv, novejšega popravka ni
   (najnovejša verzija je 1.4.4; zgodnejši zapis 1.4.0 v tem dokumentu je
   zastarel). Edina uporaba je branje PKCS#12 v `src/lib/furs/client.ts`
-  (`pkcs12FromAsn1` + pretvorbe v PEM). Podpisovanje in preverjanje tečeta
-  prek `node:crypto` (`createSign('RSA-SHA256')`), zato ranljiva pot
-  preverjanja podpisa ni dosegljiva. Ko bo popravek objavljen, se ocena
-  ponovi.
+  (`pkcs12FromAsn1` + pretvorbe v PEM). Podpisovanje teče prek `node:crypto`
+  (`createSign('RSA-SHA256')`), preverjanje podpisov pa v aplikaciji ni
+  izvedeno, zato ranljiva pot preverjanja podpisa ni dosegljiva. Ko bo
+  popravek objavljen, se ocena ponovi.
 
 Zaprto z nadgradnjo na Prisma 7 (v1.312.0) — `@prisma/config@7.10.1`
 prinese novejši verziji obeh nekdanjih točnih pinov:

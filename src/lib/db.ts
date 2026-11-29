@@ -17,8 +17,14 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const url = env.DATABASE_URL?.trim()
-  if (url) return url
+  const raw = env.DATABASE_URL
+  const url = raw?.trim()
+  if (url) {
+    if (raw !== url) {
+      throw new Error('[db] DATABASE_URL ne sme vsebovati vodilnih ali končnih presledkov.')
+    }
+    return url
+  }
   if (
     env.NODE_ENV === 'production' &&
     env.RESTAURANTOS_LOCAL !== '1' &&

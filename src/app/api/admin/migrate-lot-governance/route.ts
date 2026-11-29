@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
   if (isResponse(user)) return user
 
   if (await columnsPresent()) {
+    resetLotGovernanceProbe()
     return ok({ alreadyApplied: true, applied: [] })
   }
   if (!(await tableExists())) {
