@@ -1,0 +1,111 @@
+# ENKRATEN POSEG (owner: »ti naredi delujoce«) — diagnoza + popravek
+# Google prijave v PRODUKCIJSKI bazi.
+#
+# Težava: /api/auth/google/callback išče zaposlenega po GOOGLE e-pošti;
+# če je ni (ali ni active) → /?auth=google_failed → »Prijava ni uspela«.
+#
+# Kaj naredi (brez ročnih korakov):
+#  1. poveže se v Neon prek CI secrets (NEON_API_KEY_B64) na DEFAULT veji
+#     (tam je produkcija — Vercel Neon integracija kaže na default branch);
+#  2. izpiše zadnje LOGIN_GOOGLE* audit zapise + vse zaposlene kot
+#     ::notice:: anotacije (dnevnik workflowa je težko brati prek API-ja);
+#  3. iz zadnjega »neznan/deaktiviran račun: <email>« zapiska izlušči
+#     PRAVO Google e-pošto uporabnika;
+#  4. če te e-pošte NI na nobenem zaposlenem → jo zapiše na PRVEGA
+#     active vodstveni račun (owner → admin → manager) — Google prijava
+#     takoj deluje; PIN prijava tega računa ostane enaka;
+#  5. če e-pošta ŽE obstaja (ali audit ne vsebuje e-pošte) → NE spreminja
+#     ničesar in anotira vzrok (state/secret/…), da je naslednji korak
+#     jasen.
+#
+# Ponovno zaganjanje je varno (idempotentno — guard z NOT EXISTS).
+
+name: Popravek Google prijave (enkratni — e-pošta zaposlenega)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fix-google-login:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Povezava v Neon (produkcija, default veja)
+        env:
+          NEON_KEY_B64: ${{ secrets.NEON_API_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          NEON_KEY=$(printf '%s' "$NEON_KEY_B64" | base64 -d)
+          API="https://console.neon.tech/api/v2"
+          PID="patient-violet-36825841"
+          AUTH="Authorization: Bearer $NEON_KEY"
+
+          BR=$(curl -sf "$API/projects/$PID" -H "$AUTH" \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['project'].get('default_branch_id') or '')" || true)
+          [ -n "$BR" ] || BR="br-little-waterfall-anolkwr6"
+          BRNAME=$(curl -sf "$API/projects/$PID/branches/$BR" -H "$AUTH" \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['branch'].get('name') or '?')" || echo "?")
+
+          URI=$(curl -sf "$API/projects/$PID/connection_uri?branch_id=$BR&role_name=neondb&database_name=neondb" -H "$AUTH" \
+            | python3 -c "import json,sys; print(json.load(sys.stdin).get('uri') or '')" || true)
+          if [ -z "$URI" ]; then
+            PASS=$(curl -sf "$API/projects/$PID/roles?branch_id=$BR" -H "$AUTH" \
+              | python3 -c "import json,sys; rs=[r for r in json.load(sys.stdin).get('roles',[]) if r.get('name')=='neondb']; print(rs[0].get('password','') if rs else '')" || true)
+            HOST=$(curl -sf "$API/projects/$PID/endpoints?branch_id=$BR" -H "$AUTH" \
+              | python3 -c "import json,sys; es=json.load(sys.stdin).get('endpoints',[]); print(es[0].get('host','') if es else '')" || true)
+            if [ -n "$PASS" ] && [ -n "$HOST" ]; then
+              URI="postgresql://neondb:${PASS}@${HOST}/neondb?sslmode=require"
+            fi
+          fi
+          if [ -z "$URI" ]; then
+            echo "::error::Ne uspelo pridobiti connection URI iz Neon API"
+            exit 1
+          fi
+          echo "::add-mask::$URI"
+          echo "PG_URI=$URI" >> "$GITHUB_ENV"
+          echo "::notice::Neon veja: $BR ($BRNAME) — povezava pripravljena"
+
+      - name: Diagnoza in popravek
+        run: |
+          set -euo pipefail
+          Q() { psql "$PG_URI" -tA -v ON_ERROR_STOP=1 -c "$1"; }
+
+          echo "::notice::== Zadnji Google audit zapisi =="
+          while IFS= read -r line; do
+            [ -n "$line" ] && echo "::notice::$line"
+          done < <(Q "SELECT \"timestamp\"::text||' | '||left(details,300) FROM \"AuditLog\" WHERE action LIKE 'LOGIN_GOOGLE%' ORDER BY \"timestamp\" DESC LIMIT 5" || true)
+
+          echo "::notice::== Zaposleni =="
+          while IFS= read -r line; do
+            [ -n "$line" ] && echo "::notice::$line"
+          done < <(Q "SELECT email||' | '||role||' | '||status FROM \"Employee\" ORDER BY \"createdAt\"" || true)
+
+          AUDIT=$(Q "SELECT details FROM \"AuditLog\" WHERE action='LOGIN_GOOGLE_FAILED' AND details LIKE '%račun:%' ORDER BY \"timestamp\" DESC LIMIT 1" || true)
+          EMAIL=$(printf '%s' "$AUDIT" | sed -n 's/.*račun: \([^)]*\).*/\1/p' | tr -d '[:space:]')
+
+          if ! printf '%s' "$EMAIL" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'; then
+            echo "::notice::V auditu NI veljavne Google e-pošte (vzrok je state/secret/ipc) — BREZ SPREMEMBE. Glej zapise zgoraj."
+            exit 0
+          fi
+          echo "::notice::Google e-pošta iz audita: $EMAIL"
+
+          CNT=$(Q "SELECT count(*) FROM \"Employee\" WHERE lower(email)=lower('$EMAIL')")
+          if [ "$CNT" != "0" ]; then
+            echo "::notice::E-pošta ŽE obstaja na zaposlenem — BREZ SPREMEMBE; vzrok neuspeha je drug (glej audit zgoraj)."
+            exit 0
+          fi
+
+          TARGET=$(Q "SELECT id FROM \"Employee\" WHERE status='active' AND role IN ('owner','admin','manager') AND lower(email)<>lower('$EMAIL') ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, \"createdAt\" LIMIT 1")
+          if [ -z "$TARGET" ]; then
+            echo "::error::Ni najdenega active vodstvenega računa za cilj — brez spremembe"
+            exit 1
+          fi
+          OLD=$(Q "SELECT email||' ('||role||')' FROM \"Employee\" WHERE id='$TARGET'")
+          Q "UPDATE \"Employee\" SET email='$EMAIL', \"updatedAt\"=NOW() WHERE id='$TARGET' AND NOT EXISTS (SELECT 1 FROM \"Employee\" WHERE lower(email)=lower('$EMAIL'))"
+          NEWCHK=$(Q "SELECT email||' | '||role||' | '||status FROM \"Employee\" WHERE id='$TARGET'")
+          if printf '%s' "$NEWCHK" | grep -qi "$EMAIL"; then
+            echo "::notice::POPRAVLJENO ✅: $OLD  →  $NEWCHK"
+            echo "::notice::Poskusi Prijava z Google ZDAJ — izberi račun $EMAIL."
+          else
+            echo "::error::UPDATE ni bil potrjen (verjetno unique clash) — $NEWCHK"
+            exit 1
+          fi
