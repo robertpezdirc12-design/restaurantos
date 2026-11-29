@@ -60,32 +60,42 @@ jobs:
           set -euo pipefail
           API="https://console.neon.tech/api/v2"
           PID="patient-violet-36825841"
+          AUTH="Authorization: Bearer $NEON_KEY"
+          DIAG() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; echo "::notice::$1"; }
+
+          # (a) connection_uri — BREZ database_name (privzeti naziv ni nujno neondb)
           code=$(curl -s -o /tmp/curi.json -w '%{http_code}' \
-            "$API/projects/$PID/connection_uri?branch_id=$NEON_BRANCH&role_name=neondb&database_name=neondb" \
-            -H "Authorization: Bearer $NEON_KEY")
-          echo "::notice::GET /connection_uri → HTTP $code"
+            "$API/projects/$PID/connection_uri?branch_id=$NEON_BRANCH&role_name=neondb" -H "$AUTH" || echo "curl:$?")
+          DIAG "- connection_uri: HTTP $code"
           URI=$(python3 -c "import json; print(json.load(open('/tmp/curi.json')).get('uri') or '')" 2>/dev/null || true)
+
+          # (b) fallback1: branch-scoped roles (prava pot: /branches/{id}/roles)
           if [ -z "$URI" ]; then
-            code2=$(curl -s -o /tmp/roles.json -w '%{http_code}' "$API/projects/$PID/roles?branch_id=$NEON_BRANCH" -H "Authorization: Bearer $NEON_KEY")
-            echo "::notice::GET /roles → HTTP $code2 (fallback)"
+            code2=$(curl -s -o /tmp/roles.json -w '%{http_code}' \
+              "$API/projects/$PID/branches/$NEON_BRANCH/roles" -H "$AUTH" || echo "curl:$?")
+            DIAG "- branches/../roles: HTTP $code2"
             PASS=$(python3 -c "
           import json
-          rs=[r for r in json.load(open('/tmp/roles.json')).get('roles',[]) if r.get('name')=='neondb']
-          print(rs[0].get('password','') if rs else '')" 2>/dev/null || true)
-            code3=$(curl -s -o /tmp/eps.json -w '%{http_code}' "$API/projects/$PID/endpoints?branch_id=$NEON_BRANCH" -H "Authorization: Bearer $NEON_KEY")
-            echo "::notice::GET /endpoints → HTTP $code3 (fallback)"
+          rs=json.load(open('/tmp/roles.json')).get('roles',[])
+          r=next((x for x in rs if x.get('name')=='neondb'), rs[0] if rs else None)
+          print((r or {}).get('password') or '')" 2>/dev/null || true)
+            code3=$(curl -s -o /tmp/eps.json -w '%{http_code}' "$API/projects/$PID/endpoints" -H "$AUTH" || echo "curl:$?")
+            DIAG "- endpoints: HTTP $code3"
             HOST=$(python3 -c "
           import json
           es=json.load(open('/tmp/eps.json')).get('endpoints',[])
-          print(es[0].get('host','') if es else '')" 2>/dev/null || true)
+          e=next((x for x in es if x.get('branch_id')=='$NEON_BRANCH'), es[0] if es else None)
+          print((e or {}).get('host') or '')" 2>/dev/null || true)
+            DIAG "- fallback: pass=${PASS:+da}${PASS:-ne} host=${HOST:-prazen}"
             if [ -n "$PASS" ] && [ -n "$HOST" ]; then
               URI="postgresql://neondb:${PASS}@${HOST}/neondb?sslmode=require"
             fi
           fi
-          if [ -z "$URI" ]; then echo "::error::connection URI neuspešen (vsi trije endpointi)"; exit 1; fi
+
+          if [ -z "$URI" ]; then DIAG "::error::VSI endpointi brez URI"; exit 1; fi
           echo "::add-mask::$URI"
           echo "PG_URI=$URI" >> "$GITHUB_ENV"
-          echo "::notice::connection URI pripravljen"
+          DIAG "- connection URI PRIPRAVLJEN ✅"
 
       - name: "4) diagnoza in popravek"
         run: |
