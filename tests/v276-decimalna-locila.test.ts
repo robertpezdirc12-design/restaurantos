@@ -222,13 +222,18 @@ describe('v1.276.0 Č2 — pini mest: 37 surovih toFixed render zamenjanih s cen
 
 // ── Č3) NEGATIVNI KONTROLI + SKEN ──
 describe('v1.276.0 Č3 — nevdni ostanki (CSV/pisak/gosti/vnos) + sken 0 surovih toFixed v render poteh', () => {
-  test('CSV izvozi ostanejo s PIKO (Excel/računovodska konvencija — analitika 5 vrstic)', () => {
+  test('CSV izvozi ostanejo s PIKO (Excel/računovodska konvencija — analitika 5 + viri 4 vrstice)', () => {
     const src = read('src/components/tabs/analitika-tab.tsx')
     expect(src).toContain('i.name, i.category, i.qtySold, i.revenue.toFixed(2),')
     expect(src).toContain("i.costKnown ? i.cost.toFixed(2) : '—', i.costKnown ? i.cm.toFixed(2) : '—',")
     expect(src).toContain("i.costKnown ? i.foodCostPct.toFixed(1) : '—', i.popShare.toFixed(1),")
     expect(src).toContain('i.latePct.toFixed(1)]),')
     expect(src).toContain('Math.round(r.avgTurnMin), r.revenue.toFixed(2),')
+    // gapwave CSV (viri-kampanje_*) — ista konvencija (v1.311.0 DDL A.5)
+    expect(src).toContain("[t('vir.revenue'), data.totals.total.toFixed(2)],")
+    expect(src).toContain('data.bySource.map((r) => [srcLabel(r.source), r.orders, r.total.toFixed(2)]),')
+    expect(src).toContain('data.byType.map((r) => [typeLabel(r.type), r.orders, r.total.toFixed(2)]),')
+    expect(src).toContain('data.byCampaign.map((r) => [r.key, r.orders, r.total.toFixed(2)]),')
   })
 
   test('tisk + gostujoče strani: lokalni helperji ŽE imajo vejico (replace — NEVDNI)', () => {
@@ -255,7 +260,7 @@ describe('v1.276.0 Č3 — nevdni ostanki (CSV/pisak/gosti/vnos) + sken 0 surovi
     expect(before).toContain('type="number"')
   })
 
-  test('SKEN: 0 surovih toFixed v render poteh UI datotek (allowlist = 13 dovoljenih mest)', () => {
+  test('SKEN: 0 surovih toFixed v render poteh UI datotek (allowlist = 17 dovoljenih mest)', () => {
     // dovoljeni ostanki (natanko naštevani — vsak nov surov toFixed v UI
     // render poti pada pod ta sken):
     const allow = [
@@ -265,6 +270,11 @@ describe('v1.276.0 Č3 — nevdni ostanki (CSV/pisak/gosti/vnos) + sken 0 surovi
       (l: string) => l.includes("i.costKnown ? i.foodCostPct.toFixed(1) : '—', i.popShare.toFixed(1),"),
       (l: string) => l.includes('i.latePct.toFixed(1)]),'),
       (l: string) => l.includes('Math.round(r.avgTurnMin), r.revenue.toFixed(2),'),
+      // CSV viri/kampanje (4 vrstice — gapwave v1.311.0, pika po konvenciji)
+      (l: string) => l.includes("[t('vir.revenue'), data.totals.total.toFixed(2)],"),
+      (l: string) => l.includes('data.bySource.map((r) => [srcLabel(r.source), r.orders, r.total.toFixed(2)]),'),
+      (l: string) => l.includes('data.byType.map((r) => [typeLabel(r.type), r.orders, r.total.toFixed(2)]),'),
+      (l: string) => l.includes('data.byCampaign.map((r) => [r.key, r.orders, r.total.toFixed(2)]),'),
       // lokalni vejico-helperji (7 — tisk + urniki + 5 gost strani)
       (l: string) => l.includes("toFixed(2).replace('.', ',')"),
       // type=number strojna vrednost (1)

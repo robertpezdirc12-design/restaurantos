@@ -72,8 +72,13 @@ paidAt v obdobju [from, to]  ∧  paymentStatus ∈ {paid, partial}
   pred DDL je stolpec odsoten → **zajem tiho pade**, naročilo **vedno** ustvari.
 - **DDL**: `POST /api/admin/migrate-utm` (ali gumb v Shemah) — idempotenten,
   auditiran; **šele takrat** se kampanje prikažejo v virih (card + CSV).
-- Kampanjski ključ: `utmCampaignKey()` — **prva** sestavina med `utm_campaign`,
-  `utm_content`, `utm_source` (dovoljeno `#`, `_`, `-`, alfanumeriki, dolžina ≤128).
+- Kampanjski ključ: `utmCampaignKey()` — spoj **`source/medium/campaign`**
+  z `/` (polja `utm_source`, `utm_medium`, `utm_campaign`; `utm_content` NI
+  del ključa — vrednost je samo v `content` stolpcu/tooltipu; manjkajoča
+  polja preskočena, prazen rezultat → `null`). Sanitizacija: belistena 4
+  polja (`source/medium/campaign/content`), kontrolni znaki odstranjeni,
+  ≤64 znakov na polje (popravek doc-truth po reviziji kliknega DDL —
+  stari zapis »prva sestavina … ≤128« je bil napačen).
 
 ## 5. Kje so pravila implementirana (kazalo)
 

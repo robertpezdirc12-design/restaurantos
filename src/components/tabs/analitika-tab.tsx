@@ -1640,6 +1640,36 @@ export function SourcesCard() {
   const srcLabel = (s: string) => (VIR_SOURCES.includes(s) ? t(`vir.src.${s}`) : s)
   const typeLabel = (ty: string) => (VIR_TYPES[ty] ? t(VIR_TYPES[ty]) : ty)
 
+  // DDL A.5 / POROCILA §4: »kampanje v virih (card + CSV)« — izvoz kartice
+  // (vzorec tempo/menu-engineering, gumb z literalom CSV = brez novih i18n).
+  const exportCsv = () => {
+    if (!data) return
+    const iso = (d: Date) => d.toISOString().slice(0, 10)
+    const to = new Date()
+    const from = new Date(Date.now() - (Number(days) - 1) * 24 * 60 * 60 * 1000)
+    const rows: (string | number | null)[][] = [
+      [t('vir.title')],
+      [t('me.period'), `${iso(from)} – ${iso(to)}`],
+      [],
+      [t('vir.orders'), data.totals.orders],
+      [t('vir.revenue'), data.totals.total.toFixed(2)],
+      [],
+      [t('vir.srcTitle')],
+      [t('vir.colSource'), t('vir.orders'), t('vir.revenue')],
+      ...data.bySource.map((r) => [srcLabel(r.source), r.orders, r.total.toFixed(2)]),
+      [],
+      [t('vir.typeTitle')],
+      [t('vir.colType'), t('vir.orders'), t('vir.revenue')],
+      ...data.byType.map((r) => [typeLabel(r.type), r.orders, r.total.toFixed(2)]),
+      [],
+      [t('vir.campaignsTitle')],
+      [t('vir.campaign'), t('vir.orders'), t('vir.revenue')],
+      ...data.byCampaign.map((r) => [r.key, r.orders, r.total.toFixed(2)]),
+    ]
+    if (!data.campaignsAvailable) rows.push([], [t('vir.campaignsOff')])
+    downloadCSV(`viri-kampanje_${iso(from)}_${iso(to)}.csv`, rows)
+  }
+
   return (
     <Card data-region="sources-card">
       <CardHeader className="pb-2">
@@ -1657,6 +1687,9 @@ export function SourcesCard() {
             </Select>
             <Button size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => setReload((x) => x + 1)} aria-label={t('common.refresh')}>
               {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={!data || data.totals.orders === 0} onClick={exportCsv} data-region="sources-csv">
+              <Download className="w-3.5 h-3.5" /> CSV
             </Button>
           </div>
         </div>
