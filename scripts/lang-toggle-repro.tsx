@@ -1,4 +1,9 @@
 // Repro: ali LanguageToggle klik DEJANSKO prevede besedilo? (happy-dom + React)
+//
+// ROČNO ORODJE (ni del CI suite): happy-dom NI v package.json/bun.lock (kot
+// playwright za lang-repro.mjs), zato `@ts-nocheck` — CI tsc nima modula.
+// Poganjanje: `npm install --no-save happy-dom && bun scripts/lang-toggle-repro.tsx`
+// @ts-nocheck
 import { Window } from 'happy-dom'
 
 const win = new Window({ url: 'http://localhost:3000/' })
