@@ -6,6 +6,7 @@ import { nid, num, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { recipeCost, type RecipeNode } from '@/lib/recipe-cost'
 import { flagMenuItemsForAllergenReview } from '@/lib/allergen-profile'
+import { isForeignKeyError, isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * OPS-9 val 1 — recipe BOM maturity.
@@ -261,13 +262,19 @@ export async function POST(req: NextRequest) {
     }
   })
 
-  await db.$transaction(async (tx) => {
-    await tx.recipeItem.deleteMany({ where: { menuItemId } })
-    for (const r of rows) await tx.recipeItem.create({ data: r })
-    // Issue #7 (P1, v1.104.0): sprememba recepture → jed gre v ponovno preverbo
-    // alergenskega profila (potrditev profila jo počisti)
-    await flagMenuItemsForAllergenReview(tx, [menuItemId], 'sprememba recepture')
-  })
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.recipeItem.deleteMany({ where: { menuItemId } })
+      for (const r of rows) await tx.recipeItem.create({ data: r })
+      // Issue #7 (P1, v1.104.0): sprememba recepture → jed gre v ponovno preverbo
+      // alergenskega profila (potrditev profila jo počisti)
+      await flagMenuItemsForAllergenReview(tx, [menuItemId], 'sprememba recepture')
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return ok({ error: 'Podvojena sestavina v recepturi.' }, 409)
+    if (isForeignKeyError(e)) return ok({ error: 'Artikel ali sestavina ne obstaja več.' }, 409)
+    throw e
+  }
 
   // OPS-9: computed cost of the freshly saved recipe (children + yield aware).
   const savedNodes: RecipeNode[] = rows.map((r) => ({
@@ -355,7 +362,13 @@ export async function PATCH(req: NextRequest) {
   if (Object.keys(data).length === 0) return ok({ error: 'Ni sprememb.' }, 400)
 
   const before = { yieldPercent: num(line.yieldPercent), quantityPerServing: num(line.quantityPerServing), parentRecipeItemId: line.parentRecipeItemId }
-  const updated = await db.recipeItem.update({ where: { id: line.id }, data })
+  let updated
+  try {
+    updated = await db.recipeItem.update({ where: { id: line.id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return ok({ error: 'Recepturna vrstica ne obstaja več.' }, 404)
+    throw e
+  }
   const after = { yieldPercent: num(updated.yieldPercent), quantityPerServing: num(updated.quantityPerServing), parentRecipeItemId: updated.parentRecipeItemId }
   // Issue #7 (P1, v1.104.0): sprememba vrstice → jed gre v ponovno preverbo
   await flagMenuItemsForAllergenReview(db, [menuItemId], 'sprememba vrstice recepture')

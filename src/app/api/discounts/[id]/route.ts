@@ -4,6 +4,7 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { num, r2, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { guardResource } from '@/lib/tenant'
+import { isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #1 §6 — urejanje/brisanje popusta + audit občutljivih sprememb.
@@ -82,7 +83,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body?.promoCode !== undefined) data.promoCode = String(body.promoCode || '').trim().slice(0, 40)
   if (body?.sortOrder !== undefined) data.sortOrder = Math.max(0, Math.round(Number(body.sortOrder) || 0))
 
-  const updated = await db.discount.update({ where: { id }, data })
+  let updated
+  try {
+    updated = await db.discount.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Popust ne obstaja.', 404)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'DISCOUNT_UPDATED', entityType: 'Discount', entityId: id, details: jstr({ before: { name: existing.name, amount: existing.amount, isActive: existing.isActive, happyFromHour: existing.happyFromHour, happyToHour: existing.happyToHour }, after: data }), locationId: existing.locationId })
   return ok({ discount: updated })
 }
@@ -97,7 +104,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const locGuard = await guardResource(user, existing.locationId)
   if (locGuard) return locGuard
   // mehko brisanje (Check/OrderItem imajo FK) — deaktivacija ohrani audit pot
-  await db.discount.update({ where: { id }, data: { isActive: false } })
+  try {
+    await db.discount.update({ where: { id }, data: { isActive: false } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Popust ne obstaja.', 404)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'DISCOUNT_DELETED', entityType: 'Discount', entityId: id, details: jstr({ name: existing.name, amount: existing.amount, softDelete: true }), locationId: existing.locationId })
   return ok({ deleted: true })
 }

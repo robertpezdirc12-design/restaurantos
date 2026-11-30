@@ -141,8 +141,8 @@ describe('prisma-missing: isMissingSchemaError (enotsko)', () => {
 
 describe('prisma-missing: capability probi prek raw plasti', () => {
   type RawFn = (sql: string) => Promise<unknown>
-  const holder = db as unknown as { $queryRawUnsafe: RawFn }
-  const origQuery = holder.$queryRawUnsafe.bind(db)
+  const holder = db as unknown as { $queryRawUnsafe?: RawFn }
+  const origQuery = db.$queryRawUnsafe.bind(db) as RawFn
 
   function stubRaw(match: { needle: string; err: Error }): void {
     holder.$queryRawUnsafe = async (sql: string) => {
@@ -152,7 +152,7 @@ describe('prisma-missing: capability probi prek raw plasti', () => {
   }
 
   function restoreRaw(): void {
-    holder.$queryRawUnsafe = origQuery
+    delete holder.$queryRawUnsafe
   }
 
   test('haccp: P2010/42P01 (Postgres, tabela manjka) → proda DDL pending — prej lažni READY', async () => {

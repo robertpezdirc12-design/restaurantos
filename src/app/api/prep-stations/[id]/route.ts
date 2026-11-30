@@ -4,6 +4,8 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { isForeignKeyError, isNotFoundError, logDbError } from '@/lib/db-error'
 
 /**
  * OPS-10 val 1 (v1.77.0) — PATCH /api/prep-stations/[id]
@@ -72,11 +74,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (dupe) return fail('Postaja s tem imenom že obstaja na tej lokaciji.', 409)
   }
 
-  const station = await db.prepStation.update({
-    where: { id },
-    data,
-    select: { id: true, name: true, type: true, avgPrepTime: true, sortOrder: true, isExpo: true, isActive: true },
-  })
+  let station
+  try {
+    station = await db.prepStation.update({
+      where: { id },
+      data,
+      select: { id: true, name: true, type: true, avgPrepTime: true, sortOrder: true, isExpo: true, isActive: true },
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Postaja ne obstaja.', 404)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'PREP_STATION_UPDATED', entityType: 'PrepStation', entityId: id, details: jstr({ changed: Object.keys(data), name: station.name, ...data }), locationId: existing.locationId })
   return ok({ station })
 }
@@ -94,17 +102,46 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   try {
     const activeTasks = await db.stationTask.count({ where: { stationId: id, status: { in: ['waiting', 'pending', 'preparing'] } } })
     if (activeTasks > 0) return fail('Postaja ima aktivne naloge — najprej jih zaključi ali deaktiviraj postajo.', 409)
-  } catch {
+  } catch (e) {
+    if (!isMissingSchemaError(e)) { logDbError('prep-stations/[id]:stationTask', e); throw e }
     // DDL pending (StationTask še ne obstaja) → brez nalog, nadaljuj
   }
 
-  await db.$transaction(async (tx) => {
-    // skalarne vezave: eksplicitno počistimo usmeritve artiklov (M:N);
-    // MenuItem.prepStationId se izprazni prek FK SetNull samodejno
-    await tx.menuItemStation.deleteMany({ where: { stationId: id } }).catch(() => undefined)
-    await tx.modifier.updateMany({ where: { prepStationId: id }, data: { prepStationId: null } }).catch(() => undefined)
-    await tx.prepStation.delete({ where: { id } })
-    await writeAudit(tx, { userId: user.sub, action: 'PREP_STATION_DELETE', entityType: 'PrepStation', entityId: id, details: jstr({ name: existing.name, type: existing.type }), locationId: existing.locationId })
-  })
+  // Na PostgreSQL spodletela poizvedba znotraj $transaction razveljavi celotno
+  // transakcijo (25P02), tudi če je ujeta v .catch(). Zato preverbo opcijskih
+  // KDS-station tabel/stolpcev izvedemo PRED vstopom v $transaction.
+  let hasMenuItemStation = true
+  try {
+    await db.menuItemStation.findFirst({ select: { id: true } })
+  } catch (e) {
+    if (isMissingSchemaError(e)) hasMenuItemStation = false
+    else { logDbError('prep-stations/[id]:menuItemStationProbe', e); throw e }
+  }
+  let hasModifierPrepStation = true
+  try {
+    await db.modifier.findFirst({ select: { prepStationId: true } })
+  } catch (e) {
+    if (isMissingSchemaError(e)) hasModifierPrepStation = false
+    else { logDbError('prep-stations/[id]:modifierPrepStationProbe', e); throw e }
+  }
+
+  try {
+    await db.$transaction(async (tx) => {
+      // skalarne vezave: eksplicitno počistimo usmeritve artiklov (M:N);
+      // MenuItem.prepStationId se izprazni prek FK SetNull samodejno
+      if (hasMenuItemStation) {
+        await tx.menuItemStation.deleteMany({ where: { stationId: id } })
+      }
+      if (hasModifierPrepStation) {
+        await tx.modifier.updateMany({ where: { prepStationId: id }, data: { prepStationId: null } })
+      }
+      await tx.prepStation.delete({ where: { id } })
+      await writeAudit(tx, { userId: user.sub, action: 'PREP_STATION_DELETE', entityType: 'PrepStation', entityId: id, details: jstr({ name: existing.name, type: existing.type }), locationId: existing.locationId })
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Postaja ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Postaja ima povezane zapise — najprej jo deaktiviraj.', 409)
+    throw e
+  }
   return ok({ deleted: true })
 }

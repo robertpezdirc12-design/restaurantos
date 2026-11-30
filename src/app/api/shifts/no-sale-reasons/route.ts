@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, fail, forbidden, isCentralRole, requireUserLocation } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #16 (P1/P2, v1.108.0) — katalog razlogov za blagajniške premike.
@@ -94,8 +95,18 @@ export async function PATCH(req: NextRequest) {
     if (Number.isFinite(so)) data.sortOrder = Math.trunc(so)
   }
   if (Object.keys(data).length === 0) return fail('Ni sprememb.')
+  if (typeof data.name === 'string' && data.name !== reason.name) {
+    const dup = await db.noSaleReason.findFirst({ where: { name: data.name, locationId: reason.locationId, NOT: { id } }, select: { id: true } })
+    if (dup) return fail('Razlog s tem imenom že obstaja na lokaciji.', 409)
+  }
 
-  const updated = await db.noSaleReason.update({ where: { id }, data })
+  let updated
+  try {
+    updated = await db.noSaleReason.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
+    throw e
+  }
   await writeAudit(db, {
     userId: user.sub,
     action: 'NO_SALE_REASON_UPDATE',
@@ -133,7 +144,13 @@ export async function DELETE(req: NextRequest) {
       )
     }
   }
-  await db.noSaleReason.delete({ where: { id } })
+  try {
+    await db.noSaleReason.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Razloga ni mogoče izbrisati, ker je v uporabi.', 409)
+    throw e
+  }
   await writeAudit(db, {
     userId: user.sub,
     action: 'NO_SALE_REASON_DELETE',

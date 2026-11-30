@@ -6,6 +6,7 @@ import { guardResource } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { reasonKindColumnAvailable } from '@/lib/exception-approval'
+import { isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #5 (komentar #3): katalog razlogov preklica postavke (VoidReason — model
@@ -169,10 +170,15 @@ export async function PATCH(req: NextRequest) {
   if (requireComment !== row.requireComment) changed.push('requireComment')
   if (changed.length === 0) return ok({ reason: row, changed: [] })
 
-  await db.voidReason.update({
-    where: { id },
-    data: { name, isActive, sortOrder },
-  })
+  try {
+    await db.voidReason.update({
+      where: { id },
+      data: { name, isActive, sortOrder },
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
+    throw e
+  }
   if (changed.includes('requireComment') && (await reasonKindColumnAvailable())) {
     await db.$executeRaw`UPDATE "VoidReason" SET "requireComment" = ${requireComment} WHERE "id" = ${id}`
   }
@@ -198,15 +204,20 @@ export async function DELETE(req: NextRequest) {
   const guard = await guardResource(user, row.locationId)
   if (guard) return guard
 
-  // V uporabi? OrderItem.voidReasonId nosi zgodovinske preklice — brisanje
-  // razloga v uporabi bi odsekalo konteksto (ime razloga živi sicer kot snapshot
-  // v auditu, a vrstica OrderItem kaže na razlog). Zahtevamo deaktivacijo.
-  const used = await db.orderItem.count({ where: { voidReasonId: id } })
-  if (used > 0) {
-    return fail(`Razlog je v uporabi (${used} postavk) — deaktivirajte ga (isActive=false), izbrisati lahko samo neuporabljenega.`, 409)
+  try {
+    const used = await db.$transaction(async (tx) => {
+      const cnt = await tx.orderItem.count({ where: { voidReasonId: id } })
+      if (cnt > 0) return cnt
+      await tx.voidReason.delete({ where: { id } })
+      return 0
+    })
+    if (used > 0) {
+      return fail(`Razlog je v uporabi (${used} postavk) — deaktivirajte ga (isActive=false), izbrisati lahko samo neuporabljenega.`, 409)
+    }
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
+    throw e
   }
-
-  await db.voidReason.delete({ where: { id } })
   await writeAudit(db, {
     userId: user.sub,
     action: 'EXCEPTION_REASON_DELETED',

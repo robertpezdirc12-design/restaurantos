@@ -4,6 +4,7 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OPS-7 (v1.68.0) — COURSING (tečaji jedi, Toast/Lightspeed vzorec).
@@ -164,9 +165,19 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!course) return fail('Tečaj ne obstaja za to naročilo.', 404)
   if (course.status !== 'pending') return fail('Poslanega tečaja ni mogoče izbrisati.', 409)
 
-  await db.$transaction(async (tx) => {
-    await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
-    await tx.course.delete({ where: { id: courseId } })
-  })
+  try {
+    await db.$transaction(async (tx) => {
+      // zaklepni vrstni red OrderItem -> Course (enako kot fireOrderCore v order-fire.ts)
+      await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
+      const claimed = await tx.course.updateMany({ where: { id: courseId, orderId: id, status: 'pending' }, data: { status: 'deleting' } })
+      if (claimed.count === 0) throw new Error('COURSE_NOT_PENDING')
+      await tx.course.delete({ where: { id: courseId } })
+    })
+  } catch (e) {
+    if (e instanceof Error && e.message === 'COURSE_NOT_PENDING') return fail('Poslanega tečaja ni mogoče izbrisati.', 409)
+    if (isNotFoundError(e)) return fail('Tečaj ne obstaja za to naročilo.', 404)
+    if (isForeignKeyError(e)) return fail('Tečaja ni mogoče izbrisati.', 409)
+    throw e
+  }
   return ok({ deleted: true })
 }

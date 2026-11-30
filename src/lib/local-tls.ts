@@ -23,7 +23,7 @@
  * ustvari jih OpenSSL z `-keyout`, zato njiju ta `mode` ne zadeva.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { lanIpv4, type NetworkInterfaceLike } from './local-runtime'
 

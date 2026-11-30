@@ -4,6 +4,7 @@ import { requirePermission, requireAuthWithPerms, isResponse, ok, fail, location
 import { guardResource, isCrossTenantLocations } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { auditChainFields } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OPS-7 (v1.69.0) — URNIK IZMEN (StaffShift, 7shifts vzorec).
@@ -210,20 +211,25 @@ export async function PATCH(req: NextRequest) {
   if (Object.keys(data).length === 0) return fail('Ni sprememb.', 400)
 
   const __aId = nid()
-  await db.$transaction(async (tx) => {
-    await tx.staffShift.update({ where: { id }, data })
-    const __chain = await auditChainFields(tx, {
-      action: 'STAFF_SHIFT_UPDATE',
-      entityType: 'StaffShift',
-      entityId: id,
-      details: jstr({ changes: Object.keys(data), by: user.name }),
-      locationId: shift.locationId,
-      id: __aId,
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.staffShift.update({ where: { id }, data })
+      const __chain = await auditChainFields(tx, {
+        action: 'STAFF_SHIFT_UPDATE',
+        entityType: 'StaffShift',
+        entityId: id,
+        details: jstr({ changes: Object.keys(data), by: user.name }),
+        locationId: shift.locationId,
+        id: __aId,
+      })
+      await tx.auditLog.create({
+        data: { ...__chain, id: __aId, userId: user.sub, action: 'STAFF_SHIFT_UPDATE', entityType: 'StaffShift', entityId: id, details: jstr({ changes: Object.keys(data), by: user.name }), locationId: shift.locationId },
+      })
     })
-    await tx.auditLog.create({
-      data: { ...__chain, id: __aId, userId: user.sub, action: 'STAFF_SHIFT_UPDATE', entityType: 'StaffShift', entityId: id, details: jstr({ changes: Object.keys(data), by: user.name }), locationId: shift.locationId },
-    })
-  })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Izmena ne obstaja.', 404)
+    throw e
+  }
   return ok({ updated: true })
 }
 
@@ -242,19 +248,25 @@ export async function DELETE(req: NextRequest) {
   // padec kasnejšega audit zapisa pa bi izbrisal izmeno BREZ revizijske sledi.
   // Katerakoli napaka → rollback obeh (izmena ostane, sled ohranjena skladno).
   const __aId = nid()
-  await db.$transaction(async (tx) => {
-    await tx.staffShift.delete({ where: { id } })
-    const __chain = await auditChainFields(tx, {
-      action: 'STAFF_SHIFT_DELETE',
-      entityType: 'StaffShift',
-      entityId: id,
-      details: jstr({ employeeId: shift.employeeId, shiftDate: shift.shiftDate.toISOString(), by: user.name }),
-      locationId: shift.locationId,
-      id: __aId,
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.staffShift.delete({ where: { id } })
+      const __chain = await auditChainFields(tx, {
+        action: 'STAFF_SHIFT_DELETE',
+        entityType: 'StaffShift',
+        entityId: id,
+        details: jstr({ employeeId: shift.employeeId, shiftDate: shift.shiftDate.toISOString(), by: user.name }),
+        locationId: shift.locationId,
+        id: __aId,
+      })
+      await tx.auditLog.create({
+        data: { ...__chain, id: __aId, userId: user.sub, action: 'STAFF_SHIFT_DELETE', entityType: 'StaffShift', entityId: id, details: jstr({ employeeId: shift.employeeId, shiftDate: shift.shiftDate.toISOString(), by: user.name }), locationId: shift.locationId },
+      })
     })
-    await tx.auditLog.create({
-      data: { ...__chain, id: __aId, userId: user.sub, action: 'STAFF_SHIFT_DELETE', entityType: 'StaffShift', entityId: id, details: jstr({ employeeId: shift.employeeId, shiftDate: shift.shiftDate.toISOString(), by: user.name }), locationId: shift.locationId },
-    })
-  })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Izmena ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Izmene ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
   return ok({ deleted: true })
 }

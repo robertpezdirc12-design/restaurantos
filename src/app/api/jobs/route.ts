@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok } from '@/lib/api'
 import { jparse, jstr, nid } from '@/lib/map'
 import { jobTipPointsAvailable, jobTipPointsFor, writeJobTipPoints } from '@/lib/job-tip-points'
+import { isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * Issue #5 (P0, kommentar #2): prej requireAuth — vsak prijavljeni je videl seznam
@@ -59,14 +60,20 @@ export async function POST(req: NextRequest) {
       return ok({ error: 'Napitninske točke po vlogi čakajo DDL korak (Enterprise → Shema migracije → job-tip-points).' }, 503)
     }
   }
-  const job = await db.job.create({
-    data: {
-      id: nid(),
-      name,
-      permissions: jstr(body.permissions || []),
-      basePayRate: Number(body?.payRate) || 0,
-    },
-  })
+  let job
+  try {
+    job = await db.job.create({
+      data: {
+        id: nid(),
+        name,
+        permissions: jstr(body.permissions || []),
+        basePayRate: Number(body?.payRate) || 0,
+      },
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return ok({ error: 'Delovno mesto s tem nazivom že obstaja.' }, 409)
+    throw e
+  }
   if (hasTipPoints && rawPoints > 0) {
     const err = await writeJobTipPoints(job.id, rawPoints)
     if (err) return ok({ error: err }, 503)

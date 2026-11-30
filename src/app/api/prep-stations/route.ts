@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
   const orgGuard = await assertOrgScope(user, locId)
   if (orgGuard) return orgGuard
 
-  let type = typeof body.type === 'string' && body.type.trim() ? body.type.trim().toLowerCase() : 'kitchen'
+  const type = typeof body.type === 'string' && body.type.trim() ? body.type.trim().toLowerCase() : 'kitchen'
   if (!TYPE_RE.test(type)) return fail('Tip postaje: male črke/številke/-/_ (največ 30).')
   const rawAvg = Math.round(Number(body.avgPrepTime ?? 15))
   const avgPrepTime = Number.isFinite(rawAvg) ? Math.min(60, Math.max(1, rawAvg)) : 15

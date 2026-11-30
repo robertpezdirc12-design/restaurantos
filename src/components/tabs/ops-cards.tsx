@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { api, fmtEUR, fmtFixedSI, downloadCSV, getToken, getUser } from '@/lib/client'
 import { newOperationId } from '@/lib/offline-queue'
 import { useI18n } from '@/components/i18n'
@@ -1182,6 +1182,7 @@ export function NotificationsCard() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -1190,7 +1191,7 @@ export function NotificationsCard() {
         const res = await api<{ rules: Record<string, { mode: NotifMode; roles?: string[] }> }>('/api/notification-rules')
         if (alive) setRules(res.rules || {})
       } catch {
-        if (alive) setNotice(t('notif.loadError'))
+        if (alive) setLoadFailed(true)
       } finally {
         if (alive) setLoading(false)
       }
@@ -1199,11 +1200,11 @@ export function NotificationsCard() {
   }, [])
 
   const setMode = (event: string, mode: NotifMode) => {
-    setNotice('')
+    setNotice(''); setLoadFailed(false)
     setRules((r) => ({ ...r, [event]: { mode, roles: r[event]?.roles || [] } }))
   }
   const toggleRole = (event: string, role: string) => {
-    setNotice('')
+    setNotice(''); setLoadFailed(false)
     setRules((r) => {
       const cur = r[event] || { mode: 'roles' as NotifMode, roles: [] as string[] }
       const roles = cur.roles || []
@@ -1212,7 +1213,7 @@ export function NotificationsCard() {
   }
 
   const save = async () => {
-    setBusy(true); setNotice('')
+    setBusy(true); setNotice(''); setLoadFailed(false)
     try {
       await api('/api/notification-rules', { method: 'PUT', body: JSON.stringify({ rules }) })
       setNotice(t('notif.saved'))
@@ -1298,7 +1299,11 @@ export function NotificationsCard() {
             </table>
           </div>
         )}
-        {notice && <p className={`text-xs rounded-md px-2.5 py-1.5 ${notice.startsWith(t('notif.error')) || notice === t('notif.loadError') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{notice}</p>}
+        {(loadFailed || notice) && (
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('notif.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('notif.loadError')}
+          </p>
+        )}
         <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800 text-white" disabled={busy || loading} onClick={save}>
           {busy && <Loader2 className="w-4 h-4 animate-spin" />} {t('notif.save')}
         </Button>
@@ -2042,6 +2047,7 @@ export function UpsellCard({ menuItems, canManage }: { menuItems: UpsellMenuItem
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [editItem, setEditItem] = useState<string | null>(null)
   const [picked, setPicked] = useState<string[]>([])
   const [pickNew, setPickNew] = useState<string>(UPSELL_NONE)
@@ -2053,7 +2059,7 @@ export function UpsellCard({ menuItems, canManage }: { menuItems: UpsellMenuItem
         const res = await api<{ config: Record<string, string[]> }>('/api/kiosk-upsell')
         if (alive) setConfig(res.config || {})
       } catch {
-        if (alive) setNotice(t('upsell.loadError'))
+        if (alive) setLoadFailed(true)
       } finally {
         if (alive) setLoading(false)
       }
@@ -2066,13 +2072,13 @@ export function UpsellCard({ menuItems, canManage }: { menuItems: UpsellMenuItem
   const unconfigured = menuItems.filter((m) => !(m.id in config))
 
   const togglePick = (id: string) => {
-    setNotice('')
+    setNotice(''); setLoadFailed(false)
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= UPSELL_MAX_PICKS ? p : [...p, id]))
   }
 
   const saveEdit = async () => {
     if (!editItem) return
-    setBusy(true); setNotice('')
+    setBusy(true); setNotice(''); setLoadFailed(false)
     try {
       const next = { ...config }
       if (picked.length > 0) next[editItem] = picked
@@ -2146,7 +2152,11 @@ export function UpsellCard({ menuItems, canManage }: { menuItems: UpsellMenuItem
             )}
           </>
         )}
-        {notice && <p className={`text-xs rounded-md px-2.5 py-1.5 ${notice.startsWith(t('upsell.error')) || notice === t('upsell.loadError') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{notice}</p>}
+        {(loadFailed || notice) && (
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('upsell.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('upsell.loadError')}
+          </p>
+        )}
       </CardContent>
 
       <Dialog open={!!editItem} onOpenChange={(o) => { if (!o) setEditItem(null) }}>
@@ -2237,34 +2247,35 @@ export function DisplayPromosCard() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
 
-  const load = async () => {
-    setLoading(true); setNotice('')
+  const load = useCallback(async () => {
+    setLoading(true); setNotice(''); setLoadFailed(false)
     try {
       const res = await api<{ ads: DisplayPromoRowT[] }>('/api/display-promos')
       setAds(res.ads || [])
     } catch {
-      setNotice(t('promo.loadError'))
+      setLoadFailed(true)
     } finally { setLoading(false) }
-  }
-  useEffect(() => { void (async () => { await load() })() }, [])
+  }, [])
+  useEffect(() => { void (async () => { await load() })() }, [load])
 
   const patchRow = (id: string, patch: Partial<DisplayPromoRowT>) => {
-    setNotice('')
+    setNotice(''); setLoadFailed(false)
     setAds((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   }
   const addRow = () => {
-    setNotice('')
+    setNotice(''); setLoadFailed(false)
     if (ads.length >= PROMO_MAX) return
     setAds((rows) => [...rows, { id: `${PROMO_NEW_PREFIX}${Date.now().toString(36)}-${rows.length}`, imageUrl: '', durationSec: 15, active: true }])
   }
   const removeRow = (id: string) => {
-    setNotice('')
+    setNotice(''); setLoadFailed(false)
     setAds((rows) => rows.filter((r) => r.id !== id))
   }
 
   const save = async () => {
-    setBusy(true); setNotice('')
+    setBusy(true); setNotice(''); setLoadFailed(false)
     try {
       const badUrl = ads.some((a) => a.imageUrl.trim() !== '' && !/^https?:\/\/\S+$/i.test(a.imageUrl.trim()))
       if (badUrl) { setNotice(t('promo.invalidUrl')); return }
@@ -2368,7 +2379,11 @@ export function DisplayPromosCard() {
             </div>
           </>
         )}
-        {notice && <p className={`text-xs rounded-md px-2.5 py-1.5 ${notice.startsWith(t('promo.error')) || notice === t('promo.loadError') || notice === t('promo.invalidUrl') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{notice}</p>}
+        {(loadFailed || notice) && (
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('promo.error')) || notice === t('promo.invalidUrl') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('promo.loadError')}
+          </p>
+        )}
       </CardContent>
     </Card>
   )
