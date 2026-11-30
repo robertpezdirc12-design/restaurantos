@@ -250,9 +250,9 @@ describe('v1.272.0 Č3 — montaža izvoznih poti', () => {
 // ── Ž) REGISTRI ──
 describe('v1.272.0 Ž — registri', () => {
   test('verzija 1.272.0 (version.ts + compose + APP_VERSION vsebina)', () => {
-    expect(APP_VERSION).toBe('1.314.3')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.3'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.3')
+    expect(APP_VERSION).toBe('1.314.4')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.4'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.4')
   })
 
   test('i18n pariteta 4320/4320 nespremenjena (0 novih ključev — samo vrednosti)', () => {
@@ -274,7 +274,7 @@ describe('v1.272.0 Ž — registri', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.3-lang-toggle-w4')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.4-lang-toggle-w5')
     // v1.311.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
     // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
   })
