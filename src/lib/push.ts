@@ -1,4 +1,4 @@
-import webpush from 'web-push'
+import { generateVAPIDKeys, setVapidDetails, sendNotification } from 'web-push'
 import { db } from '@/lib/db'
 import { jparse } from '@/lib/map'
 import { fmtEUR } from '@/lib/fmt'
@@ -33,7 +33,7 @@ export async function getVapidConfig(): Promise<VapidConfig | null> {
     }
   }
   // auto-generate + persist (enkrat; race se reši z updateMany na istem markerju)
-  const keys = webpush.generateVAPIDKeys()
+  const keys = generateVAPIDKeys()
   const subject = 'mailto:info@restaurantos.app'
   const cfg: VapidConfig = { publicKey: keys.publicKey, privateKey: keys.privateKey, subject }
   const cfgJson = JSON.stringify(cfg) // Integration.config je String (JSON stringify — enako na obeh shemah)
@@ -117,7 +117,7 @@ export async function pushNotify(payload: PushPayload, target: PushTarget = {}):
   try {
     const cfg = await getVapidConfig()
     if (!cfg) return
-    webpush.setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey)
+    setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey)
     const where = buildSubscriptionWhere(target)
     if (!where) return
     const subs = await db.pushSubscription.findMany({
@@ -128,7 +128,7 @@ export async function pushNotify(payload: PushPayload, target: PushTarget = {}):
     await Promise.allSettled(
       subs.map(async (s) => {
         try {
-          await webpush.sendNotification(
+          await sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dhKey, auth: s.authKey } },
             json,
             { TTL: 120 },

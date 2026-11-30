@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * v1.312.0 — Prisma 6 → 7 (7.10.1) pin pogodba.
+ * v1.313.0 — Prisma 6 → 7 (7.10.1) pin pogodba.
  *
  * Migracija je empirično potrjena lokalno (engine cache + db push +6261
  * testov); ta test zaklene STANJE, da se ne razpusti tiho:
@@ -25,7 +25,7 @@ const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8')
 
 const pkg = JSON.parse(read('package.json')) as { dependencies: Record<string, string> }
 
-describe('v1.312.0 — Prisma 7 pin pogodba', () => {
+describe('v1.313.0 — Prisma 7 pin pogodba', () => {
   test('prisma in @prisma/client sta exact 7.10.1 (brez ^)', () => {
     expect(pkg.dependencies.prisma).toBe('7.10.1')
     expect(pkg.dependencies['@prisma/client']).toBe('7.10.1')
@@ -90,6 +90,6 @@ describe('v1.312.0 — Prisma 7 pin pogodba', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md')
-    expect(wl.slice(0, 20000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
+    expect(wl.slice(0, 20000)).toContain('Task ID: v1.313.0-14-major-dependencies')
   })
 })
