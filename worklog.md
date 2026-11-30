@@ -21,6 +21,11 @@ Task ID: v1.314.11-lang-toggle-w12
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
 
+**MERGE (v1.314.11, val 12):** PR **#185** zlit v `main` — merge commit **`d8546d5`** (2026-11-30 22:52:05Z, squash-združen z nazivom val 12). CI prilagoditve `46530966832` SUCCESS; glavni main CI `46531283143` SUCCESS (+ `46531283296` SUCCESS).
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Food-cost variance"/"Food-Cost-Varianz"/"Varianza food cost".
+**Vercel stanje po mergeu:** produkcija **še `e15898f`** (#178, val 5) — webhook za #179–#185 še ni prišel; dnevna kvota `api-deployments-free-per-day` (402) še porabljena → **NE `create_deployment` danes**; webhook lahko sprosti sam. Pospushna worklog na veji.
+**Napredek:** 12 valov zlitih (#174–#185); EN/DE/IT **1752/1752/1752** (skupaj 1477 prevedenih); preostali valovi: **bat 76**, gc 73, haccp 72, inv 71, callv 67, tc 65, hh 63… (merilo: največje skupine). Produktivni preklop na Vercel potem, ko bo webhook sproščen.
+
 ---
 
 ## Jezikovni preklopec val 11: strošek dela in kritje lcov.* (v1.314.10)
