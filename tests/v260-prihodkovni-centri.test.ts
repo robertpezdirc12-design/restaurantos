@@ -177,9 +177,9 @@ describe('v1.260.0 A2 — kartica: tabela centrov z deleži v zavihku Računi', 
 
 describe('v1.260.0 Ž — registri', () => {
   test('Ž1: verzija 1.260.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.0')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.0')
+    expect(APP_VERSION).toBe('1.314.1')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.1')
   })
 
   test('Ž2: i18n pariteta SL/HR 4121/4121 (+16 rc.*)', () => {
@@ -226,6 +226,6 @@ describe('v1.260.0 Ž — registri', () => {
 
   test('Ž5: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.0-lang-toggle')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.1-lang-toggle-w2')
   })
 })
