@@ -147,11 +147,11 @@ describe('v1.235.0 E — dokumenti (doc-truth)', () => {
 
 describe('v1.235.0 Ž — registri', () => {
   test('Ž1: verzija', () => {
-    expect(APP_VERSION).toBe('1.314.2')
+    expect(APP_VERSION).toBe('1.314.3')
   })
 
   test('Ž2: worklog vrh nosi Task ID v1.235.0 nad prejšnjim valom', () => {
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.2-lang-toggle-w3')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.3-lang-toggle-w4')
     // v1.311.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
     // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
     // vrstni red VNOSOV (glave Task ID), ne proze — omenjanje starih valov v novih vnosih sme biti (v1.297.0)
