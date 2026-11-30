@@ -271,6 +271,9 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'header.demoBadge', 'header.offline', 'header.online',
     'menu.catCount', 'menu.stationBar', 'orders.moreItems',
     'tables.elapsedMin', 'tables.guestsShort', 'tables.seats',
+    // v1.314.2 val 3: formati/kratice plačila in čakalne vrste
+    'payment.eor', 'payment.pointsOf', 'payment.seatShort',
+    'wl.leftCount', 'wl.partyN',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -346,9 +349,13 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'header.demoBadge', 'header.offline', 'header.online',
     'menu.catCount', 'menu.stationBar', 'orders.moreItems',
     'tables.guestsShort', 'tables.seats',
+    // v1.314.2 val 3 (DE ima 'T{n}' za checkShort, 'P{n}' za seatShort)
+    'payment.checkShort', 'payment.eor', 'payment.pointsOf',
+    'wl.leftCount', 'wl.partyN',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
-  const IT_SHARED_WITH_SL = new Set([...DE_SHARED_WITH_SL, 'common.saldo', 'tables.elapsedMin'])
+  // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
+  const IT_SHARED_WITH_SL = new Set([...DE_SHARED_WITH_SL, 'common.saldo', 'tables.elapsedMin', 'payment.seatShort'])
 
   // Ključi predpon gostovskih površin v SL (isti seznam kot v EN testu + lbl/web)
   function guestSurfaceKeys(dict: Record<string, string>): string[] {

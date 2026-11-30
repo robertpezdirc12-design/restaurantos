@@ -5,6 +5,30 @@
 
 ---
 
+Task ID: v1.314.2-lang-toggle-w3
+
+## Jezikovni preklopec val 3: plačilo in čakalna vrsta (v1.314.2)
+
+**Nadaljevanje strategije A** (valovi1–2 zlit s PR #174/#175). Tretji val pokriva **dve najbolj vidni preostali površini**: plačilni zaslon POS in čakalno listo.
+
+| Skupina | Ključi | Vsebina |
+|---|---|---|
+| `payment.*` | 82 | celoten POS zaključek: načini plačila, delitev (račun/sedeži/gostje), darilne kartice, terminal, napitnine, FURS, tisk |
+| `wl.*` | 72 | čakalna vrsta: prijava, obvestila (SMS), usaditev/sprostitev, statistika, prazna stanja |
+
+**Števci:** EN 517 → **671**, DE/IT 503 → **657**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po treh valovih **396 staff ključev** prevedenih; preostalih ~3830 (KDS 185, noun 148, proc 130, payr 129, crm 115, resv 108…) še vedno fallbacka na SL.
+
+**Testi:**
+- `SHARED_WITH_SL` +5 (val3): `payment.eor`, `payment.pointsOf`, `payment.seatShort`, `wl.leftCount`, `wl.partyN` (formati/kratice);
+- `DE_SHARED` +5 (val3): `payment.checkShort` (`T{n}`), `payment.eor`, `payment.pointsOf`, `wl.leftCount`, `wl.partyN` (DE nima `seatShort` enakega — `P{n}`); `IT_SHARED` + `payment.seatShort`;
+- fallback veriga ostane na `kds.all` (KDS še nepreveden);
+- `docs/RESTAURANTOS-AUDIT.md` §8 — EN števec 517 → 671 + POSODOBITEV v1.314.2;
+- **64 worklog-slice testov** sweepanih na `Task ID: v1.314.2-lang-toggle-w3`; zgodovinski `v1.314.1` komentarji (2) nespremenjeni.
+
+**Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov), `bun audit` **0/810**; happy-dom repro: EN → "Sign in", DE → "Anmelden".
+
+---
+
 Task ID: v1.314.1-lang-toggle-w2
 
 ## Jezikovni preklopec val 2: osnovni operativni zasloni (v1.314.1)
@@ -28,6 +52,8 @@ Task ID: v1.314.1-lang-toggle-w2
 - **64 worklog-slice testov** sweepanih na `Task ID: v1.314.1-lang-toggle-w2` (63 + v3120); zgodovinski `v1.314.0` komentarji (3) nespremenjeni.
 
 **Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov), `bun audit` **0/810**; happy-dom repro: EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.1):** PR **#175** zlit → merge commit **`da6f57c`** (2026-11-30T18:53:55Z) → main CI **`46489317777` SUCCESS** → Vercel prod deployment **`8175295368` success** — **produkcija = `da6f57c`** (val 2 aktivni na Vercelu: naročila/mize/statusi/glava/meni v EN/DE/IT). PR CI zelen v prvi izvedbi (lekcija `@ts-nocheck` iz vala 1 deluje).
 
 ---
 

@@ -187,14 +187,14 @@ describe('v1.275.0 Č2 — negativni kontroli (nevdni ostanejo ravninski)', () =
 
 describe('v1.275.0 Ž — registri', () => {
   test('verzija 1.275.0 (version.ts + compose + APP_VERSION vsebina)', () => {
-    expect(APP_VERSION).toBe('1.314.1')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.1'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.1')
+    expect(APP_VERSION).toBe('1.314.2')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.2'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.2')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.1-lang-toggle-w2')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.2-lang-toggle-w3')
   })
 
   test('AUDIT doc-truth: POSODOBITEV (v1.275.0, diakritike III — payroll izvoz)', () => {

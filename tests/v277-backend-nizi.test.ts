@@ -298,14 +298,14 @@ describe('v1.277.0 Č3 — negativni sken api/ + poštene izjeme', () => {
 
 describe('v1.277.0 Ž — registri', () => {
   test('Ž1: verzija 1.277.0 (version.ts + compose + APP_VERSION)', () => {
-    expect(APP_VERSION).toBe('1.314.1')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.1'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.1')
+    expect(APP_VERSION).toBe('1.314.2')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.2'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.2')
   })
 
   test('Ž2: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.1-lang-toggle-w2')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.2-lang-toggle-w3')
   })
 
   test('Ž3: AUDIT doc-truth: POSODOBITEV (v1.277.0) + zgodovinska veriga (v1.276 pin ostaja)', () => {
