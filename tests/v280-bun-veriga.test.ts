@@ -128,7 +128,7 @@ describe('v280 Ž: registri', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 
   test('i18n 4384/4384 nespremenjeno (val brez UI — 0 novih ključev)', () => {

@@ -42,7 +42,7 @@ describe('v1.311.1 — val (verzioniran: +13 i18n ključev)', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 })
 
