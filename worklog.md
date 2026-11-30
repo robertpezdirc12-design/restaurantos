@@ -14,6 +14,10 @@ Work Log:
 - **nodemailer@10.6.2** (`npm install --no-package-lock` + `bun install --lockfile-only` → lock855 paketov): uporaba v `src/lib/daily-email.ts` (tip `SendMailOptions`) in `src/lib/reminders.ts` (default `nodemailer` + `Transporter`) — patch brez API sprememb; tsc0 takoj.
 - **Sweep**:113 datotek1.313.0 →1.313.1 (brez worklog zgodovine/package-lock).
 - **Verifikacija**: **suite 6309 pass / 0 fail** (1 prehodni flake — ponovni tečaj zelen), tsc0, lint0 (2 stara warninga), build0, check-secrets OK, check-schema-drift OK (142 modelov).
+- MERGE: **PR #171 ZLIT** (`4f9c110`,2026-11-30T15:22:29Z, --merge po lastnikovem glasu). PR CI =6/6 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel Preview, cubic).
+- MAIN CI: run `46449577896` SUCCESS (4m16s) — vsi3 jobi; samo KNOWN drifti.
+- VERCEL PROD: deployment `8170048909` (Production) → "Deployment has completed" / success (15:23:46Z).
+- **STANJE DEPENDENCYJEV KONČANO**: `npm outdated` = samo2 namenoma preskočena (prisma8.0.0-rc.36 = RC; typescript7 = typescript-eslint peer <6.1.0). Standing loop prazen — preostanek workloga = lastniško (B-razred: ghp_2Di4 revoke,4 DDL kliki, Buildkite, VERCEL_TOKEN_B64, OSS-11 znamka) + izločeno (chat-prevod, offline pay) + čaka odobritev (OSS-4, OSS-7 WhatsApp).
 
 Task ID: v1.313.0-14-major-dependencies
 Agent: glavni agent (Arena)
