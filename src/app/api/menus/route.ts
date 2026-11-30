@@ -197,7 +197,8 @@ export async function POST(req: NextRequest) {
     }
     return created
   })
+  const storedStationIds = hasMenuItemStationTable ? extraStationIds : []
   // 33-c (audit §6): kreiranje artikla menija je zdaj revidirano (prej brez revizije)
-  await writeAudit(db, { userId: user.sub, action: 'MENU_ITEM_CREATE', entityType: 'MenuItem', entityId: item.id, details: jstr({ name: item.name, price: Number(item.price), vatRate: Number(item.vatRate), categoryId, prepStationId, stationIds: extraStationIds }), locationId: cat.Menu?.locationId ?? locId })
-  return ok({ item: mapMenuItem(item), prepStationId, stationIds: hasMenuItemStationTable ? extraStationIds : [] }, 201)
+  await writeAudit(db, { userId: user.sub, action: 'MENU_ITEM_CREATE', entityType: 'MenuItem', entityId: item.id, details: jstr({ name: item.name, price: Number(item.price), vatRate: Number(item.vatRate), categoryId, prepStationId, stationIds: storedStationIds }), locationId: cat.Menu?.locationId ?? locId })
+  return ok({ item: mapMenuItem(item), prepStationId, stationIds: storedStationIds }, 201)
 }

@@ -99,7 +99,8 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
       const res = await fetch(url, { cache: 'no-store' })
       const data = await res.json().catch(() => null)
       if (!res.ok || !data) {
-        if (!date) { setPageErr(data?.error, 'resv.public.notFound'); setState(null) }
+        setPageErr(data?.error, date ? 'guest.error.unreachableRetry' : 'resv.public.notFound')
+        setState(null)
         return
       }
       const s = data as SlotsState
@@ -111,9 +112,10 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
       // zdaj v nadaljevanju po await, z istim rezultatom ob vsaki spremembi politike)
       setParty((p) => Math.min(Math.max(p, s.policy.minParty), s.policy.maxParty))
     } catch {
-      // omrežna napaka pri PREKLOPU dneva ne uniči že naložene plošče —
-      // samo začetna nalagalna napaka postavi state null → error ekran
+      // omrežna napaka pri PREKLOPU dneva ne uniči že naložene plošče, a obnovi
+      // datumski kazalec na prikazano ploščo; začetna napaka pokaže error ekran
       if (!date && !state) setPageErrKey('guest.error.unreachableRetry')
+      else if (date && state) setDateKey(state.date)
     } finally {
       setLoading(false)
     }

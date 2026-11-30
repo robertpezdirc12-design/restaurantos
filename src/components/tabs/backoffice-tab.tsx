@@ -560,8 +560,8 @@ function AutoAcceptCard() {
           </>
         )}
         {(loadFailed || notice) && (
-          <p className={`text-xs rounded-md px-2.5 py-1.5 ${loadFailed || notice.startsWith(t('notif.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-            {loadFailed ? t('notif.loadError') : notice}
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('notif.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('notif.loadError')}
           </p>
         )}
       </CardContent>

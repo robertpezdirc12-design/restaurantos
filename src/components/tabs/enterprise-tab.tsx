@@ -185,15 +185,17 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
     [orgs],
   )
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     try {
       const d = await api<{ config: Record<string, { accent?: string; logoUrl?: string }>; logos?: Record<string, LogoMeta> }>('/api/brand-themes')
       setServerCfg(d.config ?? {}); setLogos(d.logos ?? {}); setHidden(false)
+      return true
     } catch (e) {
       // 403 (brez organizacijske verige) → tiho skrij; infra napaka → prikaži
       const msg = (e as Error).message
       if (msg.includes('Dostop zavrnjen') || msg.includes('unauthorized') || msg.includes('organizacijsko drevo')) setHidden(true)
       else toast({ title: msg, variant: 'destructive' })
+      return false
     }
   }, [])
   useEffect(() => { void (async () => { await load() })() }, [load])
@@ -263,9 +265,8 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
         config[b.id] = logo ? { accent, logoUrl: logo } : { accent }
       }
       await api('/api/brand-themes', { method: 'PUT', body: JSON.stringify({ config }) })
-      setDrafts({})
       toast({ title: t('ent.themeSaved') })
-      await load()
+      if (await load()) setDrafts({})
     } catch (e) {
       toast({ title: (e as Error).message, variant: 'destructive' })
     } finally { setBusy(false) }

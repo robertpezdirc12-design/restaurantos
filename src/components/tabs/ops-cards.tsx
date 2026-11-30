@@ -1300,8 +1300,8 @@ export function NotificationsCard() {
           </div>
         )}
         {(loadFailed || notice) && (
-          <p className={`text-xs rounded-md px-2.5 py-1.5 ${loadFailed || notice.startsWith(t('notif.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-            {loadFailed ? t('notif.loadError') : notice}
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('notif.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('notif.loadError')}
           </p>
         )}
         <Button size="sm" className="bg-emerald-700 hover:bg-emerald-800 text-white" disabled={busy || loading} onClick={save}>
@@ -2153,8 +2153,8 @@ export function UpsellCard({ menuItems, canManage }: { menuItems: UpsellMenuItem
           </>
         )}
         {(loadFailed || notice) && (
-          <p className={`text-xs rounded-md px-2.5 py-1.5 ${loadFailed || notice.startsWith(t('upsell.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-            {loadFailed ? t('upsell.loadError') : notice}
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('upsell.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('upsell.loadError')}
           </p>
         )}
       </CardContent>
@@ -2380,8 +2380,8 @@ export function DisplayPromosCard() {
           </>
         )}
         {(loadFailed || notice) && (
-          <p className={`text-xs rounded-md px-2.5 py-1.5 ${loadFailed || notice.startsWith(t('promo.error')) || notice === t('promo.invalidUrl') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-            {loadFailed ? t('promo.loadError') : notice}
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('promo.error')) || notice === t('promo.invalidUrl') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('promo.loadError')}
           </p>
         )}
       </CardContent>

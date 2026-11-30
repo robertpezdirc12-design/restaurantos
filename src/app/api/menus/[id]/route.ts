@@ -93,6 +93,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } catch (e) {
     if (isNotFoundError(e)) return fail('Artikel ne obstaja.', 404)
     if (isUniqueConstraintError(e)) return fail('Artikel s tem imenom že obstaja.', 409)
+    if (isForeignKeyError(e)) return fail('Povezan zapis ne obstaja več — osvežite stran.', 409)
     throw e
   }
   // 33-c (audit §6): urejanje artikla menija je zdaj revidirano (prej brez revizije)

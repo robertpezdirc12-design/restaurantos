@@ -167,9 +167,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   try {
     await db.$transaction(async (tx) => {
+      // zaklepni vrstni red OrderItem -> Course (enako kot fireOrderCore v order-fire.ts)
+      await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
       const claimed = await tx.course.updateMany({ where: { id: courseId, orderId: id, status: 'pending' }, data: { status: 'deleting' } })
       if (claimed.count === 0) throw new Error('COURSE_NOT_PENDING')
-      await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
       await tx.course.delete({ where: { id: courseId } })
     })
   } catch (e) {

@@ -79,9 +79,10 @@ function DisplayInner() {
 
   /**
    * Vrne true ob uspešnem odgovoru strežnika, false ob odpovedi.
-   * Kot odpoved povezave štejeta SAMO padec omrežja (catch) in 5xx —
-   * poslovne napake (4xx, npr. neregistrirana naprava) pokažejo sporočilo
-   * in NE sprožijo zastarelega indikatorja.
+   * Kot odpoved povezave štejejo padec omrežja (catch), 5xx in 2xx z
+   * neveljavnim/pokvarjenim JSON telesom — poslovne napake (4xx, npr.
+   * neregistrirana naprava) pokažejo sporočilo in NE sprožijo zastarelega
+   * indikatorja.
    */
   const refresh = useCallback(async (tok: string): Promise<boolean> => {
     try {
