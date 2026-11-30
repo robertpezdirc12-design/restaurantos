@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.4-lang-toggle-w5
+Task ID: v1.314.5-lang-toggle-w6
+
+## Jezikovni preklopec val 6: nabavni tok proc.* (v1.314.5)
+
+**Nadaljevanje strategije A** (valovi 1–5 zlit s PR #174–#178). Šesti val pokriva **vseh 130 preostalih `proc.*` ključev** — celoten nabavni tok: dobavitelji (kontakt/IBAN/pogoji), naročila (osnutek → oddaja → odobritev → preklic), vrstice z validacijami, prevzemi z OCR dobavnic (sken EAN), statusi, zgodovina nabavnih cen, sporočila.
+
+**Števci:** EN/DE/IT 1004 → **1134/1134/1134**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po šestih valovih **859 staff ključev** prevedenih; preostalih ~3520 (payr 129, crm 115, resv 108, trf 96…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback veriga premaknjena z `proc.desc` — **proc preveden** → naslednji val (payr/crm/resv) potrebuje nov nepreveden fallback ključ (npr. `payr.*`);
+- SHARED/DE/IT seti +`proc.linesCount`/`proc.receiptMany`/`proc.iban` (formati/izposojenke), DE +`proc.contact`/`proc.article` (Kontakt/Artikel = SL);
+- doc §8 EN števec 1004 → **1134**;
+- sweep `1.314.4` → **`1.314.5`** + Task ID `v1.314.5-lang-toggle-w6` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 5: množinske oblike noun.* (v1.314.4)
 
@@ -19,7 +35,9 @@ Task ID: v1.314.4-lang-toggle-w5
 - doc §8 EN števec 856 → **1004**;
 - sweep `1.314.3` → **`1.314.4`** + Task ID `v1.314.4-lang-toggle-w5` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.4, val 5):** PR **#178** zlit → merge commit **`e15898f`** (2026-11-30T20:33:13Z) → main CI **`46507353203` SUCCESS** → **Vercel production `dpl_9Y17vbhDUjK1kGLAucPVvJRFxyXs` = `e15898f`, READY, PROMOTED** (webhook samodejen, ~75 s — **Git integration spet deluje**; #176/#177 zamuda končana).
 
 ---
 
