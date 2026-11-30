@@ -90,12 +90,21 @@ describe('i18n — t() in normalizacija', () => {
     expect(t('en', 'nep obstojeci.kljuc')).toBe('nep obstojeci.kljuc')
   })
 
-  test('EN je DELNI slovar (P1-5): dashboard ključ v EN → SL vrednost (nikoli mešano)', () => {
-    // EN pokriva SAMO guest./pay. — vsak drug ključ pade na izvorno SL besedilo,
-    // zato dashboard/osebje ostane dosledno slovensko tudi če je shranjen 'en'.
-    expect(t('en', 'common.save')).toBe(t('sl', 'common.save'))
-    expect(t('en', 'login.title')).toBe(t('sl', 'login.title'))
-    // gostovski ključ pa je v EN resnično preveden
+  test('EN je DELNI slovar: prevedene staff skupine + SL fallback za ostalo (nikoli mešano)', () => {
+    // v1.314.0 (strategija »postopno prevesti«): prijava + navigacija + dashboard
+    // KPI + gumbi so prevedeni v EN/DE/IT (klik jezika = vidna sprememba tudi na
+    // staff straneh). Preostali staff ključi (~4200) še vedno padajo na izvorno
+    // SL besedilo — delna pokritost je varna, nikoli mešana znotraj enega ključa.
+    expect(t('en', 'common.save')).toBe('Save')
+    expect(t('en', 'login.title')).toBe('Sign in')
+    expect(t('en', 'tabs.mize')).toBe('Tables')
+    expect(t('en', 'dash.h1')).toBe('Dashboard — RestaurantOS')
+    expect(t('de', 'login.title')).toBe('Anmelden')
+    expect(t('it', 'login.title')).toBe('Accedi')
+    // ključ izven prevedenih skupin še vedno pade na SL (delni slovar ohranjen)
+    expect(t('en', 'orders.none')).toBe(t('sl', 'orders.none'))
+    expect(t('de', 'orders.none')).toBe(t('sl', 'orders.none'))
+    // gostovski ključ je v EN resnično preveden
     expect(t('en', 'pay.title')).toBe('Bill payment')
     expect(t('en', 'guest.menu.selfOrder')).toBe('Self-service ordering')
   })

@@ -244,9 +244,9 @@ describe('v1.264.0 Č2 — API reorder veja + DDL + montaža', () => {
 
 describe('v1.264.0 Ž — registri', () => {
   test('Ž1: verzija 1.264.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.313.1')
-    expect(read('src/lib/version.ts')).toContain("'1.313.1'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.1')
+    expect(APP_VERSION).toBe('1.314.0')
+    expect(read('src/lib/version.ts')).toContain("'1.314.0'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.0')
   })
 
   test('Ž2: i18n pariteta SL/HR 4133/4133 (+8 ključev vala)', () => {
@@ -288,6 +288,6 @@ describe('v1.264.0 Ž — registri', () => {
 
   test('Ž6: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.0-lang-toggle')
   })
 })

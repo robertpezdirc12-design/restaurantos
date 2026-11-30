@@ -5,6 +5,39 @@
 
 ---
 
+Task ID: v1.314.0-lang-toggle
+
+## Jezikovni preklopec: EN/DE/IT na staff straneh (v1.314.0)
+
+**Uporabnikova najdba (Vercel produkcija, računalnik):** »na vercelu kliknam spremeni jezik v hrvaški ali nemški in tako naprej ne deluje« — simptom = **nič se ne spremeni**.
+
+**Diagnoza (dokazano, ne ugibanje):**
+1. Produkcija NI zastarel deploy (Vercel `dpl_FPTJbVLTUyEoa4PHakk1xuT5ruNk` = `f2436eb` = zadnji commit, PROMOTED).
+2. Koda preklopa JE delujoča — repro z happy-dom + React19 (`scripts/lang-toggle-repro.tsx`): klik → `locale` + `localStorage 'restaurantos.locale'` + `aria-pressed` + `documentElement.lang` se spremenijo; `I18nProvider`/`GuestI18nProvider` pravilno postavljeni (toggle znotraj).
+3. **Vzrok = slovarji:** EN/DE/IT so bili **namenoma gostovski** (275/261 ključev — samo `guest.*`/`pay.*`/`resv.public.*`/`lbl.public.*`/`web.store.*`). Na prijavi in dashboardu je **4381–4384 od 4384 staff ključev manjkalo** → `t()` fallback na SL → **klik EN/DE/IT = nič vidnega**. HR je poln (84 % ključev različnih od SL), a na prijavi izgleda enak, ker so ključne besede **istovetne** ("Prijava"="Prijava", "E-pošta"="E-pošta", "PIN"="PIN" — hrvaško in slovensko sta si pri teh enaki).
+
+**Popravek — strategija A (uporabnik izbral »postopno prevesti«):** v EN/DE/IT slovarje dodanih **121 staff ključev**:
+- `login.*` (34) — cela prijava: naslov, gumbi, MFA toka, aktivacija naprave, napake;
+- `tabs.*` (42) — glavna navigacija dashboarda;
+- `common.*` (21) — gumbi (Shrani/Prekliči/…);
+- `dash.*` (16) — KPI kartice;
+- `nav.*` (8) — predal navigacije z iskanjem.
+
+Števci: **EN 275 → 396, DE 261 → 382, IT 261 → 382**; SL/HR nespremenjena (**4384/4384 pariteta**). Preostalih ~4200 staff ključev še vedno fallbacka na SL — **namenoma** (sledi v sledečih valovih; delna pokritost je varna, nikoli mešana znotraj enega ključa).
+
+**Dokaz delovanja (happy-dom repro):** klik EN → `login.title` "Prijava" → **"Sign in"**; DE → **"Anmelden"**; IT → **"Accedi"**; HR → "Prijava" (pravilno — ista beseda) + `login.deviceAnother` → "Aktiviraj još jedan uređaj" itd.
+
+**Testi posodobljeni (staro vedenje je bilo zaklenjeno):**
+- `tests/i18n.test.ts` — test »EN je DELNI slovar« zdaj zahteva prevedene skupine (`Save`/`Sign in`/`Tables`/`Anmelden`/`Accedi`) in fallback na `orders.none` (izven prevedenih skupin);
+- `tests/i18n-guest.test.ts` — `SHARED_WITH_SL`/`DE_SHARED_WITH_SL`/`IT_SHARED_WITH_SL` razširjeni s **zakonito enakimi** vrednostmi (brand `RestaurantOS`, `PIN`, `HACCP`, formati `{n} {w} · {sum}`, znak `—`, IT `saldo`); »fallback veriga« preusmerjena z `common.save` (zdaj preveden) na `orders.none`;
+- `docs/RESTAURANTOS-AUDIT.md` §8 — EN števec 275 → 396 + POSODOBITEV v1.314.0;
+- **64 worklog-slice testov** sweepanih na `Task ID: v1.314.0-lang-toggle` (63 + v3120);
+- zgodovinske reference (dependency-advisories ×4, v3120 Prisma-pin ×2, SECURITY-BOUNDARY) **nespremenjene** — dogodek se je zgodil v v1.313.1.
+
+**Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov). Repro skripta `scripts/lang-toggle-repro.tsx` ostane v repo (happy-dom `--no-save`, ni v package.json).
+
+---
+
 Task ID: v1.313.1-nodemailer-patch
 Agent: glavni agent (Arena)
 Task: **v1.313.1 — nodemailer10.6.1→10.6.2 (patch)** — edina preostala nadgradnja iz `npm outdated` po valu14 majors (prisma8-rc in typescript7 = namenoma preskočena z utemeljitvijo).
@@ -19,6 +52,7 @@ Work Log:
 - MERGE: **PR #171 ZLIT** (`4f9c110`,2026-11-30T15:22:29Z, --merge po lastnikovem glasu). PR CI =6/6 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel Preview, cubic).
 - MERGE2: **PR #172 ZLIT** (`62a80ac`,2026-11-30T16:00:03Z) — worklog okno + lint disable. PR CI =6/6 SUCCESS; MAIN CI run `46456759958` SUCCESS (3m36s); VERCEL PROD deployment `8171027987` → "Deployment has completed" / success (16:01:30Z).
 - **BUN AUDIT →0 (š3→0)**: (1) **zod4.3.5→4.6.7** (direct, GHSA-mrhx-c7xc-m3w5 high); (2) **effect3.20.0→3.22.5** override (transitive prisma, GHSA-7589-6fvf-x4pw high ReDoS); (3) **minimatch10.2.6** (typescript-eslint8.72→**8.74.0** override, rabi `minimatch@^11.0.1` fixed; GHSA-g3hv-75wg-m249 moderate). Doc: nova "Zaprto v v1.313.1" sekcija. Verifikacija: suite6309/0, tsc0, lint0, build0, secrets/drift OK, `bun audit` = **No vulnerabilities (810 paketov)**. Med potjo: npm install spet regeneriral postgres client → ponoven `prisma generate --schema schema.sqlite.prisma`.
+- MERGE3: **PR #173 ZLIT** (`f2436eb`,2026-11-30T16:38:02Z) — bun audit3→0. PR CI =6/6 SUCCESS; MAIN CI run `46464150025` SUCCESS (3m56s); VERCEL PROD deployment `8172010025` → "Deployment has completed" / success (16:39:04Z).
 - MAIN CI: run `46449577896` SUCCESS (4m16s) — vsi3 jobi; samo KNOWN drifti.
 - VERCEL PROD: deployment `8170048909` (Production) → "Deployment has completed" / success (15:23:46Z).
 - **STANJE DEPENDENCYJEV KONČANO**: `npm outdated` = samo2 namenoma preskočena (prisma8.0.0-rc.36 = RC; typescript7 = typescript-eslint peer <6.1.0). Standing loop prazen — preostanek workloga = lastniško (B-razred: ghp_2Di4 revoke,4 DDL kliki, Buildkite, VERCEL_TOKEN_B64, OSS-11 znamka) + izločeno (chat-prevod, offline pay) + čaka odobritev (OSS-4, OSS-7 WhatsApp).
