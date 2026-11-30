@@ -21,6 +21,12 @@ Task ID: v1.314.12-lang-toggle-w13
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
 
+**MERGE (v1.314.12, val 13):** PR **#186** zlit v `main` — merge commit **`65a3a58`** (2026-11-30 23:28:06Z). CI prilagoditve `46535637991` SUCCESS; glavni main CI `46536877837` SUCCESS (+ `46536878094` SUCCESS).
+**Časovni popravki v tem valu (prehod UTC/Ljubljana meje 2026-12-01):** `furs-post.test.ts` — pričakovana številka računa prek `localYearMonth(new Date(), 'Europe/Ljubljana')` (API uporablja lokalni koledar lokacije, default `Europe/Ljubljana`); `issue22-payroll.test.ts` B3 — „prihodnost" primer dinamičen (`now+5d` / `now−10d`) namesto hardkodiranega `2026-12-01` (ob prehodu meje je padel v 201). Oba sta bila časovno odvisna in sta se prvič razkrila ob polnoči lokalno.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Lots / expiry"/"Chargen / Verfallsdatum"/"Lotti / scadenza".
+**Vercel stanje po mergeu:** produkcija **še `e15898f`** (#178, val 5) — webhook za #179–#186 še ni prišel; kvota `api-deployments-free-per-day` (402) še porabljena danes (2026-11-30) → **NE `create_deployment` danes**; jutri (2026-12-01) se kvota sprosti. Pospushna worklog na veji.
+**Napredek:** 13 valov zlitih (#174–#186); EN/DE/IT **1828/1828/1828** (skupaj 1553 prevedenih); preostali valovi: **gc 73**, haccp 72, inv 71, callv 67, tc 65, hh 63… (merilo: največje skupine). Produktivni preklop na Vercel potem, ko bo webhook sproščen (ali jutri ročno `create_deployment`).
+
 ---
 
 ## Jezikovni preklopec val 12: food-cost varianca fc.* (v1.314.11)
