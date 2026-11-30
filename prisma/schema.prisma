@@ -1961,12 +1961,12 @@ model Order {
   idempotencyKey                         String?            @unique
   // Issue #3: izvor naročila (pos | qr | kiosk) — isti kanonični Order pipeline
   orderSource                            String             @default("pos")
-  // GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): prvi stik oglaševalske
-  // kampanje, ki je pripeljala spletno naročilo (web-portal /s). JSON niz —
-  // {source, medium, campaign, content?}, sanitizirano strežniško (max64 znakov
-  // na polje). NULL/prazen object = brez atribucije. Aditivni DDL (admin ruta
-  // /api/admin/migrate-utm, idempotenten ADD COLUMN IF NOT EXISTS).
-  utmJson                               String             @default("{}")
+  // GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): stolpec za UTM sledenje je
+  // MIRROR-ONLY do produkcijskega DDL klika (/api/admin/migrate-utm →
+  // schema-migrations gapwave-utm) — P2022 disciplina: glavna shema stolpca
+  // NIMA, sicer vsak Prisma Order query brez izrecnega `select` izbere
+  // neobstoječ stolpec in v živi produkciji pade s P2022/42703. Dostop
+  // izključno raw SQL v try/catch (web-portal, reports/sources).
   Check                                  Check[]
   Course                                 Course[]
   KotDocument                            KotDocument[]

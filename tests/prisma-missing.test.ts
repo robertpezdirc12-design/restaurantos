@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { isMissingSchemaError } from '../src/lib/prisma-missing'
 import { haccpPlansAvailable, resetHaccpPlansProbe } from '../src/lib/haccp-plans'
 import { expenseCategoriesAvailable, resetExpenseCategoriesProbe } from '../src/lib/expenses-categories'
+import { kdsTicketSequenceAvailable, resetKdsTicketSequenceProbe } from '../src/lib/kds-ticket-sequence'
+import { kdsExpoFireAvailable, resetKdsExpoFireProbe } from '../src/lib/kds-expo-fire'
 import { db } from '../src/lib/db'
 
 /**
@@ -33,6 +35,24 @@ function p2010(dbCode: string, message: string): Error {
   )
 }
 
+/** Prisma 7 DriverAdapterError podobnost (P2010 "Raw query failed" z meta.driverAdapterError.cause). */
+function p2010DriverAdapter(opts: { kind: string; originalCode: string; originalMessage: string }): Error {
+  return Object.assign(
+    new Error(
+      `Invalid \`prisma.$queryRawUnsafe()\` invocation:\n\n\nRaw query failed. Code: \`${opts.originalCode}\`. Message: \`${opts.originalMessage}\``,
+    ),
+    {
+      code: 'P2010',
+      meta: {
+        driverAdapterError: {
+          name: 'DriverAdapterError',
+          cause: opts,
+        },
+      },
+    },
+  )
+}
+
 function pCode(code: string): Error {
   return Object.assign(new Error(`prisma ${code}`), { code })
 }
@@ -46,6 +66,45 @@ describe('prisma-missing: isMissingSchemaError (enotsko)', () => {
   test('raw plast Postgres: P2010 + meta 42P01/42703 → manjka (produkcija: stroski pre-check 42703)', () => {
     expect(isMissingSchemaError(p2010('42P01', 'relation "PayLink" does not exist'))).toBe(true)
     expect(isMissingSchemaError(p2010('42703', 'column "category" does not exist'))).toBe(true)
+  })
+
+  test('Prisma 7 driver adapterji (@prisma/adapter-pg / libsql): P2010 + meta.driverAdapterError.cause → manjka', () => {
+    expect(
+      isMissingSchemaError(
+        p2010DriverAdapter({
+          kind: 'TableDoesNotExist',
+          originalCode: '42P01',
+          originalMessage: 'relation "HaccpPlan" does not exist',
+        }),
+      ),
+    ).toBe(true)
+    expect(
+      isMissingSchemaError(
+        p2010DriverAdapter({
+          kind: 'ColumnNotFound',
+          originalCode: '42703',
+          originalMessage: 'column "ticketSequence" does not exist',
+        }),
+      ),
+    ).toBe(true)
+    expect(
+      isMissingSchemaError(
+        p2010DriverAdapter({
+          kind: 'sqlite',
+          originalCode: '1',
+          originalMessage: 'SQLITE_ERROR: no such column: ticketSequence',
+        }),
+      ),
+    ).toBe(true)
+    // Serializiran P2010 brez meta polj, a s PG sporocilom manjkajocega stolpca
+    expect(
+      isMissingSchemaError(
+        Object.assign(
+          new Error('Raw query failed. Code: `42703`. Message: `column "kdsExpoFireEnabled" does not exist`'),
+          { code: 'P2010' },
+        ),
+      ),
+    ).toBe(true)
   })
 
   test('raw plast SQLite: P2010 + "no such table/column" → manjka (dev: empirično izmerjeno)', () => {
@@ -68,6 +127,11 @@ describe('prisma-missing: isMissingSchemaError (enotsko)', () => {
 
   test('infra/sintaksne napake NISO "manjka" (brez maskiranja resnice)', () => {
     expect(isMissingSchemaError(p2010('42601', 'syntax error at or near "FROM"'))).toBe(false)
+    expect(
+      isMissingSchemaError(
+        p2010DriverAdapter({ kind: 'postgres', originalCode: '42601', originalMessage: 'syntax error at end of input' }),
+      ),
+    ).toBe(false)
     expect(isMissingSchemaError(pCode('P1001'))).toBe(false)
     expect(isMissingSchemaError(new Error('navadna napaka'))).toBe(false)
     expect(isMissingSchemaError(null)).toBe(false)
@@ -128,6 +192,40 @@ describe('prisma-missing: capability probi prek raw plasti', () => {
       resetExpenseCategoriesProbe()
     }
     expect(await expenseCategoriesAvailable()).toBe(true)
+  })
+
+  test('KDS probi pod Prisma 7 DriverAdapterError (42703): vrneta false namesto 500 na /api/kitchen', async () => {
+    resetKdsTicketSequenceProbe()
+    stubRaw({
+      needle: 'SELECT "ticketSequence" FROM "Order"',
+      err: p2010DriverAdapter({
+        kind: 'ColumnNotFound',
+        originalCode: '42703',
+        originalMessage: 'column "ticketSequence" does not exist',
+      }),
+    })
+    try {
+      expect(await kdsTicketSequenceAvailable()).toBe(false)
+    } finally {
+      restoreRaw()
+      resetKdsTicketSequenceProbe()
+    }
+
+    resetKdsExpoFireProbe()
+    stubRaw({
+      needle: 'SELECT "kdsExpoFireEnabled" FROM "Location"',
+      err: p2010DriverAdapter({
+        kind: 'ColumnNotFound',
+        originalCode: '42703',
+        originalMessage: 'column "kdsExpoFireEnabled" does not exist',
+      }),
+    })
+    try {
+      expect(await kdsExpoFireAvailable()).toBe(false)
+    } finally {
+      restoreRaw()
+      resetKdsExpoFireProbe()
+    }
   })
 
   test('infra napaka (P1001) NE degenerira probe → true (resnico pokaže dejanska poizvedba)', async () => {

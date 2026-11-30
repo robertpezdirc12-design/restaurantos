@@ -3,7 +3,7 @@ import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
-import { resolveDatabaseUrl } from '../src/lib/db'
+import { resolveDatabaseUrl, createDb, PG_BUILD_PLACEHOLDER } from '../src/lib/db'
 import { resolveSqliteUrl } from '../src/lib/prisma-adapter'
 import {
   LOT_GOVERNANCE_COLUMNS,
@@ -127,6 +127,53 @@ describe('v1.312.0 — Prisma 7 pin pogodba', () => {
     expect(
       resolveDatabaseUrl({ NODE_ENV: 'production', DATABASE_URL: 'postgresql://neon/db' } as NodeJS.ProcessEnv),
     ).toBe('postgresql://neon/db')
+  })
+
+  test('createDb v phase-production-build brez DATABASE_URL poskusi Postgres placeholder pred SQLite fallbackom (visual-smoke fix)', () => {
+    const buildEnv = { NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' } as NodeJS.ProcessEnv
+
+    // 1. Postgres-generiran klient: sprejme postgresql:// placeholder brez poskusa SQLite fallbacka
+    const pgTried: string[] = []
+    const pgPick = createDb(buildEnv, (u) => {
+      pgTried.push(u)
+      return { tag: u } as never
+    })
+    expect(pgTried).toEqual([PG_BUILD_PLACEHOLDER])
+    expect(pgPick.adapterUrl).toBe(PG_BUILD_PLACEHOLDER)
+
+    // 2. SQLite-generiran klient: zavrne postgresql:// in varno pade nazaj na file:./db/dev.db
+    const sqliteTried: string[] = []
+    const sqlitePick = createDb(buildEnv, (u) => {
+      sqliteTried.push(u)
+      if (u.startsWith('postgresql://')) throw new Error('adapter mismatch')
+      return { tag: u } as never
+    })
+    expect(sqliteTried).toEqual([PG_BUILD_PLACEHOLDER, 'file:./db/dev.db'])
+    expect(sqlitePick.adapterUrl).toBe('file:./db/dev.db')
+
+    // 3. Eksplicitni lokalni build (RESTAURANTOS_LOCAL=1): preskoci Postgres placeholder
+    const localTried: string[] = []
+    const localPick = createDb({ ...buildEnv, RESTAURANTOS_LOCAL: '1' } as NodeJS.ProcessEnv, (u) => {
+      localTried.push(u)
+      return { tag: u } as never
+    })
+    expect(localTried).toEqual(['file:./db/dev.db'])
+    expect(localPick.adapterUrl).toBe('file:./db/dev.db')
+
+    // 4. Empirični zagon modula v čistem podprocesu pod phase-production-build brez DATABASE_URL
+    const r = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        "delete process.env.DATABASE_URL; delete process.env.RESTAURANTOS_LOCAL; import('./src/lib/db.ts').then(m => { if (!m.db) process.exit(2); })",
+      ],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' },
+      },
+    )
+    expect(r.status).toBe(0)
   })
 
   test('prisma-adapter resolveSqliteUrl ohrani CWD pot in reši legacy prisma/ bazo samo če CWD še ne obstaja', () => {

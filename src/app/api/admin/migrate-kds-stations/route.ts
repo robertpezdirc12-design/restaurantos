@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
 
 /**
  * Issue #14 (P1/P2, v1.112.0) — KDS poimenovane postaje: DDL korak.
@@ -105,14 +106,7 @@ async function columnExists(table: string, column: string): Promise<boolean> {
     await db.$queryRawUnsafe(`SELECT "${column}" FROM "${table}" LIMIT 1`)
     return true
   } catch (e) {
-    const err = (e ?? {}) as { code?: string; meta?: { code?: string; message?: string }; message?: string }
-    if (err.code === 'P2021' || err.code === 'P2022') return false
-    if (err.code === 'P2010') {
-      const dbCode = String(err.meta?.code ?? '')
-      if (dbCode === '42P01' || dbCode === '42703') return false
-      const msg = String(err.meta?.message ?? err.message ?? '')
-      if (/no such (table|column)/i.test(msg)) return false
-    }
+    if (isMissingSchemaError(e)) return false
     throw e
   }
 }
