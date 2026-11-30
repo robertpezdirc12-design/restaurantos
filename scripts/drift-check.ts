@@ -686,15 +686,23 @@ export function isCrmCampaignsStatement(stmt: string): boolean {
   return /^(CREATE\s+TABLE|CREATE\s+(UNIQUE\s+)?INDEX|CREATE\s+INDEX|ALTER\s+TABLE)\b/i.test(stmt)
 }
 
-/** GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): Order.utmJson (1 aditivni stolpec). */
+/**
+ * GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje): Order.utmJson (1 stolpec).
+ * Dvosmerno STROG matcher (vzorec isKdsTicketSequenceStatement/isJobTipPointsStatement):
+ * main shema stolpca nima do produkcijskega DDL klika (P2022 disciplina), zato
+ * po kliku diff generira DROP COLUMN "utmJson" dokler ga main shema ne prevzame.
+ */
 export function isUtmStatement(stmt: string): boolean {
   const m = /^ALTER\s+TABLE\s+"Order"\s+([\s\S]+)$/i.exec(stmt)
   if (!m) return false
-  const clauses = m[1].split(',').map((c) => c.trim()).filter(Boolean)
+  const clauses = splitTopLevelClauses(m[1])
   if (clauses.length === 0) return false
   // NE \b za zaključnim navedkom: med `"` in presledkom ni meje besede —
   // bi zavrnila tudi pravi stavek (CI neon-smoke je to dokazal).
-  return clauses.every((c) => /^ADD\s+COLUMN\s+"utmJson"(?=\s|$)/i.test(c))
+  return clauses.every((c) => {
+    const mm = /^(ADD|DROP)\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"(\w+)"(\s|$)/i.exec(c)
+    return !!mm && mm[2] === 'utmJson'
+  })
 }
 
 /** Register znanih, dokumentiranih pending driftov. Novi vnosi dodajaj tukaj. */
@@ -1235,14 +1243,14 @@ export const KNOWN_DRIFTS: KnownDrift[] = [
     id: 'gapwave-utm',
     reason:
       'UTM kampanje (GAPWAVE v1.311.0, PRIMERJAVA — »by source with campaign UTM ' +
-      'tags«) — 1 aditivni stolpec na Order (utmJson TEXT NOT NULL DEFAULT ' +
-      "'{}' — JSON niz prvega stika oglaševalske kampanje za spletna naročila): '" +
+      'tags«) — 1 stolpec na Order (utmJson TEXT NOT NULL DEFAULT ' +
+      "'{}' — JSON niz prvega stika oglaševalske kampanje za spletna naročila): " +
       'produkcija čaka DDL korak — admin ruta /api/admin/migrate-utm (konzola ' +
-      'Enterprise → Shema migracije → en klik). ENOSMERNA aditivna faza: main ' +
-      'shema stolpec ŽE ima — po DDL drift izgine (ne ADD ne DROP), vnos ' +
-      'postane mrtva koda po uskladitvi (DVOSMERNA logika receipt-display-' +
-      'policy tu NE velja — ta velja samo za stolpce, ki jih main NIMA). ' +
-      'Do DDL web-portal create deluje brez atribucije ' +
+      'Enterprise → Shema migracije → en klik). Dvosmerna faza (kot ' +
+      'kds-ticket-sequence / job-tip-points): main shema stolpca do DDL nima ' +
+      '(P2022 disciplina — tipizirane Order poizvedbe ne smejo izbrati ' +
+      'neobstoječega stolpca), zato po DDL in pred uskladitvijo main sheme diff ' +
+      'generira DROP COLUMN. Do DDL web-portal create deluje brez atribucije ' +
       '(best-effort UPDATE po create zgrabi unknown-column in tiho odpade), ' +
       'poročilo »Viri in kampanje« kaže samo orderSource (CSV izvoz kartice ' +
       'izpiše tudi prazen oddelek kampanj). Nobena tipizirana ' +

@@ -60,13 +60,14 @@ describe('gapwave — UTM sanitizacija (src/lib/utm.ts)', () => {
   })
 })
 
-describe('gapwave — shema: utmJson v OBEH shemah, brez tipiziranega dostopa', () => {
-  test('schema.prisma in schema.sqlite.prisma imata Order.utmJson', () => {
-    for (const f of ['prisma/schema.prisma', 'prisma/schema.sqlite.prisma']) {
-      const src = read(f)
-      // Prisma format poravnava stolpcev — sploh ne pričakujemo enih presledkov
-      expect(src).toMatch(/utmJson\s+String\s+@default\("\{\}"\)/)
-    }
+describe('gapwave — shema: utmJson samo v mirror shemi (P2022 disciplina), brez tipiziranega dostopa', () => {
+  test('schema.sqlite.prisma ima Order.utmJson; schema.prisma ga namenoma NIMA do DDL (P2022)', () => {
+    // P2022 disciplina (kot kds-ticket-sequence, receipt-display-policy,
+    // kds-expo-fire, job-tip-points): če ima schema.prisma stolpec pred DDL,
+    // Prisma vsak tipiziran Order/Table include razširi v SELECT "Order"."utmJson"
+    // in žive POS rute (/api/tables, /api/orders, /api/kitchen) padejo s 500.
+    expect(read('prisma/schema.sqlite.prisma')).toMatch(/utmJson\s+String\s+@default\("\{\}"\)/)
+    expect(read('prisma/schema.prisma')).not.toMatch(/utmJson\s+String\s+@default\("\{\}"\)/)
   })
 
   test('nikjer tipiziran dostop (create/select/where z utmJson:) — samo raw SQL', () => {
@@ -138,38 +139,40 @@ describe('gapwave — DDL ceremonija (Issue#3 vzorec)', () => {
     expect(src).toContain('mig.gapwaveUtm.desc')
   })
 
-  test('drift-check: isUtmStatement + KNOWN_DRIFTS vnos (CI zelen pred/po DDL)', () => {
+  test('drift-check: isUtmStatement + KNOWN_DRIFTS vnos (dvosmeren CI pred/po DDL)', () => {
     const src = read('scripts/drift-check.ts')
     expect(src).toContain('isUtmStatement')
     expect(src).toContain('gapwave-utm')
     expect(src).toContain('utmJson')
-    // Doc-truth: main shema stolpec ŽE ima → po DDL NI drifta (niti ADD
-    // niti DROP) — stari zapis »dvosmerna … generira DROP COLUMN« je bil
-    // napačen prepis receipt-display-policy (kjer main stolpca NIMA).
     const gw = KNOWN_DRIFTS.find((k) => k.id === 'gapwave-utm')
     expect(gw).toBeDefined()
     expect(gw!.reason).toContain('/api/admin/migrate-utm')
-    expect(gw!.reason).toContain('postane mrtva koda')
-    expect(gw!.reason).not.toContain('generira DROP COLUMN')
+    expect(gw!.reason).toContain('P2022 disciplina')
+    expect(gw!.reason).toContain('DROP COLUMN')
   })
 
-  test('classifyDrift: TOČEN CI stavek (neon-smoke) je KNOWN, drug stolpec ne', async () => {
+  test('classifyDrift: ADD in DROP sta KNOWN, drug stolpec ne', async () => {
     // Regresija: \b za zaključnim navedkom ne ujeme — CI je to enkrat že padel.
     const { classifyDrift, isUtmStatement } = await import('../scripts/drift-check')
-    const ciStmt = `ALTER TABLE "Order" ADD COLUMN "utmJson" TEXT NOT NULL DEFAULT '{}'`
-    expect(isUtmStatement(ciStmt)).toBe(true)
-    const cls = classifyDrift(ciStmt)
-    expect(cls.unexpected).toEqual([])
-    expect(cls.known.map((k) => k.id)).toContain('gapwave-utm')
+    const addStmt = `ALTER TABLE "Order" ADD COLUMN "utmJson" TEXT NOT NULL DEFAULT '{}'`
+    const dropStmt = `ALTER TABLE "Order" DROP COLUMN "utmJson"`
+    expect(isUtmStatement(addStmt)).toBe(true)
+    expect(isUtmStatement(dropStmt)).toBe(true)
+    const clsAdd = classifyDrift(addStmt)
+    expect(clsAdd.unexpected).toEqual([])
+    expect(clsAdd.known.map((k) => k.id)).toContain('gapwave-utm')
+    const clsDrop = classifyDrift(dropStmt)
+    expect(clsDrop.unexpected).toEqual([])
+    expect(clsDrop.known.map((k) => k.id)).toContain('gapwave-utm')
     // multi-clause z drugim stolpcem NI znan (stroga allowlist)
     expect(isUtmStatement(`ALTER TABLE "Order" ADD COLUMN "other" TEXT, ADD COLUMN "utmJson" TEXT`)).toBe(false)
-    expect(isUtmStatement(`ALTER TABLE "Order" DROP COLUMN "utmJson"`)).toBe(false)
+    expect(isUtmStatement(`ALTER TABLE "Order" DROP COLUMN "other"`)).toBe(false)
   })
 
-  test('DDL-SEZNAM dokumentira A.5 gapwave-utm (NI "tiho")', () => {
+  test('DDL-SEZNAM dokumentira A.5 gapwave-utm (tiho pending, P2022 disciplina)', () => {
     const src = read('docs/DDL-SEZNAM-PRODUKCIJA.md')
     expect(src).toContain('gapwave-utm')
-    expect(src).toContain('NI „tiho"')
+    expect(src).toContain('P2022')
     expect(src).toContain('migrate-utm')
   })
 })

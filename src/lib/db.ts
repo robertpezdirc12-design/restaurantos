@@ -36,11 +36,32 @@ export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string
 }
 
 // Prisma 7: driver adapter je obvezen (glej ./prisma-adapter).
-export const db =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    adapter: createPrismaAdapter(resolveDatabaseUrl()),
+function createDb(): PrismaClient {
+  const url = resolveDatabaseUrl()
+  if (
+    !process.env.DATABASE_URL?.trim() &&
+    process.env.NEXT_PHASE === 'phase-production-build' &&
+    process.env.RESTAURANTOS_LOCAL !== '1'
+  ) {
+    // Next.js build brez DATABASE_URL (npr. CI visual-smoke) lahko gradi z
+    // obema generiranima klientoma: Postgres (`schema.prisma`) ali SQLite
+    // zrcalo (`schema.sqlite.prisma`). Brez tega poskusa bi fallback `file:`
+    // izbral PrismaLibSql proti Postgres klientu in vrgel ob Collecting page data.
+    try {
+      return new PrismaClient({
+        adapter: createPrismaAdapter('postgresql://placeholder:placeholder@localhost:5432/placeholder'),
+        log: LOG_LEVELS,
+      })
+    } catch {
+      return new PrismaClient({ adapter: createPrismaAdapter(url), log: LOG_LEVELS })
+    }
+  }
+  return new PrismaClient({
+    adapter: createPrismaAdapter(url),
     log: LOG_LEVELS,
   })
+}
+
+export const db = globalForPrisma.prisma ?? createDb()
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db

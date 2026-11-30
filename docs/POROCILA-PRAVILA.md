@@ -67,9 +67,10 @@ paidAt v obdobju [from, to]  ∧  paymentStatus ∈ {paid, partial}
 - Zajem: **prvi stik** z `web` portalom (link `s/[token]?utm_*`), shranjen kot
   **1 JSON stolpec** `Order.utmJson` (4 polja, ≤64 zn, sanitizirano —
   `src/lib/utm.ts`).
-- **Nikoli ne piše v Order prek tipiziranega modela** (prostori CI typecheck
-  `schema.prisma` vs testi `schema.sqlite.prisma`) — **samo raw SQL v try/catch**;
-  pred DDL je stolpec odsoten → **zajem tiho pade**, naročilo **vedno** ustvari.
+- **Nikoli ne piše/bere v Order prek tipiziranega modela** (`schema.prisma` ga
+  do prod DDL namenoma **nima** — P2022 disciplina; `schema.sqlite.prisma` ga ima
+  za lokalne teste) — **samo raw SQL v try/catch**; pred DDL je stolpec odsoten →
+  **zajem tiho pade**, naročilo **vedno** ustvari.
 - **DDL**: `POST /api/admin/migrate-utm` (ali gumb v Shemah) — idempotenten,
   auditiran; **šele takrat** se kampanje prikažejo v virih (card + CSV).
 - Kampanjski ključ: `utmCampaignKey()` — spoj **`source/medium/campaign`**

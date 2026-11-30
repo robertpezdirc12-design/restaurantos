@@ -129,6 +129,27 @@ describe('v1.312.0 — Prisma 7 pin pogodba', () => {
     ).toBe('postgresql://neon/db')
   })
 
+  test('db.ts v phase-production-build brez DATABASE_URL preizkusi Postgres adapter pred SQLite fallbackom (visual-smoke fix)', () => {
+    const src = read('src/lib/db.ts')
+    expect(src).toContain("process.env.NEXT_PHASE === 'phase-production-build'")
+    expect(src).toContain("process.env.RESTAURANTOS_LOCAL !== '1'")
+    expect(src).toContain('postgresql://placeholder:placeholder@localhost:5432/placeholder')
+    // Empirični zagon modula v čistem podprocesu pod phase-production-build brez DATABASE_URL
+    const r = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        "delete process.env.DATABASE_URL; delete process.env.RESTAURANTOS_LOCAL; import('./src/lib/db.ts').then(m => { if (!m.db) process.exit(2); })",
+      ],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' },
+      },
+    )
+    expect(r.status).toBe(0)
+  })
+
   test('prisma-adapter resolveSqliteUrl ohrani CWD pot in reši legacy prisma/ bazo samo če CWD še ne obstaja', () => {
     const dir = mkdtempSync(join(tmpdir(), 'v3120-sqlite-url-'))
     try {
