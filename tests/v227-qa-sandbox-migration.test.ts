@@ -138,12 +138,12 @@ describe('v227 B · harness-env-pin pravilo 2 je neodvisno od lokacije repo', ()
 
 describe('v227 Č · verzija + dokumentacija', () => {
   test('verzija je dvignjena na 1.238.0 (version.ts)', () => {
-    expect(APP_VERSION).toBe('1.314.12')
-    expect(read('src/lib/version.ts')).toContain("'1.314.12'")
+    expect(APP_VERSION).toBe('1.314.13')
+    expect(read('src/lib/version.ts')).toContain("'1.314.13'")
   })
 
   test('compose oznaka slike sledi verziji (selfhost pogodba)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.12')
+    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.13')
   })
 
   test('PRD nosi zapis QA-vala v1.227.0 (doc-truth)', () => {

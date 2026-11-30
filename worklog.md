@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.12-lang-toggle-w13
+Task ID: v1.314.13-lang-toggle-w14
+
+## Jezikovni preklopec val 14: darilne kartice gc.* (v1.314.13)
+
+**Nadaljevanje strategije A** (valovi 1–13 zlit s PR #174–#186). Štirinajsti val pokriva **vseh 73 preostalih `gc.*` ključev** — darilne kartice: izdaja/polnjenje/unovčenje, saldo/ledger, deaktivacija/reactivacija, statistika, iskanje.
+
+**Števci:** EN/DE/IT 1828 → **1901/1901/1901**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po štirinajstih valovih **1626 staff ključev** prevedenih; preostalih ~2700 (haccp 72, inv 71, callv 67, tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `gc.stActive` → **`haccp.type.TEMPERATURE`** (gc preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED DE set +`gc.thSaldo` (DE/IT == SL „Saldo"; IT deduje DE set);
+- doc §8 EN števec 1828 → **1901**;
+- sweep `1.314.12` → **`1.314.13`** + Task ID `v1.314.13-lang-toggle-w14` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val13 nazaj na 1.314.12).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 13: serije/rok uporabe bat.* (v1.314.12)
 
