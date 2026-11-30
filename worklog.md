@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.11-lang-toggle-w12
+Task ID: v1.314.12-lang-toggle-w13
+
+## Jezikovni preklopec val 13: serije/rok uporabe bat.* (v1.314.12)
+
+**Nadaljevanje strategije A** (valovi 1–12 zlit s PR #174–#185). Trinajsti val pokriva **vseh 76 preostalih `bat.*` ključev** — serije/rok uporabe: FEFO, karantena/odpoklic/sprostitev, sledljivost do prodanih jedi, opozorilni/odstranitveni datumi, filtri, sledenje.
+
+**Števci:** EN/DE/IT 1752 → **1828/1828/1828**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po trinajstih valovih **1553 staff ključev** prevedenih; preostalih ~2800 (gc 73, haccp 72, inv 71, callv 67…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `bat.title` → **`gc.stActive`** (bat preveden; `gc.title` NE obstaja — preverjeno z `bun -e` PRED zamenjavo, uporabljen obstoječ ključ);
+- SHARED DE set +`bat.colItem`/`bat.tr.date`/`bat.tr.doc` (Artikel/Datum/Dokument);
+- doc §8 EN števec 1752 → **1828**;
+- sweep `1.314.11` → **`1.314.12`** + Task ID `v1.314.12-lang-toggle-w13` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 12: food-cost varianca fc.* (v1.314.11)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.11-lang-toggle-w12
 - sweep `1.314.10` → **`1.314.11`** + Task ID `v1.314.11-lang-toggle-w12` (63 worklog testov + APP_VERSION).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.11, val 12):** PR **#185** zlit v `main` — merge commit **`d8546d5`** (2026-11-30 22:52:05Z, squash-združen z nazivom val 12). CI prilagoditve `46530966832` SUCCESS; glavni main CI `46531283143` SUCCESS (+ `46531283296` SUCCESS).
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Food-cost variance"/"Food-Cost-Varianz"/"Varianza food cost".
+**Vercel stanje po mergeu:** produkcija **še `e15898f`** (#178, val 5) — webhook za #179–#185 še ni prišel; dnevna kvota `api-deployments-free-per-day` (402) še porabljena → **NE `create_deployment` danes**; webhook lahko sprosti sam. Pospushna worklog na veji.
+**Napredek:** 12 valov zlitih (#174–#185); EN/DE/IT **1752/1752/1752** (skupaj 1477 prevedenih); preostali valovi: **bat 76**, gc 73, haccp 72, inv 71, callv 67, tc 65, hh 63… (merilo: največje skupine). Produktivni preklop na Vercel potem, ko bo webhook sproščen.
 
 ---
 

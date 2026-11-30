@@ -32,6 +32,7 @@ import { POST as fursPOST } from '../src/app/api/furs/route'
 import { GET as fursGET } from '../src/app/api/furs/[id]/route'
 import { POST as stornoPOST } from '../src/app/api/receipts/[id]/storno/route'
 import { PATCH as ordersPATCH } from '../src/app/api/orders/[id]/route'
+import { localYearMonth } from '@/lib/fiscal-time'
 
 const PREFIX = 'furspost'
 const PREMISES_A = 'BLGFPOSTA'
@@ -242,8 +243,9 @@ describe('POST /api/furs — veselja pot (plačilo + račun + zaloga + revizija 
     expect(body.invoice.paymentMethod).toBe('cash')
 
     // številka računa: `leto-mesec-sek-PREMISES` (sek = count ob izdaji + 1)
-    const now = new Date()
-    const expectedNum = `${now.getFullYear()}-${now.getMonth() + 1}-${seqBefore + 1}-${PREMISES_A}`
+    // mesec je po LOKALNEM koledarju lokacije (Location.timezone, default Europe/Ljubljana)
+    const { y, m } = localYearMonth(new Date(), 'Europe/Ljubljana')
+    const expectedNum = `${y}-${m}-${seqBefore + 1}-${PREMISES_A}`
     expect(body.invoice.invoiceNumber).toBe(expectedNum)
 
     // naročilo → paid (status + paymentStatus + paidAt + paymentMethod)
@@ -296,8 +298,8 @@ describe('POST /api/furs — veselja pot (plačilo + račun + zaloga + revizija 
     const res = await payA({ orderId: order.id, type: 'cash' })
     expect(res.status).toBe(201)
     const body = await res.json()
-    const now = new Date()
-    expect(body.invoice.invoiceNumber).toBe(`${now.getFullYear()}-${now.getMonth() + 1}-${seqBefore + 1}-${PREMISES_A}`)
+    const { y: y2, m: m2 } = localYearMonth(new Date(), 'Europe/Ljubljana')
+    expect(body.invoice.invoiceNumber).toBe(`${y2}-${m2}-${seqBefore + 1}-${PREMISES_A}`)
   })
 })
 
