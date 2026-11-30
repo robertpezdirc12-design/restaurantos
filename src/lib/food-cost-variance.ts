@@ -588,10 +588,6 @@ export function buildFoodCostVariance(input: FcInput): FcReport {
     const receiptsQty = nz(r3(sums.receipt))
     const productionQty = nz(r3(sums.production))
 
-    // NEPOZNANI tipi transakcij v oknu spremenijo stanje (že v opening/closing)
-    // — njihov prispevek pristane v nepojasnjenem (vidno, ne skrito):
-    const unknownNetQty = r3(sums.unknownIn + sums.unknownOut) // ±
-
     const theoQty = nz(r3(theoretical.get(item.id) || 0))
     const actualUsageQty = nz(r3(openingQty + receiptsQty + productionQty - closingQty))
     const varianceQty = nz(r3(actualUsageQty - theoQty))
@@ -669,8 +665,6 @@ export function buildFoodCostVariance(input: FcInput): FcReport {
   // v1.242.0: ali je sploh bilo prodaje (pokritost brez prodaje ni 0 %, ampak neznana)
   const soldRowsExist = input.sold.length > 0
 
-  let theoreticalTotal = 0
-  let actualTotal = 0
   const totals = {
     theoreticalQty: 0, actualUsageQty: 0, varianceQty: 0, receiptsQty: 0, productionQty: 0,
     wasteQty: 0, prepQty: 0, returnsQty: 0, shortfallQty: 0, correctionQty: 0, unexplainedQty: 0,
@@ -694,8 +688,6 @@ export function buildFoodCostVariance(input: FcInput): FcReport {
     totals.shortfallQty = r3(totals.shortfallQty - r.saleShortfall.qty)
     totals.correctionQty = r3(totals.correctionQty - r.inventoryCorrection.qty)
     totals.unexplainedQty = r3(totals.unexplainedQty + r.unexplained.qty)
-    theoreticalTotal += r.theoreticalQty
-    actualTotal += r.actualUsageQty
     if (r.theoreticalValue != null) theoreticalValueTotal = r2((theoreticalValueTotal || 0) + r.theoreticalValue)
     if (r.actualValue != null) actualValueTotal = r2((actualValueTotal || 0) + r.actualValue)
     if (r.varianceValue != null) varianceValueTotal = r2((varianceValueTotal || 0) + r.varianceValue)

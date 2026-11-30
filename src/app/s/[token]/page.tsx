@@ -163,8 +163,8 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
     clearPageErr()
     try {
       const res = await fetch(`/api/public/web-portal?token=${encodeURIComponent(token)}`, { cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) { setPageErr(data?.error, 'web.store.unavailable'); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { setPageErr(data?.error, 'web.store.unavailable'); return }
       setStore(data)
       setActiveCat(data.categories?.[0]?.id || '')
       setFulfillment((prev) => (data.deliveryEnabled && !data.pickupEnabled ? 'delivery' : prev))
@@ -189,8 +189,8 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
       try {
         const res = await fetch(`/api/public/web-portal/status?token=${encodeURIComponent(token)}&n=${track.n}&k=${encodeURIComponent(track.k)}`, { cache: 'no-store' })
         if (!res.ok) return
-        const d = await res.json()
-        if (alive && d.status) setTrackStatus(String(d.status))
+        const d = await res.json().catch(() => null)
+        if (alive && d?.status) setTrackStatus(String(d.status))
       } catch { /* tiho — naslednji cikel */ }
     }
     poll()
@@ -284,8 +284,9 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
           })),
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
       if (!res.ok) { setPageErr(data?.error, 'web.store.orderFailed'); return }
+      if (!data) { setPageErrKey('web.store.notSubmitted'); return }
       const nt: TrackT = { n: data.orderNumber, k: data.track?.k || '' }
       setTrack(nt)
       setTrackStatus(String(data.status || ''))

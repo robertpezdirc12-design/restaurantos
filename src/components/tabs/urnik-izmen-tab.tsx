@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
 import { toast } from '@/hooks/use-toast'
@@ -97,7 +97,10 @@ export function StaffScheduleTab({ employees, canManage }: { employees: { id: st
     return d
   })
 
-  const load = async () => {
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t }, [t])
+
+  const load = useCallback(async () => {
     setLoading(true)
     try {
       const from = weekStart
@@ -111,13 +114,13 @@ export function StaffScheduleTab({ employees, canManage }: { employees: { id: st
       setTimeOff(tf.requests)
       setCanManageRequests(tf.canManage || canManage)
     } catch {
-      toast({ title: t('common.error'), variant: 'destructive' })
+      toast({ title: tRef.current('common.error'), variant: 'destructive' })
     } finally {
       setLoading(false)
     }
-  }
+  }, [weekStart, canManage])
 
-  useEffect(() => { void (async () => { await load() })() }, [weekStart])
+  useEffect(() => { void (async () => { await load() })() }, [load])
 
   const activeEmployees = employees.filter((e) => e.active)
 

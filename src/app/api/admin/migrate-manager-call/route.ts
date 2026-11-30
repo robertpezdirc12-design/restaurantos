@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * Issue #21 (P1/P2, v1.111.0) — klic vodje iz POS-a: DDL korak.
@@ -70,9 +72,10 @@ async function tableExists(table: string): Promise<boolean> {
       table,
     )
     return Array.isArray(rows) && rows.length > 0
-  } catch {
+  } catch (e) {
     // SQLite (dev/CI): information_schema ne obstaja — tabela je že prek db push
-    return true
+    if (isMissingSchemaError(e)) return true
+    throw e
   }
 }
 
@@ -105,6 +108,8 @@ export async function POST(req: NextRequest) {
 
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
-    return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
+    logDbError('migrate-manager-call', e)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

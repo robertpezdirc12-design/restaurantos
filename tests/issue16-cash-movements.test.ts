@@ -47,7 +47,7 @@ import {
   DEFAULT_CASH_POLICY,
 } from '../src/lib/cash-movements'
 import { GET as movementsGET, POST as movementsPOST, PATCH as movementsPATCH } from '../src/app/api/shifts/movements/route'
-import { GET as reasonsGET, POST as reasonsPOST, DELETE as reasonsDELETE } from '../src/app/api/shifts/no-sale-reasons/route'
+import { GET as reasonsGET, POST as reasonsPOST, PATCH as reasonsPATCH, DELETE as reasonsDELETE } from '../src/app/api/shifts/no-sale-reasons/route'
 import { POST as shiftsPOST } from '../src/app/api/shifts/route'
 import { POST as migratePOST } from '../src/app/api/admin/migrate-cash-movements/route'
 
@@ -634,6 +634,19 @@ describe('F. /api/shifts/no-sale-reasons', () => {
     expect(await status(r1)).toBe(403)
     const r2 = await reasonsPOST(req('POST', '/api/shifts/no-sale-reasons', tokBarA, { name: `${P}brez pravice ${RUN}`, locationId: locA }))
     expect(await status(r2)).toBe(403)
+  })
+
+  it('F3. PATCH preimenovanje v že obstoječe ime na isti lokaciji vrne 409', async () => {
+    const existingName = `${P}Obstoječi razlog ${RUN}`
+    const renameFrom = `${P}Drugi razlog ${RUN}`
+    const r1 = await reasonsPOST(req('POST', '/api/shifts/no-sale-reasons', tokAdmA, { name: existingName, locationId: locA }))
+    const r2 = await reasonsPOST(req('POST', '/api/shifts/no-sale-reasons', tokAdmA, { name: renameFrom, locationId: locA }))
+    expect(await status(r1)).toBe(201)
+    expect(await status(r2)).toBe(201)
+    const second = (await body(r2)).reason as { id: string }
+
+    const rConflict = await reasonsPATCH(req('PATCH', '/api/shifts/no-sale-reasons', tokAdmA, { id: second.id, name: existingName, locationId: locA }))
+    expect(await status(rConflict)).toBe(409)
   })
 })
 

@@ -48,11 +48,6 @@ export function dayKeyOf(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-/** Empty bucket template (revenue 0, orders 0, avgCheck 0). */
-function emptyBucket(hour: number): SalesHourBucket {
-  return { hour, revenue: 0, orders: 0, avgCheck: 0 }
-}
-
 /**
  * Aggregates paid-order samples into per-day 24h buckets + period totals.
  * Days are returned sorted ascending; every day has exactly 24 buckets
@@ -72,7 +67,7 @@ export function salesByHour(samples: SalesHourSample[]): { days: SalesByDay[]; t
     const key = dayKeyOf(s.paidAt)
     let buckets = dayMap.get(key)
     if (!buckets) {
-      buckets = Array.from({ length: 24 }, (_, h) => ({ sum: 0, orders: 0 }))
+      buckets = Array.from({ length: 24 }, () => ({ sum: 0, orders: 0 }))
       dayMap.set(key, buckets)
     }
     buckets[hour].sum += total

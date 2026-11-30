@@ -6,6 +6,7 @@ import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { documentsTableReady } from '@/lib/documents-store'
 import { documentDto, parseDocumentPatch } from '@/lib/documents'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OSS-2 (v1.203.0) — PATCH/DELETE dokumenta (settings.manage).
@@ -53,7 +54,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     updatedById: user.sub,
   }
 
-  const updated = await db.document.update({ where: { id }, data })
+  let updated
+  try {
+    updated = await db.document.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Dokument ne obstaja.', 404)
+    throw e
+  }
 
   await writeAudit(db, {
     userId: user.sub,
@@ -90,7 +97,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const guarded = await guardResource(user, existing.locationId)
   if (guarded) return guarded
 
-  await db.document.delete({ where: { id } })
+  try {
+    await db.document.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Dokument ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Dokumenta ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
 
   await writeAudit(db, {
     userId: user.sub,

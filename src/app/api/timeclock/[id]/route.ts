@@ -15,6 +15,8 @@ import {
 } from '@/lib/timeclock'
 import { writeAudit } from '@/lib/audit-chain'
 import { payrollTablesReady } from '@/lib/payroll-schema'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 const FUTURE_SKEW_MS = 5 * 60 * 1000
 
@@ -74,7 +76,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         return fail('Vnos pripada zaključenemu obračunskemu obdobju — najprej ga ponovno odprite (Obračun).', 409)
       }
     }
-  } catch {
+  } catch (e) {
+    if (!isMissingSchemaError(e)) { logDbError('timeclock/[id]:payrollLock', e); throw e }
     // payroll DDL/tabela v prehodnem stanju → varovalka preskočena (edit dovoljen)
   }
 

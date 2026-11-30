@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { resetPayLinkProbe } from '@/lib/paylink/core'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * v1.98.0 — Issue #37: produkcijski DDL korak nad obstoječo tabelo PayLink:
@@ -27,8 +29,9 @@ async function paylinkSessionColumnPresent(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe(`SELECT "sessionId" FROM "PayLink" LIMIT 1`)
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -36,8 +39,9 @@ async function paylinkTableExists(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe('SELECT 1 FROM "PayLink" LIMIT 1')
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -45,36 +49,42 @@ export async function POST(req: NextRequest) {
   const user = await requireCentralRole(req)
   if (isResponse(user)) return user
 
-  // Idempotenca: stolpec že obstaja (ponovni klic / dev SQLite z db push).
-  if (await paylinkSessionColumnPresent()) {
+  try {
+    // Idempotenca: stolpec že obstaja (ponovni klic / dev SQLite z db push).
+    if (await paylinkSessionColumnPresent()) {
+      resetPayLinkProbe()
+      return ok({ alreadyApplied: true, applied: [] })
+    }
+    // tabela PayLink še čaka osnovno migracijo (paylink) — ta korak ni mogoč
+    if (!(await paylinkTableExists())) {
+      return fail('Tabela PayLink še ne obstaja — najprej aplicirajte migracijo paylink.', 409)
+    }
+
+    const applied: { ddl: string }[] = []
+    for (const ddl of DDL) {
+      await db.$executeRawUnsafe(ddl)
+      applied.push({ ddl: ddl.slice(0, 90) })
+    }
+
     resetPayLinkProbe()
-    return ok({ alreadyApplied: true, applied: [] })
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_PAYLINK_SESSION',
+          entityType: 'Schema',
+          entityId: 'paylink_session',
+          details: JSON.stringify({ statements: DDL.length }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied })
+  } catch (e) {
+    logDbError('migrate-paylink-session', e)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
-  // tabela PayLink še čaka osnovno migracijo (paylink) — ta korak ni mogoč
-  if (!(await paylinkTableExists())) {
-    return fail('Tabela PayLink še ne obstaja — najprej aplicirajte migracijo paylink.', 409)
-  }
-
-  const applied: { ddl: string }[] = []
-  for (const ddl of DDL) {
-    await db.$executeRawUnsafe(ddl)
-    applied.push({ ddl: ddl.slice(0, 90) })
-  }
-
-  resetPayLinkProbe()
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_PAYLINK_SESSION',
-        entityType: 'Schema',
-        entityId: 'paylink_session',
-        details: JSON.stringify({ statements: DDL.length }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied })
 }

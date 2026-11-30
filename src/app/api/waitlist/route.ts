@@ -17,6 +17,7 @@ import {
 } from '@/lib/waitlist'
 import { attemptWaitlistSms } from '@/lib/waitlist-run'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * Čakalna lista (GitLab issue #1, triage ⑤).
@@ -304,6 +305,7 @@ export async function PATCH(req: NextRequest) {
     }
     return ok({ entry: { id: updated.row.id, status: updated.row.status, seatedAt: updated.row.seatedAt, actualWaitMinutes: updated.row.actualWaitMinutes, tableId: updated.row.tableId, notifyStatus: updated.row.notifyStatus }, ...(notifyStatus ? { notifyStatus } : {}) })
   } catch (e: unknown) {
+    if (isNotFoundError(e)) return fail('Vnos ne obstaja.', 404)
     const msg = e instanceof Error ? e.message : String(e)
     return fail(`Prehod ni uspel: ${msg}`, 500)
   }
@@ -326,7 +328,13 @@ export async function DELETE(req: NextRequest) {
     return fail('Zaključenega vnosa (usajen/odhod) ni mogoče brisati — ostane v zgodovini.', 409)
   }
 
-  await db.waitlistEntry.delete({ where: { id } })
+  try {
+    await db.waitlistEntry.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Vnos ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Vnosa ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'WAITLIST_DELETE', entityType: 'WaitlistEntry', entityId: id, details: jstr({ guestName: rec.guestName, partySize: rec.partySize, status: rec.status }), locationId: rec.locationId })
   return ok({ deleted: id })
 }

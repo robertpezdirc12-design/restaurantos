@@ -11,6 +11,7 @@ import {
   parseEquipmentPatch,
   type ParsedEquipmentPatch,
 } from '@/lib/equipment'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OSS-1 (v1.200.0) — PATCH/DELETE enote opreme (settings.manage).
@@ -132,18 +133,24 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const guarded = await guardResource(user, existing.locationId)
   if (guarded) return guarded
 
-  await db.$transaction(async (tx) => {
-    await tx.equipmentMaintenancePlan.deleteMany({ where: { equipmentId: id } })
-    await tx.equipment.delete({ where: { id } })
-    await writeAudit(tx, {
-      userId: user.sub,
-      action: 'EQUIPMENT_DELETED',
-      entityType: 'Equipment',
-      entityId: id,
-      details: jstr({ locationId: existing.locationId, name: existing.name }),
-      locationId: existing.locationId,
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.equipmentMaintenancePlan.deleteMany({ where: { equipmentId: id } })
+      await tx.equipment.delete({ where: { id } })
+      await writeAudit(tx, {
+        userId: user.sub,
+        action: 'EQUIPMENT_DELETED',
+        entityType: 'Equipment',
+        entityId: id,
+        details: jstr({ locationId: existing.locationId, name: existing.name }),
+        locationId: existing.locationId,
+      })
     })
-  })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Oprema ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Opreme ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
 
   return ok({ deleted: id })
 }

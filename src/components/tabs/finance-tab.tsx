@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, fmtEUR, fmtFixedSI, downloadCSV, getUser, isConflictError } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
 import { toast } from '@/hooks/use-toast'
@@ -740,15 +740,15 @@ function ApMatchDialog({ apId, description, onClose, onReload }: { apId: string;
   const [linkSel, setLinkSel] = useState<Record<string, string>>({})
   const [reason, setReason] = useState('')
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setBusy(true); setErr('')
     try {
       const d = await api<MatchDetailT>(`/api/ap/${apId}/match`)
       setDetail(d)
       setLinkSel({})
     } catch (e) { setErr(String((e as Error).message || e)) } finally { setBusy(false) }
-  }
-  useEffect(() => { void (async () => { await load() })() }, [apId])
+  }, [apId])
+  useEffect(() => { void (async () => { await load() })() }, [load])
 
   const hasPendingLinks = Object.keys(linkSel).length > 0
   const saveLinks = async () => {

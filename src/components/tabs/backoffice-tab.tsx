@@ -483,6 +483,7 @@ function AutoAcceptCard() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -493,13 +494,13 @@ function AutoAcceptCard() {
         setProviders(d.providers || [])
         setOptions(d.providerOptions || ['glovo', 'wolt'])
       })
-      .catch(() => { if (alive) setNotice(t('notif.loadError')) })
+      .catch(() => { if (alive) setLoadFailed(true) })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [])
 
   const save = async (nextEnabled: boolean, nextProviders: string[]) => {
-    setBusy(true); setNotice('')
+    setBusy(true); setNotice(''); setLoadFailed(false)
     try {
       const res = await api<{ enabled: boolean; providers: string[] }>('/api/delivery/auto-accept', {
         method: 'PUT',
@@ -558,7 +559,11 @@ function AutoAcceptCard() {
             <p className="text-xs text-stone-500">{t('dost.autoAccept.hint')}</p>
           </>
         )}
-        {notice && <p className={`text-xs rounded-md px-2.5 py-1.5 ${notice.startsWith(t('notif.error')) || notice === t('notif.loadError') ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{notice}</p>}
+        {(loadFailed || notice) && (
+          <p className={`text-xs rounded-md px-2.5 py-1.5 ${(loadFailed && !notice) || notice.startsWith(t('notif.error')) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+            {notice || t('notif.loadError')}
+          </p>
+        )}
       </CardContent>
     </Card>
   )

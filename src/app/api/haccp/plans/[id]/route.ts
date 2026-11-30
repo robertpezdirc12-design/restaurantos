@@ -7,6 +7,7 @@ import { writeAudit } from '@/lib/audit-chain'
 import { haccpPlansAvailable } from '@/lib/haccp-plans'
 import { haccpOpsColumnsReady, validatePlanRuleInput, numStrict, type MeasureKind, type ThresholdDirection } from '@/lib/haccp-ops'
 import { PLAN_CATEGORIES, PLAN_FREQUENCIES, normalizeSteps, mapPlan } from '../route'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * Task 64 (v1.62.0) — HACCP načrti kontrol, točkovne rute (PATCH/DELETE).
@@ -131,7 +132,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.version = (existing.version ?? 1) + 1 // nova različica pomeni nov pomen meritev
   }
 
-  const row = await db.haccpPlan.update({ where: { id }, data })
+  let row
+  try {
+    row = await db.haccpPlan.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Načrt ne obstaja.', 404)
+    throw e
+  }
 
   await writeAudit(db, { userId: user.sub, action: 'HACCP_PLAN_UPDATED', entityType: 'HaccpPlan', entityId: id, details: jstr({ name: row.name, changed, active: row.active, version: semantic ? (row.version ?? 1) : undefined, locationId: existing.locationId }), locationId: existing.locationId })
   return ok({ plan: mapPlan(row) })
@@ -152,7 +159,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   // Načrt je predloga brez FK otrok (vnosi HaccpEntry so samostojni zapisi) —
   // trdo brisanje je varno; revizija ohrani zgodovino.
-  await db.haccpPlan.delete({ where: { id } })
+  try {
+    await db.haccpPlan.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Načrt ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Načrta ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
 
   await writeAudit(db, { userId: user.sub, action: 'HACCP_PLAN_DELETED', entityType: 'HaccpPlan', entityId: id, details: jstr({ name: existing.name, category: existing.category, frequency: existing.frequency, locationId: existing.locationId }), locationId: existing.locationId })
   return ok({ ok: true })

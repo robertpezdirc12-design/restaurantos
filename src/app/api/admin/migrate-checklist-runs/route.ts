@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * v1.246.0 (PRIMERJAVA-VMESNIKOV-2026 §20): OPERATIVNI VAL — DDL korak.
@@ -37,8 +39,7 @@ export async function POST(req: NextRequest) {
       await db.$queryRawUnsafe(sql)
       return true
     } catch (e) {
-      const msg = String((e as Error).message || e)
-      if (msg.includes('does not exist') || msg.includes('no such table') || msg.includes('P2021')) return false
+      if (isMissingSchemaError(e)) return false
       throw e // infra napaka (P1001 unreachable, timeout …) → brez maskiranja
     }
   }
@@ -94,6 +95,8 @@ export async function POST(req: NextRequest) {
 
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
-    return fail(`DDL korak checklist-runs ni uspel: ${String((e as Error).message || e).slice(0, 200)}`, 500)
+    logDbError('migrate-checklist-runs', e)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

@@ -116,6 +116,7 @@ export function isAdInWindow(ad: { startDate?: string; endDate?: string }, now: 
  * validation here — window membership is NOT enforced on save).
  */
 export function sanitizePromos(raw: unknown, now: Date = new Date()): { ads: DisplayPromo[] } {
+  void now
   let cfg = raw
   if (typeof cfg === 'string') {
     try { cfg = JSON.parse(cfg) } catch { return { ads: [] } }

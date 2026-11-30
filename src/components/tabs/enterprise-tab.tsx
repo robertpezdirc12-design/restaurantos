@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
 import { toast } from '@/hooks/use-toast'
@@ -172,35 +172,45 @@ interface ThemeDraft { accent: string; logoUrl: string }
 interface LogoMeta { mimeType: string; sizeBytes: number }
 export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; canWriteOrg: (orgId: string) => boolean }) {
   const { t } = useI18n()
-  const [cfg, setCfg] = useState<Record<string, ThemeDraft> | null>(null)
+  const [serverCfg, setServerCfg] = useState<Record<string, { accent?: string; logoUrl?: string }> | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, ThemeDraft>>({})
   const [logos, setLogos] = useState<Record<string, LogoMeta>>({})
   const [busy, setBusy] = useState(false)
   const [logoBusy, setLogoBusy] = useState<string | null>(null)
   const [logoVer, setLogoVer] = useState(0)
   const [hidden, setHidden] = useState(false)
 
-  const brands = orgs.flatMap((o) => o.brands.map((b) => ({ ...b, orgId: o.id })))
+  const brands = useMemo(
+    () => orgs.flatMap((o) => o.brands.map((b) => ({ ...b, orgId: o.id }))),
+    [orgs],
+  )
 
-  async function load() {
+  const load = useCallback(async (): Promise<boolean> => {
     try {
       const d = await api<{ config: Record<string, { accent?: string; logoUrl?: string }>; logos?: Record<string, LogoMeta> }>('/api/brand-themes')
-      const draft: Record<string, ThemeDraft> = {}
-      for (const b of brands) {
-        const e = d.config?.[b.id]
-        draft[b.id] = { accent: e?.accent ?? '', logoUrl: e?.logoUrl ?? '' }
-      }
-      setCfg(draft); setLogos(d.logos ?? {}); setHidden(false)
+      setServerCfg(d.config ?? {}); setLogos(d.logos ?? {}); setHidden(false)
+      return true
     } catch (e) {
       // 403 (brez organizacijske verige) → tiho skrij; infra napaka → prikaži
       const msg = (e as Error).message
       if (msg.includes('Dostop zavrnjen') || msg.includes('unauthorized') || msg.includes('organizacijsko drevo')) setHidden(true)
       else toast({ title: msg, variant: 'destructive' })
+      return false
     }
-  }
-  // naloži ENKRAT na montažo (async IIFE vzorec — react-hooks/set-state-in-effect)
-  useEffect(() => { void (async () => { await load() })() }, [])
+  }, [])
+  useEffect(() => { void (async () => { await load() })() }, [load])
 
-  const setD = (brandId: string, p: Partial<ThemeDraft>) => setCfg((c) => (c ? { ...c, [brandId]: { ...c[brandId], ...p } } : c))
+  const getDraft = (brandId: string): ThemeDraft =>
+    drafts[brandId] ?? { accent: serverCfg?.[brandId]?.accent ?? '', logoUrl: serverCfg?.[brandId]?.logoUrl ?? '' }
+
+  const setD = (brandId: string, p: Partial<ThemeDraft>) =>
+    setDrafts((prev) => ({
+      ...prev,
+      [brandId]: {
+        ...(prev[brandId] ?? { accent: serverCfg?.[brandId]?.accent ?? '', logoUrl: serverCfg?.[brandId]?.logoUrl ?? '' }),
+        ...p,
+      },
+    }))
 
   /** Nalaganje logotipa — klient le predpreveri (hitra zanka), strežnik je avtoriteta. */
   async function uploadLogo(brandId: string, file: File) {
@@ -243,12 +253,12 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
   }
 
   async function save() {
-    if (!cfg) return
+    if (!serverCfg) return
     setBusy(true)
     try {
       const config: Record<string, { accent: string; logoUrl?: string }> = {}
       for (const b of brands) {
-        const d = cfg[b.id]
+        const d = getDraft(b.id)
         const accent = (d?.accent || '').trim().toLowerCase()
         if (!accent) continue // prazen vnos = brez teme (ključ izpuščen)
         const logo = (d?.logoUrl || '').trim()
@@ -256,7 +266,7 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
       }
       await api('/api/brand-themes', { method: 'PUT', body: JSON.stringify({ config }) })
       toast({ title: t('ent.themeSaved') })
-      await load()
+      if (await load()) setDrafts({})
     } catch (e) {
       toast({ title: (e as Error).message, variant: 'destructive' })
     } finally { setBusy(false) }
@@ -271,14 +281,14 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
         <CardDescription>{t('ent.themeDesc')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {cfg === null ? (
+        {serverCfg === null ? (
           <div className="flex items-center gap-2 text-sm text-stone-500 py-2"><Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}</div>
         ) : brands.length === 0 ? (
           <p className="text-sm text-stone-500">{t('ent.themeNoBrands')}</p>
         ) : (
           <>
             {brands.map((b) => {
-              const d = cfg[b.id] ?? { accent: '', logoUrl: '' }
+              const d = getDraft(b.id)
               const validAccent = parseAccentColor(d.accent)
               const textOn = validAccent ? textOnAccent(validAccent) : '#000000'
               const writable = canWriteOrg(b.orgId)
@@ -417,12 +427,18 @@ export function EnterpriseTab({ canManage }: { canManage: boolean }) {
   useEffect(() => { void (async () => { await load() })() }, [])
   // lokacije za povezovanje (javna pot vrne samo {id, name} aktivnih)
   useEffect(() => {
-    fetch('/api/auth/locations').then((r) => r.json()).then((d) => setLocs(d.locations || [])).catch(() => setLocs([]))
+    fetch('/api/auth/locations')
+      .then(async (r) => {
+        if (!r.ok) return setLocs([])
+        const d = await r.json().catch(() => null)
+        setLocs(d?.locations || [])
+      })
+      .catch(() => setLocs([]))
   }, [])
 
   const setF = (p: Partial<EntForm>) => setForm((f) => ({ ...f, ...p }))
   const isBootstrap = data !== null && data.myScope === null
-  const orgs = data?.organizations ?? []
+  const orgs = useMemo(() => data?.organizations ?? [], [data])
   const kpi = {
     orgs: orgs.length,
     brands: orgs.reduce((n, o) => n + o.brands.length, 0),

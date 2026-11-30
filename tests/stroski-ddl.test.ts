@@ -189,13 +189,13 @@ describe('stroski-kategorije: raw-plast P2010 (v1.86.1 produkcijska lekcija)', (
   }
 
   type RawFn = (sql: string) => Promise<unknown>
-  const holder = db as unknown as { $queryRawUnsafe: RawFn; $executeRawUnsafe: RawFn }
-  const origQuery = holder.$queryRawUnsafe.bind(db)
-  const origExec = holder.$executeRawUnsafe.bind(db)
+  const holder = db as unknown as { $queryRawUnsafe?: RawFn; $executeRawUnsafe?: RawFn }
+  const origQuery = db.$queryRawUnsafe.bind(db) as RawFn
+  const origExec = db.$executeRawUnsafe.bind(db) as RawFn
 
   function restoreRaw(): void {
-    holder.$queryRawUnsafe = origQuery
-    holder.$executeRawUnsafe = origExec
+    delete holder.$queryRawUnsafe
+    delete holder.$executeRawUnsafe
   }
 
   test('pre-check P2010/42703 (Postgres — produkcija!) → DDL se IZVEDE (prej 500 "infra")', async () => {

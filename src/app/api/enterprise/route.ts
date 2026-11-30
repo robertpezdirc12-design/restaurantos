@@ -11,8 +11,9 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireAuth, requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
-import { enterpriseAllows, type EnterpriseChain } from '@/lib/enterprise'
+import { enterpriseAllows } from '@/lib/enterprise'
 import { chainForLocation, isBootstrapAdmin } from '@/lib/tenant'
+import { isForeignKeyError, isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -105,8 +106,13 @@ export async function POST(req: NextRequest) {
     if (!slug) return fail('Slug je obvezen.', 400)
     const exists = await db.organization.findUnique({ where: { slug } })
     if (exists) return fail('Organizacija s tem slug-om že obstaja.', 409)
-    const org = await db.organization.create({ data: { id: nid(), name: name.slice(0, 120), slug } })
-    return ok({ organization: { id: org.id, name: org.name, slug: org.slug } }, 201)
+    try {
+      const org = await db.organization.create({ data: { id: nid(), name: name.slice(0, 120), slug } })
+      return ok({ organization: { id: org.id, name: org.name, slug: org.slug } }, 201)
+    } catch (e) {
+      if (isUniqueConstraintError(e)) return fail('Organizacija s tem slug-om že obstaja.', 409)
+      throw e
+    }
   }
 
   if (kind === 'brand') {
@@ -162,7 +168,13 @@ export async function POST(req: NextRequest) {
         return fail('Property pripada drugi blagovni znamki — povezava zavrnjena.', 403)
       }
     }
-    await db.location.update({ where: { id: locationId }, data: { propertyId } })
+    try {
+      await db.location.update({ where: { id: locationId }, data: { propertyId } })
+    } catch (e) {
+      if (isNotFoundError(e)) return fail('Lokacija ne obstaja.', 404)
+      if (isForeignKeyError(e)) return fail('Property ne obstaja.', 404)
+      throw e
+    }
     return ok({ linked: true, propertyId, locationId })
   }
 

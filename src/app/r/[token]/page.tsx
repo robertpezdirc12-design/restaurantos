@@ -97,8 +97,21 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
     try {
       const url = `/api/public/reservations?token=${encodeURIComponent(token)}${date ? `&date=${date}` : ''}`
       const res = await fetch(url, { cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) { setPageErr(data?.error, 'resv.public.notFound'); setState(null); return }
+      const data = await res.json().catch(() => null)
+      const isObj = Boolean(data) && typeof data === 'object' && !Array.isArray(data)
+      const hasSlots =
+        isObj &&
+        typeof (data as { date?: unknown }).date === 'string' &&
+        Boolean((data as { policy?: unknown }).policy)
+      if (!res.ok || !hasSlots) {
+        const errMsg = isObj ? (data as { error?: unknown }).error : undefined
+        setPageErr(
+          errMsg,
+          date || res.ok || res.status !== 404 ? 'guest.error.unreachableRetry' : 'resv.public.notFound',
+        )
+        setState(null)
+        return
+      }
       const s = data as SlotsState
       setState(s)
       setDateKey(s.date)
@@ -108,9 +121,10 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
       // zdaj v nadaljevanju po await, z istim rezultatom ob vsaki spremembi politike)
       setParty((p) => Math.min(Math.max(p, s.policy.minParty), s.policy.maxParty))
     } catch {
-      // omrežna napaka pri PREKLOPU dneva ne uniči že naložene plošče —
-      // samo začetna nalagalna napaka postavi state null → error ekran
+      // omrežna napaka pri PREKLOPU dneva ne uniči že naložene plošče, a obnovi
+      // datumski kazalec na prikazano ploščo; začetna napaka pokaže error ekran
       if (!date && !state) setPageErrKey('guest.error.unreachableRetry')
+      else if (date && state) setDateKey(state.date)
     } finally {
       setLoading(false)
     }
@@ -149,8 +163,8 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, date: dateKey, time, partySize: party, name, phone, email, note }),
       })
-      const data = await res.json()
-      if (!res.ok) { formErr.set(data?.error, 'resv.public.errorRetry'); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { formErr.set(data?.error, 'resv.public.errorRetry'); return }
       setDone(data as BookingResult)
     } catch {
       formErr.setKey('guest.error.unreachableRetry')

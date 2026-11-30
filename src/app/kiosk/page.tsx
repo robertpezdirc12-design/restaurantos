@@ -95,8 +95,8 @@ function KioskInner() {
       try {
         const res = await fetch('/api/public/menu/availability', { cache: 'no-store', headers: { 'X-Device-Token': token } })
         if (!res.ok || res.status === 304) return
-        const d = (await res.json()) as { availability?: { id: string; isAvailable: boolean }[] }
-        if (!alive || !d.availability?.length) return
+        const d = (await res.json().catch(() => null)) as { availability?: { id: string; isAvailable: boolean }[] } | null
+        if (!alive || !d?.availability?.length) return
         const byId = new Map(d.availability.map((a) => [a.id, a.isAvailable]))
         setMenu((prev) => (prev
           ? { ...prev, items: prev.items.map((it) => (byId.has(it.id) ? { ...it, isAvailable: byId.get(it.id)! } : it)) }
@@ -182,13 +182,16 @@ function KioskInner() {
     pageErr.clear()
     try {
       const res = await fetch('/api/public/menu', { headers: { 'X-Device-Token': tok }, cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      if (!res.ok && res.status < 500 && data) {
         // poslovna napaka (npr. kiosk ni aktiviran) — ponavljanje ne pomaga
         stopRetry()
         setRetryHint(false)
         pageErr.set(data?.error, 'guest.kiosk.notActivated')
         return
+      }
+      if (!res.ok || !data) {
+        throw new Error('RETRY')
       }
       stopRetry()
       setMenu(data)
@@ -228,8 +231,8 @@ function KioskInner() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: val }),
         })
-        const data = await res.json()
-        if (!res.ok || !data.device?.token) { pageErr.set(data?.error, 'guest.kiosk.activationFailed'); return }
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !data?.device?.token) { pageErr.set(data?.error, 'guest.kiosk.activationFailed'); return }
         localStorage.setItem(TOKEN_KEY, data.device.token)
         setToken(data.device.token)
         await loadMenu(data.device.token)
@@ -329,8 +332,8 @@ function KioskInner() {
           items: cart.map((l) => ({ menuItemId: l.item.id, qty: l.qty, note: l.note || undefined, modifierIds: l.modifiers.map((m) => m.id) })),
         }),
       })
-      const data = await res.json()
-      if (!res.ok) { pageErr.set(data?.error, 'guest.error.orderFailed'); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { pageErr.set(data?.error, 'guest.error.orderFailed'); return }
       setDone({ orderNumber: data.orderNumber, total: data.total })
       setCart([])
     } catch {
