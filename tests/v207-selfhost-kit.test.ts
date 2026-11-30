@@ -251,7 +251,7 @@ describe('Č2 — kit na disku', () => {
 
 describe('Č3 — registri v1.207.0', () => {
   test('verzija 1.212.0', () => {
-    expect(APP_VERSION).toBe('1.314.10')
+    expect(APP_VERSION).toBe('1.314.11')
   })
 
   test('oznaka slike v compose sledi APP_VERSION (enkratna resnica)', () => {
