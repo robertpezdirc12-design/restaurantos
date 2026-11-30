@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.5-lang-toggle-w6
+Task ID: v1.314.6-lang-toggle-w7
+
+## Jezikovni preklopec val 7: obračun plač payr.* (v1.314.6)
+
+**Nadaljevanje strategije A** (valovi 1–6 zlit s PR #174–#179). Sedmi val pokriva **vseh 129 preostalih `payr.*` ključev** — obračun plač: obdobja (ustvari/zaključi/ponovno odpri), vnos ure z ID-ji, podatkovne izjeme (7 vrst), plačne postavke po delovnih mestih, noge doplačil (noč/nedelja/praznik/nadure), napitnine, izvozi CSV/JSON.
+
+**Števci:** EN/DE/IT 1134 → **1263/1263/1263**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po sedmih valovih **988 staff ključev** prevedenih; preostalih ~3390 (crm 115, resv 108, trf 96, lcov 93…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `payr.desc` → **`crm.reload`** (payr preveden; `crm.desc` ne obstaja — uporabljen obstoječ ključ);
+- SHARED/DE/IT seti +`payr.status`/`payr.hash`/`payr.format` (izposojenke), DE +`payr.day` (Datum), IT +`payr.byType` (Tipi);
+- doc §8 EN števec 1134 → **1263**;
+- sweep `1.314.5` → **`1.314.6`** + Task ID `v1.314.6-lang-toggle-w7` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 6: nabavni tok proc.* (v1.314.5)
 
