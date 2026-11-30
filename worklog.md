@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.7-lang-toggle-w8
+Task ID: v1.314.8-lang-toggle-w9
+
+## Jezikovni preklopec val 9: rezervacije resv.* (v1.314.8)
+
+**Nadaljevanje strategije A** (valovi 1–8 zlit s PR #174–#181). Deveti val pokriva **vseh 108 preostalih `resv.*` ključev** — rezervacije: samodejno dodeljevanje miz (kombinacije miz), ritem prihodov (pacing), opomniki 24 h (množinski potrditveni dialog), statusi (potrjena/prišel/no-show), javni widget (rotacija povezave, namestitev), viri.
+
+**Števci:** EN/DE/IT 1378 → **1486/1486/1486**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po devetih valovih **1211 staff ključev** prevedenih; preostalih ~3170 (trf 96, lcov 93, fc 77, bat 76…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `resv.upcoming` → **`trf.title`** (resv preveden);
+- SHARED/DE/IT seti +`resv.sourcePhone` (DE == SL "Telefon");
+- doc §8 EN števec 1378 → **1486**;
+- sweep `1.314.7` → **`1.314.8`** + Task ID `v1.314.8-lang-toggle-w9` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 8: gostje in CRM crm.* (v1.314.7)
 
