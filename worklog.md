@@ -19,7 +19,11 @@ Task ID: v1.314.3-lang-toggle-w4
 - doc §8 EN števec 671 → **856**;
 - sweep `1.314.2` → **`1.314.3`** + Task ID `v1.314.3-lang-toggle-w4` (63 worklog testov + APP_VERSION testi).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 130/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.3, val 4):** PR **#177** zlit → merge commit **`a9199b4`** (2026-11-30T20:09:07Z) → main CI **`46502981553` SUCCESS**.
+
+**INCIDENT (NADALJEVANJE #176):** Vercel Git integration spet NI prejela webhooka (~8 min po mergeu `a9199b4`; production = še `6c047e7` = val 3). Ročni `create_deployment` ZAVRNJEN: **HTTP 402 `api-deployments-free-per-day`** (free plan, >100 deployov/dan — kvota potrjena tudi za danes, poskus čez 24 h). **Stanje: main = `a9199b4` (val 4 zlit, CI zelen), produkcija = `6c047e7` (val 3)** — aplikacija dela; val 4 pride v produkcijo, ko webhook končno pride (ali ko poteče kvota). *Ne ponavljati create_deployment danes.*
 
 ---
 
