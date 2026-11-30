@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.9-lang-toggle-w10
+Task ID: v1.314.10-lang-toggle-w11
+
+## Jezikovni preklopec val 11: strošek dela in kritje lcov.* (v1.314.10)
+
+**Nadaljevanje strategije A** (valovi 1–10 zlit s PR #174–#183). Enajsti val pokriva **vseh 93 preostalih `lcov.*` ključev** — strošek dela in pokritost izmen: KPI (Labor %, SPH, strošek/naročilo), ure/dnevi, kakovost podatkov (dq.*), napoved prodaje brez AI, opozorila.
+
+**Števci:** EN/DE/IT 1582 → **1675/1675/1675**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po enajstih valovih **1400 staff ključev** prevedenih; preostalih ~2980 (fc 77, bat 76, gc 73, haccp 72, inv 71…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `lcov.title` → **`fc.title`** (lcov preveden);
+- SHARED/DE/IT seti +lcov (izposojenke CSV/Labor %/SPH, razponi ur), DE +`lcov.colDate`/`lcov.fcDate`, IT +`lcov.footCurrencies`;
+- doc §8 EN števec 1582 → **1675**;
+- sweep `1.314.9` → **`1.314.10`** + Task ID `v1.314.10-lang-toggle-w11` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 10: medlokacijski prenosi trf.* (v1.314.9)
 
