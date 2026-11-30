@@ -5,6 +5,16 @@
 
 ---
 
+Task ID: v1.313.1-nodemailer-patch
+Agent: glavni agent (Arena)
+Task: **v1.313.1 — nodemailer10.6.1→10.6.2 (patch)** — edina preostala nadgradnja iz `npm outdated` po valu14 majors (prisma8-rc in typescript7 = namenoma preskočena z utemeljitvijo).
+
+Work Log:
+- **Stanje po14 majors**:0 odprtih PR/issue-jev, main CI zelen; `npm outdated` = samo3 zaostanki — prisma8.0.0-rc.36 (RC — preskočeno), typescript7 (typescript-eslint peer <6.1.0 — preskočeno), nodemailer10.6.2 (PATCH — ta val).
+- **nodemailer@10.6.2** (`npm install --no-package-lock` + `bun install --lockfile-only` → lock855 paketov): uporaba v `src/lib/daily-email.ts` (tip `SendMailOptions`) in `src/lib/reminders.ts` (default `nodemailer` + `Transporter`) — patch brez API sprememb; tsc0 takoj.
+- **Sweep**:113 datotek1.313.0 →1.313.1 (brez worklog zgodovine/package-lock).
+- **Verifikacija**: **suite 6309 pass / 0 fail** (1 prehodni flake — ponovni tečaj zelen), tsc0, lint0 (2 stara warninga), build0, check-secrets OK, check-schema-drift OK (142 modelov).
+
 Task ID: v1.313.0-14-major-dependencies
 Agent: glavni agent (Arena)
 Task: **v1.313.0 — 14 major dependency nadgradenj (uporabnik: ask_user "Da, začni s 14 majors")** — razvrstitev iz `npm outdated`: točno 14 major zaostankov.
@@ -24,7 +34,11 @@ Work Log:
   - **prisma8.0.0-rc.36** = release candidate (ne nameščamo; pin7.10.1 ostane — glede v1.312.0).
   - **typescript7** = typescript-eslint peer `>=4.8.4 <6.1.0` — TS7 ni podprt v ekosistemu (Next16/typescript-eslint8); nadgrajeno na **6.0.3** = največji podprt major.
 - **Sweep**: 113 datotek 1.312.0 → 1.313.0 (brez worklog zgodovine/package-lock).
-- **Verifikacija**: tsc0, lint0 (2 stara warninga), build0 (web-push4 ESM fix), **suite 6268 pass / 0 fail**, check-secrets OK, check-schema-drift OK (142 modelov) — lokalno. Napake med potjo: (1) web-push4 default import → named imports; (2) sweep `Task ID` string → popravljenih63 testov na dejanski ID vala; (3) `js-yaml` ni več transitiv (eslint10 brez @eslint/eslintrc) → test odporen na obe stanji; (4) `npm install` brez DATABASE_URL regenerira postgres client → lokalno ponoven `prisma generate --schema schema.sqlite.prisma`. CI + merge: v nadaljevanju.
+- **Verifikacija**: tsc0, lint0 (2 stara warninga), build0 (web-push4 ESM fix), suite6268/0, check-secrets OK, check-schema-drift OK (142 modelov) — lokalno. Napake med potjo: (1) web-push4 default import → named imports; (2) sweep `Task ID` string → popravljenih63 testov na dejanski ID vala; (3) `js-yaml` ni več transitiv (eslint10 brez @eslint/eslintrc) → test conditional na obe stanji (installed + resolved); (4) `npm install` brez DATABASE_URL regenerira postgres client → lokalno ponoven `prisma generate --schema schema.sqlite.prisma`; (5) TIER B nadgradnje niso bile v bun.lock (CI frozen-lockfile padec) → `bun install --lockfile-only` (883 paketov); (6) merge recovery: remote arena veja (#163/#165) + origin/main (#166 wave-410) → konflikti rešeni (14 testov na1.313.0, worklog rekonstruiran, SECURITY-BOUNDARY združen).
+- MERGE: **PR #167 ZLIT** (`93a7c7f`,2026-11-30T14:44:44Z, --merge po lastnikovem glasu — ask_user "da"). PR CI =6/6 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel Preview Comments, cubic).
+- MAIN CI po mergeju: run `46442381038` SUCCESS (4m20s) — vsi3 jobi (tests, typecheck-prod, neon-smoke) success; samo KNOWN drifti (0 nepričakovanih).
+- VERCEL PROD: deployment `8169072637` (Production) → "Deployment has completed" / success (14:46:54Z).
+- **14 MAJORS KONČANO**: TIER A6/6 odstranjenih (lock1038→883), TIER B7/7 nadgrajenih (2 preskočena z utemeljitvijo: prisma8-rc = RC, typescript7 = typescript-eslint peer <6.1.0 → TS6.0.3 = največji podprt major).
 
 Task ID: v1.312.0-410-prisma7-safety-hardening
 Agent: glavni agent (Arena)

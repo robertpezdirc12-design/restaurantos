@@ -212,9 +212,9 @@ describe('v1.265.0 Č2 — dvojna avtorizacija + DDL + UI montaža', () => {
 
 describe('v1.265.0 Ž — registri', () => {
   test('Ž1: verzija 1.265.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.313.0')
-    expect(read('src/lib/version.ts')).toContain("'1.313.0'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.0')
+    expect(APP_VERSION).toBe('1.313.1')
+    expect(read('src/lib/version.ts')).toContain("'1.313.1'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.1')
   })
 
   test('Ž2: i18n pariteta SL/HR 4384/4384 (+4 ključi v1.279.0)', () => {
@@ -258,6 +258,6 @@ describe('v1.265.0 Ž — registri', () => {
 
   test('Ž6: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.0-14-major-dependencies')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 })

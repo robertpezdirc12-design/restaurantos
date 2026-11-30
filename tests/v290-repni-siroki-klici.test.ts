@@ -190,16 +190,16 @@ describe('v290 Ç3: merilne pogodbe (klasifikacija po teku)', () => {
 
 describe('v290 Ž: registri', () => {
   test('verzija 1.311.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.313.0')
+    expect(APP_VERSION).toBe('1.313.1')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.0')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.1')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.0-14-major-dependencies')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 
   test('TEST_PREFIXES: 142 z v290- registrirano (v1.291.0 dodal v291-)', () => {
