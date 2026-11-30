@@ -27,6 +27,10 @@ Task ID: v1.314.2-lang-toggle-w3
 
 **Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov), `bun audit` **0/810**; happy-dom repro: EN → "Sign in", DE → "Anmelden".
 
+**MERGE (v1.314.2):** PR **#176** zlit → merge commit **`6c047e7`** (2026-11-30T19:18:51Z) → main CI **`46493847899` SUCCESS** → **Vercel production ročno pospešeno** (spodaj).
+
+**INCIDENT — Vercel Git integration NI prejela webhooka:** po mergeu `6c047e7` (~20 min) NI bilo `deployment` eventa za main (primerjava: #175 je bil deployan v **4 s**; #176 NI nikoli). GitHub deployment zapis za ta sha se ni pojavil, `list_deployments` je kazal zadnji production = `da6f57c` (#175). **Rešitev:** ročni production deploy prek Vercel connectorja `create_deployment` (`git_source` = github/main, `target` = production) → `dpl_4sp2YqEf2uPX3mvr6NQvU9JizaRq` = **`6c047e7`, READY, PROMOTED** (build65 s, alias `restaurantos-…vercel.app` assignan). *Vzrok webhook zamude neznan* (app dela — preview deploy veje `856453e` je istočasno uspel); naslednji merge preveriti, ali se je integracija »zbudila« — če ne, ponoviti ročni deploy.
+
 ---
 
 Task ID: v1.314.1-lang-toggle-w2
