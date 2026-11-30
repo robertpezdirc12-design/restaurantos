@@ -23,17 +23,31 @@
  * 503 tudi pri infra napaki) in NE uporablja tega helperja.
  */
 
-/** PrismaClientKnownRequestError oblika (code + meta.code/message). */
+/** PrismaClientKnownRequestError oblika (code + meta.code/message ali Prisma 7 driverAdapterError). */
+interface DriverAdapterCause {
+  kind?: string
+  originalCode?: string
+  originalMessage?: string
+  message?: string
+}
+
 interface RawPrismaError {
   code?: string
-  meta?: { code?: string; message?: string }
+  meta?: {
+    code?: string
+    message?: string
+    driverAdapterError?: {
+      cause?: DriverAdapterCause
+    }
+  }
   message?: string
 }
 
 /**
  * Ali napaka pomeni "tabela ali stolpec ne obstaja" (DDL pending)?
- * P2021/P2022 = tipizirane poizvedbe; P2010 + driver koda/sporočilo = raw.
- * VSE ostalo (P1001 unreachable, timeout, sintaksa …) → false — infra
+ * P2021/P2022 = tipizirane poizvedbe; P2010 + driver koda/vrsta/sporočilo = raw
+ * (Prisma 6 `meta.code`/`meta.message` in Prisma 7 `meta.driverAdapterError.cause`).
+ * VSE ostalo (P1001 unreachable, timeout, 42601 sintaksa …) → false — infra
  * resnica, ne lažni pending (ista politika kot prej).
  */
 export function isMissingSchemaError(e: unknown): boolean {
@@ -41,12 +55,19 @@ export function isMissingSchemaError(e: unknown): boolean {
   const code = err.code
   if (code === 'P2021' || code === 'P2022') return true
   if (code === 'P2010') {
-    const dbCode = String(err.meta?.code ?? '')
+    const cause = err.meta?.driverAdapterError?.cause
+    // Prisma 7 driver adapterji (@prisma/adapter-pg): kind ob 42P01/42703
+    if (cause?.kind === 'TableDoesNotExist' || cause?.kind === 'ColumnNotFound') return true
+    const dbCode = String(err.meta?.code ?? cause?.originalCode ?? '')
     // Postgres: undefined_table / undefined_column
     if (dbCode === '42P01' || dbCode === '42703') return true
-    // SQLite: splošna koda "1" — odloča sporočilo
-    const msg = String(err.meta?.message ?? err.message ?? '')
+    // SQLite: splošna koda "1" — odloča sporočilo (tudi brez meta v serializiranem errorju)
+    const msg = String(err.meta?.message ?? cause?.originalMessage ?? cause?.message ?? err.message ?? '')
     if (/no such (table|column)/i.test(msg)) return true
+    // Postgres sporočilni fallback, če meta ni preživel, a brez mešanja z drugimi SQL kodami (npr. 42601)
+    if (!dbCode && (/(?:relation|column)\s+"[^"]+"\s+does not exist/i.test(msg) || /Code:\s*`?(?:42P01|42703)`?/.test(msg))) {
+      return true
+    }
   }
   return false
 }

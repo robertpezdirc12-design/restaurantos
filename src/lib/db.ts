@@ -35,33 +35,36 @@ export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string
   return 'file:./db/dev.db'
 }
 
+export const PG_BUILD_PLACEHOLDER = 'postgresql://placeholder:placeholder@localhost:5432/placeholder'
+
 // Prisma 7: driver adapter je obvezen (glej ./prisma-adapter).
-function createDb(): PrismaClient {
-  const url = resolveDatabaseUrl()
+export function createDb(
+  env: NodeJS.ProcessEnv = process.env,
+  buildClient: (url: string) => PrismaClient = (u) =>
+    new PrismaClient({
+      adapter: createPrismaAdapter(u),
+      log: LOG_LEVELS,
+    }),
+): { client: PrismaClient; adapterUrl: string } {
+  const url = resolveDatabaseUrl(env)
   if (
-    !process.env.DATABASE_URL?.trim() &&
-    process.env.NEXT_PHASE === 'phase-production-build' &&
-    process.env.RESTAURANTOS_LOCAL !== '1'
+    !env.DATABASE_URL?.trim() &&
+    env.NEXT_PHASE === 'phase-production-build' &&
+    env.RESTAURANTOS_LOCAL !== '1'
   ) {
     // Next.js build brez DATABASE_URL (npr. CI visual-smoke) lahko gradi z
     // obema generiranima klientoma: Postgres (`schema.prisma`) ali SQLite
     // zrcalo (`schema.sqlite.prisma`). Brez tega poskusa bi fallback `file:`
     // izbral PrismaLibSql proti Postgres klientu in vrgel ob Collecting page data.
     try {
-      return new PrismaClient({
-        adapter: createPrismaAdapter('postgresql://placeholder:placeholder@localhost:5432/placeholder'),
-        log: LOG_LEVELS,
-      })
+      return { client: buildClient(PG_BUILD_PLACEHOLDER), adapterUrl: PG_BUILD_PLACEHOLDER }
     } catch {
-      return new PrismaClient({ adapter: createPrismaAdapter(url), log: LOG_LEVELS })
+      return { client: buildClient(url), adapterUrl: url }
     }
   }
-  return new PrismaClient({
-    adapter: createPrismaAdapter(url),
-    log: LOG_LEVELS,
-  })
+  return { client: buildClient(url), adapterUrl: url }
 }
 
-export const db = globalForPrisma.prisma ?? createDb()
+export const db = globalForPrisma.prisma ?? createDb().client
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
