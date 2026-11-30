@@ -19,7 +19,11 @@ Task ID: v1.314.9-lang-toggle-w10
 - doc §8 EN števec 1486 → **1582**;
 - sweep `1.314.8` → **`1.314.9`** + Task ID `v1.314.9-lang-toggle-w10` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.9, val 10):** PR **#183** zlit → merge commit **`95837f5`** (2026-11-30T22:15:30Z) → main CI **`46525243841` SUCCESS**.
+
+**Vercel (webhook zamuda — NADALJEVANJE):** production = še `e15898f` (#178, val 5) — webhook NI prišel za #179–#183; ročni deploy onemogočen (kvota 402, ne ponavljati danes). **Vali 6–10 so v mainu (CI zelen), v produkciji ko webhook pride.**
 
 ---
 
