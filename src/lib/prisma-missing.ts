@@ -23,7 +23,7 @@
  * 503 tudi pri infra napaki) in NE uporablja tega helperja.
  */
 
-/** PrismaClientKnownRequestError oblika (code + meta.code/message ali Prisma 7 driverAdapterError). */
+/** Vzrok gonilniške napake Prisma 7 adapterja (pg/libsql). */
 interface DriverAdapterCause {
   kind?: string
   originalCode?: string
@@ -31,6 +31,7 @@ interface DriverAdapterCause {
   message?: string
 }
 
+/** PrismaClientKnownRequestError oblika (code + meta.code/message ali Prisma 7 driverAdapterError). */
 interface RawPrismaError {
   code?: string
   meta?: {
