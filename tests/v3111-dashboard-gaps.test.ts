@@ -20,9 +20,9 @@ const read = (p: string) => readFileSync(join(root, p), 'utf-8')
 
 describe('v1.311.1 — val (verzioniran: +13 i18n ključev)', () => {
   test('APP_VERSION in compose pin', () => {
-    expect(APP_VERSION).toBe('1.313.1')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.313.1'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.1')
+    expect(APP_VERSION).toBe('1.314.0')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.0'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.0')
   })
 
   test('i18n: vseh13 novih ključev v sl IN hr + števec 4384', () => {
@@ -42,7 +42,7 @@ describe('v1.311.1 — val (verzioniran: +13 i18n ključev)', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.0-lang-toggle')
   })
 })
 

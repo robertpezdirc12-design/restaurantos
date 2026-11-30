@@ -260,8 +260,14 @@ describe('i18n gostov — regresija hardcodiranih besedil (kiosk + QR stran)', (
 // ─── P1-5: ANGLEŠČINA ZA GOSTE (delni slovar) ───
 
 describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
-  // Ključi, kjer je SL vrednost že angleška (neprevedljiva oznaka)
-  const SHARED_WITH_SL = new Set(['guest.display.title']) // 'Customer display' v obeh
+  // Ključi, kjer je SL vrednost že angleška (neprevedljiva oznaka) — guest oz
+  // v1.314.0 tudi staff ključi, kjer je vsebin identična v vseh jezikih
+  // (blagovna znamka, mednarodni izrazi, formati z {n}/{w}/{sum}, —).
+  const SHARED_WITH_SL = new Set([
+    'guest.display.title', // 'Customer display' v obeh
+    'common.app', 'login.pin', 'login.footer', 'tabs.haccp',
+    'dash.paidTodayInfo', 'dash.noGuestData', 'dash.footer', 'dash.itemsCount',
+  ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
     expect(enGuestGaps()).toEqual([]) // centralna uveljavljava (src/lib/i18n/index.ts)
@@ -302,8 +308,10 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     expect(t('en', 'guest.feedback.starAria', { label: 'Food', n: 4 })).toBe('Food: 4 of 5')
   })
 
-  test('fallback veriga: dashboard ključ v EN vrne SL (delna pokritost je varna)', () => {
-    expect(t('en', 'common.save')).toBe(sl['common.save'])
+  test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
+    // v1.314.0: common/tabs/login/dash/nav so prevedeni — fallback dokazujemo na
+    // ključu izven prevedenih skupin (orders.*) in na neobstoječem ključu.
+    expect(t('en', 'orders.none')).toBe(sl['orders.none'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -321,8 +329,17 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
 
 describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   // DE: zakonito identične vrednosti s SL — izposojenke, ki v nemščini pomenijo
-  // natanko isto ('Telefon', 'Termin'; EN primerjava: guest.display.title)
-  const DE_SHARED_WITH_SL = new Set(['resv.public.phone', 'web.store.phone', 'resv.public.when'])
+  // natanko isto ('Telefon', 'Termin'; EN primerjava: guest.display.title) +
+  // v1.314.0 staff ključi z enako vsebino (brand/PIN/HACCP/formati — isti seznam
+  // kot SHARED_WITH_SL v EN delu + resv/web izposojenke)
+  const DE_SHARED_WITH_SL = new Set([
+    'resv.public.phone', 'web.store.phone', 'resv.public.when',
+    'guest.display.title',
+    'common.app', 'login.pin', 'login.footer', 'tabs.haccp',
+    'dash.paidTodayInfo', 'dash.noGuestData', 'dash.footer', 'dash.itemsCount',
+  ])
+  // IT: enako + 'saldo' (italijansko = slovensko)
+  const IT_SHARED_WITH_SL = new Set([...DE_SHARED_WITH_SL, 'common.saldo'])
 
   // Ključi predpon gostovskih površin v SL (isti seznam kot v EN testu + lbl/web)
   function guestSurfaceKeys(dict: Record<string, string>): string[] {
@@ -352,7 +369,7 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('DE/IT vrednosti so resnično prevedene (niso SL besedila, razen dokumentiranih)', () => {
-    for (const [name, dict, shared] of [['de', de, DE_SHARED_WITH_SL], ['it', it, new Set<string>()]] as const) {
+    for (const [name, dict, shared] of [['de', de, DE_SHARED_WITH_SL], ['it', it, IT_SHARED_WITH_SL]] as const) {
       for (const k of Object.keys(dict)) {
         if (shared.has(k)) continue
         if (dict[k] === sl[k]) throw new Error(`${name.toUpperCase()} vrednost identična SL (neprevedeno): "${k}"`)
@@ -429,9 +446,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     expect(t('sl', 'guest.lang.it')).toBe('Italijanščina')
   })
 
-  test('fallback veriga: dashboard ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    expect(t('de', 'common.save')).toBe(sl['common.save'])
-    expect(t('it', 'common.save')).toBe(sl['common.save'])
+  test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
+    // v1.314.0: common/tabs/login/dash/nav so prevedeni — fallback dokazujemo na
+    // ključu izven prevedenih skupin (orders.*).
+    expect(t('de', 'orders.none')).toBe(sl['orders.none'])
+    expect(t('it', 'orders.none')).toBe(sl['orders.none'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
