@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { api, fmtEUR, fmtFixedSI, fmtPctSigned, fmtStampSI, getUser } from '@/lib/client'
+import { api, fmtEUR, fmtFixedSI, fmtPctSigned, isConflictError, fmtStampSI, getUser } from '@/lib/client'
 import { vatFromGross, isHappyActive } from '@/lib/billing'
 import { toast } from '@/hooks/use-toast'
 import { APP_VERSION } from '@/lib/version'
@@ -485,6 +485,8 @@ function DashboardInner() {
   const [cart, setCart] = useState<Record<string, number>>({})
   const [sending, setSending] = useState(false)
   const [payingOrder, setPayingOrder] = useState<OrderT | null>(null)
+  const payingOrderIdRef = useRef<string | null>(null)
+  useEffect(() => { payingOrderIdRef.current = payingOrder?.id ?? null }, [payingOrder?.id])
   const [invoice, setInvoice] = useState<{ eor: string; invoiceNumber: string; id?: string } | null>(null)
   /* OSS-15 (v1.201.0): zvočna potrditev plačila — nastavitev NA NAPRAVO
      (localStorage ro_payment_cue; vzorec kdsSound). Privzeto vklopljeno;
@@ -594,6 +596,8 @@ function DashboardInner() {
   const [parts, setParts] = useState<PayPart[]>([])
   // OPS-7 (v1.68.0): urejevalnik naročila (NaročiloSheet) + split po izstavkih + coursing
   const [orderSheet, setOrderSheet] = useState<OrderT | null>(null)
+  const orderSheetIdRef = useRef<string | null>(null)
+  useEffect(() => { orderSheetIdRef.current = orderSheet?.id ?? null }, [orderSheet?.id])
   const [sheetCourses, setSheetCourses] = useState<CourseT[]>([])
   // v1.255.0 (PRIMERJAVA-VMESNIKOV-2026 §29): potrditveni banner na vrhu urejevalnika
   // naročila in plačilnega dialoga (Lightspeed »Order view confirmation banner«) —
@@ -808,7 +812,7 @@ function DashboardInner() {
     if (!resvDialogOpen) return
     void (async () => {
       try {
-        const d = await api<{ combos: { id: string; tableIds: string[] }[] }>(`/api/tables/combos${viewLoc ? `?locationId=${viewLoc}` : ''}`)
+        const d = await api<{ combos: { id: string; tableIds: string[] }[] }>(`/api/tables/combos${viewLoc ? `?locationId=${encodeURIComponent(viewLoc)}` : ''}`)
         setTableCombos(d.combos ?? [])
       } catch { /* fail-soft — uporabi zadnji znani seznam */ }
     })()
@@ -1030,7 +1034,7 @@ function DashboardInner() {
       const hp = (p: string) => manage || effPerms.includes(p)
       const hpAny = (...ps: string[]) => manage || ps.some((x) => effPerms.includes(x))
       const [d, t, o, oh, k, m, e, r, rec, inv, sh, fin, haccpRows, ex, loy, sup, recp, jb, fb, ls, ig, wb, el, se, dv, au, dl, lc, vg, tc, pn] = await Promise.all([
-        soft(api<{ stats: Stats }>(`/api/dashboard${viewLocRef.current ? `?locationId=${viewLocRef.current}` : ''}`)),
+        soft(api<{ stats: Stats }>(`/api/dashboard${viewLocRef.current ? `?locationId=${encodeURIComponent(viewLocRef.current)}` : ''}`)),
         soft(api<{ tables: TableT[] }>('/api/tables')),
         soft(api<{ orders: OrderT[] }>('/api/orders')),
         // OSS-4 (v1.204.0): zadržana naročila prihajajo iz LOČENega pridobivanja —
@@ -1044,13 +1048,13 @@ function DashboardInner() {
         soft(api<{ queue: OrderT[]; stationTargets?: Record<string, number | null>; stations?: KdsStationT[]; tasks?: KdsTaskT[]; stationStats?: KdsStationStatT[]; ticketSequences?: Record<string, number>; ticketSequenceDdlActive?: boolean; expoFireLocations?: Record<string, boolean> }>(`/api/kitchen${kdsStationRef.current && kdsStationRef.current !== 'ALL' ? `?station=${kdsStationRef.current}` : ''}`)),
         // v1.164.0 (Neon egress): počasni viri samo v polnem 60-sekundnem ciklu
         // v1.164.0 (Neon egress): počasni viri samo v polnem 60-sekundnem ciklu
-        dashboardPollIncludes(scope, 'menus') ? soft(api<{ items: MenuT[]; categories: CategoryT[] }>(`/api/menus${viewLocRef.current ? `?locationId=${viewLocRef.current}` : ''}`)) : undefined,
+        dashboardPollIncludes(scope, 'menus') ? soft(api<{ items: MenuT[]; categories: CategoryT[] }>(`/api/menus${viewLocRef.current ? `?locationId=${encodeURIComponent(viewLocRef.current)}` : ''}`)) : undefined,
         full && hp('employees.manage') ? soft(api<{ employees: EmployeeT[] }>('/api/employees')) : undefined,
         dashboardPollIncludes(scope, 'reservations') ? soft(api<{ reservations: ReservationT[] }>('/api/reservations')) : undefined,
         dashboardPollIncludes(scope, 'furs') ? soft(api<{ receipts: ReceiptT[] }>('/api/furs')) : undefined,
         full ? soft(api<{ inventory: InventoryT[] }>('/api/inventory')) : undefined,
         dashboardPollIncludes(scope, 'shifts') ? soft(api<{ shifts: ShiftT[] }>('/api/shifts')) : undefined,
-        full && hp('reports.sales') ? soft(api<FinancialT>('/api/reports/financial')) : undefined,
+        full && hp('reports.sales') ? soft(api<FinancialT>(`/api/reports/financial${viewLocRef.current ? `?locationId=${encodeURIComponent(viewLocRef.current)}` : ''}`)) : undefined,
         full && hpAny('haccp.execute', 'settings.manage') ? soft(api<{ haccpChecks: HaccpT[] }>('/api/haccp')) : undefined,
         full && hp('reports.sales') ? soft(api<{ expenses: ExpenseT[]; categoriesEnabled?: boolean }>('/api/expenses')) : undefined,
         full && hp('settings.manage') ? soft(api<{ accounts: LoyaltyT[] }>('/api/loyalty')) : undefined,
@@ -1073,7 +1077,7 @@ function DashboardInner() {
         // v1.245.0 (§19): kombinacije miz za velike družbe (dialog + avtododelitev;
         // isti lastnik kot rezervacije — vratar 'reservations')
         dashboardPollIncludes(scope, 'reservations') && hp('reservations.manage')
-          ? soft(api<{ combos: { id: string; tableIds: string[] }[]; excludedTableIds: string[] }>(`/api/tables/combos${viewLocRef.current ? `?locationId=${viewLocRef.current}` : ''}`))
+          ? soft(api<{ combos: { id: string; tableIds: string[] }[]; excludedTableIds: string[] }>(`/api/tables/combos${viewLocRef.current ? `?locationId=${encodeURIComponent(viewLocRef.current)}` : ''}`))
           : undefined,
         // STREŽNI VAL v1.248.0 (§22 B): prednastavljene opombe (requireAuth — vse
         // vloge; isti vratar 'menus' kot skupine opcij — POS izbira v košaricah)
@@ -1153,13 +1157,26 @@ function DashboardInner() {
     } catch { /* 401 → redirect handled in api() */ } finally { setRefreshing(false) }
   }, [])
 
-  // Triage ⑧ — preklop lokacije v glavi: takojšen refetch Pregled statistike
+  // Triage ⑧ — preklop lokacije v glavi: takojšen refetch Pregled statistike,
+  // finančnih KPI kartic (dashboard wave) in lokacijskega menija
   useEffect(() => {
     if (firstRunLoc.current) { firstRunLoc.current = false; return }
     viewLocRef.current = viewLoc
-    api<{ stats: Stats }>(`/api/dashboard${viewLoc ? `?locationId=${viewLoc}` : ''}`)
-      .then((d) => setStats(d.stats))
+    const ac = new AbortController()
+    const locQ = viewLoc ? `?locationId=${encodeURIComponent(viewLoc)}` : ''
+    api<{ stats: Stats }>(`/api/dashboard${locQ}`, { signal: ac.signal })
+      .then((d) => { if (!ac.signal.aborted) setStats(d.stats) })
       .catch(() => { /* stabilnost — naslednji load osveži */ })
+    api<{ items: MenuT[]; categories: CategoryT[] }>(`/api/menus${locQ}`, { signal: ac.signal })
+      .then((m) => { if (!ac.signal.aborted) { setMenu(m.items); setCategories(m.categories) } })
+      .catch(() => { /* stabilnost */ })
+    const { canManage: manage, perms: curPerms } = gateRef.current
+    if (manage || curPerms.includes('reports.sales')) {
+      api<FinancialT>(`/api/reports/financial${locQ}`, { signal: ac.signal })
+        .then((fin) => { if (!ac.signal.aborted) setFinancial(fin) })
+        .catch(() => { /* stabilnost */ })
+    }
+    return () => { ac.abort() }
   }, [viewLoc])
 
   // Naloga #7: privzeti pogled čez vse lokacije (glava → preklop lokacije) je
@@ -1347,6 +1364,7 @@ function DashboardInner() {
         setCart({}); setCartVariants([]); setCartNotes({}); setNewOrderTable(null)
         toast({ title: t('net.offlineOrderQueued') })
       } else {
+        if (isConflictError(err)) void load()
         toast({ title: (err as Error).message, variant: 'destructive' })
       }
     } finally { setSending(false) }
@@ -1441,10 +1459,39 @@ function DashboardInner() {
   async function refreshSheetOrder(orderId: string) {
     try {
       const d = await api<{ order: OrderT }>(`/api/orders/${orderId}`)
-      setOrderSheet(d.order)
+      if (orderSheetIdRef.current !== orderId) return
+      setOrderSheet((cur) => (cur?.id === orderId ? d.order : cur))
     } catch {
       /* pusti obstoječe stanje urejevalnika */
     }
+  }
+
+  /** 409 val: ob konfliktu v urejevalniku naročila osveži tloris, naročilo in tečaje. */
+  async function refreshOrderConflict(orderId: string) {
+    void load()
+    void refreshSheetOrder(orderId)
+    api<{ courses: CourseT[] }>(`/api/orders/${orderId}/courses`)
+      .then((d) => { if (orderSheetIdRef.current === orderId) setSheetCourses(d.courses) })
+      .catch(() => null)
+  }
+
+  /** 409 val: ob konfliktu v plačilnem/split dialogu osveži seznam, izstavke in račun. */
+  async function refreshPayingConflict(orderId: string, checkId: string | null) {
+    void load()
+    api<ChecksT>(`/api/orders/${orderId}/checks`)
+      .then((d) => { if (payingOrderIdRef.current === orderId) setChecksData(d) })
+      .catch(() => null)
+    api<{ bill: BillT; checkBill?: BillT; check?: { checkNumber: number } }>(`/api/orders/${orderId}/bill${checkId ? `?checkId=${checkId}` : ''}`)
+      .then((b) => {
+        if (payingOrderIdRef.current !== orderId) return
+        if (checkId && b.checkBill && b.check) {
+          setBill(b.checkBill)
+          setPayCheckNum(b.check.checkNumber)
+        } else {
+          setBill(b.bill)
+        }
+      })
+      .catch(() => null)
   }
 
   /** Issue #5: odpri dialog preklica postavke (razlogi se naložijo enkrat, 403 → prazno)
@@ -1502,6 +1549,7 @@ function DashboardInner() {
       toast({ title: t('void.done') })
       void load()
     } catch (e) {
+      if (isConflictError(e)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (e as Error).message, variant: 'destructive' })
     } finally {
       setSending(false)
@@ -1536,6 +1584,7 @@ function DashboardInner() {
       toast({ title: t('prc.done'), description: `${fmtEUR(d.overridden.oldPrice)} → ${fmtEUR(d.overridden.newPrice)}` })
       void load()
     } catch (e) {
+      if (isConflictError(e)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (e as Error).message, variant: 'destructive' })
     } finally {
       setSending(false)
@@ -1564,6 +1613,7 @@ function DashboardInner() {
       await load()
       void refreshSheetOrder(orderSheet.id)
     } catch (err) {
+      if (isConflictError(err)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1580,6 +1630,7 @@ function DashboardInner() {
       await load()
       void refreshSheetOrder(orderSheet.id)
     } catch (err) {
+      if (isConflictError(err)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1597,6 +1648,7 @@ function DashboardInner() {
       await load()
       void refreshSheetOrder(orderSheet.id)
     } catch (err) {
+      if (isConflictError(err)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1616,6 +1668,7 @@ function DashboardInner() {
       await load()
       void refreshSheetOrder(orderSheet.id)
     } catch (err) {
+      if (isConflictError(err)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1641,6 +1694,7 @@ function DashboardInner() {
         setSheetBanner(courseAssignBanner(course?.courseNumber, course?.name))
       }
     } catch (err) {
+      if (isConflictError(err)) void refreshOrderConflict(orderSheet.id)
       toast({ title: (err as Error).message, variant: 'destructive' })
     }
   }
@@ -1664,6 +1718,7 @@ function DashboardInner() {
       const d = await refreshChecks(payingOrder.id)
       setSplitOpen(d.checkCount > 1)
     } catch (err) {
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1681,6 +1736,7 @@ function DashboardInner() {
       const d = await refreshChecks(payingOrder.id)
       setSplitOpen(d.checkCount > 1)
     } catch (err) {
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1710,6 +1766,7 @@ function DashboardInner() {
       setSplitSel({})
       await refreshChecks(payingOrder.id)
     } catch (err) {
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1726,6 +1783,7 @@ function DashboardInner() {
       const d = await refreshChecks(payingOrder.id)
       setSplitOpen(d.checkCount > 1)
     } catch (err) {
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -1881,6 +1939,10 @@ function DashboardInner() {
       setExcAction(null)
       toast({ title: t('exc.done') })
     } catch (err) {
+      if (isConflictError(err)) {
+        if (excAction?.type === 'storno') void load()
+        else if (payingOrder) void refreshPayingConflict(payingOrder.id, payCheckId)
+      }
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally {
       setSending(false)
@@ -1927,6 +1989,7 @@ function DashboardInner() {
       await load()
     } catch (err) {
       // 400 (razlog obvezen — politika se je medtem spremenila) → odpri dialog
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       const msg = String((err as Error).message || '')
       if (/razlog|odobrit/i.test(msg)) {
         setExcAction({ type: 'discount-apply', discountId, switching: false })
@@ -1960,6 +2023,7 @@ function DashboardInner() {
       await load()
       toast({ title: t('cp.applied') })
     } catch (err) {
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       const msg = String((err as Error).message || '')
       if (/razlog|odobrit/i.test(msg)) {
         setExcAction({ type: 'coupon-apply', couponCode: code, switching: false })
@@ -2009,6 +2073,7 @@ function DashboardInner() {
       await api(`/api/tables/${t.id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
       await load()
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: (err as Error).message, variant: 'destructive' })
     }
   }
@@ -2129,6 +2194,7 @@ function DashboardInner() {
       playPaymentCue()
       await load()
     } catch (err) {
+      if (isConflictError(err)) void refreshPayingConflict(payingOrder.id, payCheckId)
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -2227,6 +2293,7 @@ function DashboardInner() {
       await load()
       toast({ title: t('mmv.fireDone', { n: d.firedCount }) })
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: t('common.error'), description: (err as Error).message, variant: 'destructive' })
     } finally { setMmvBusy(false) }
   }
@@ -2269,6 +2336,7 @@ function DashboardInner() {
       await load()
       toast({ title: t('order.holdDone') })
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: t('common.error'), description: (err as Error).message, variant: 'destructive' })
     } finally { setMmvBusy(false) }
   }
@@ -2281,6 +2349,7 @@ function DashboardInner() {
       await load()
       toast({ title: t('order.resumeDone') })
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: t('common.error'), description: (err as Error).message, variant: 'destructive' })
     } finally { setMmvBusy(false) }
   }
@@ -2295,6 +2364,7 @@ function DashboardInner() {
       await load()
       toast({ title: t('mmv.moveDone') })
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: t('common.error'), description: (err as Error).message, variant: 'destructive' })
     } finally { setMmvBusy(false) }
   }
@@ -2309,6 +2379,7 @@ function DashboardInner() {
       await load()
       toast({ title: t('mmv.mergeDone', { n: d.mergedItems }) })
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: t('common.error'), description: (err as Error).message, variant: 'destructive' })
     } finally { setMmvBusy(false) }
   }
@@ -2318,7 +2389,10 @@ function DashboardInner() {
     try {
       await api(`/api/tables/${t.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'FREE' }) })
       await load()
-    } catch (err) { toast({ title: (err as Error).message, variant: 'destructive' }) }
+    } catch (err) {
+      if (isConflictError(err)) void load()
+      toast({ title: (err as Error).message, variant: 'destructive' })
+    }
   }
 
   /* ── Issue #3: QR meni po mizah ── */
@@ -2490,6 +2564,7 @@ function DashboardInner() {
         }
         return
       }
+      if (isConflictError(err)) void load()
       toast({ title: msg, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -2503,6 +2578,7 @@ function DashboardInner() {
       if (d.sent) toast({ title: t('resv.reminderDone'), description: guestName })
       else toast({ title: t('resv.reminderFailed'), description: `${d.channels.email.detail} / ${d.channels.sms.detail}`, variant: 'destructive' })
     } catch (err) {
+      if (isConflictError(err)) void load()
       toast({ title: (err as Error).message, variant: 'destructive' })
     } finally { setSending(false) }
   }
@@ -2525,7 +2601,10 @@ function DashboardInner() {
     try {
       await api('/api/reservations', { method: 'PATCH', body: JSON.stringify({ id, status }) })
       await load()
-    } catch (err) { toast({ title: (err as Error).message, variant: 'destructive' }) } finally { setSending(false) }
+    } catch (err) {
+      if (isConflictError(err)) void load()
+      toast({ title: (err as Error).message, variant: 'destructive' })
+    } finally { setSending(false) }
   }
 
   /** Triage ⑧ — lokacije: shrani (POST nova / PATCH urejanje) */
@@ -3581,7 +3660,10 @@ function DashboardInner() {
       await api(`/api/tables/${row.id}`, { method: 'PATCH', body: JSON.stringify({ number, seats, zone: row.zone.trim() || 'Glavna dvorana' }) })
       await load()
       toast({ title: `✓ ${t('tables.saveRow')}` })
-    } catch (err) { toast({ title: (err as Error).message, variant: 'destructive' }) } finally { setTeBusy(false) }
+    } catch (err) {
+      if (isConflictError(err)) { void load(); void teRefreshRows() }
+      toast({ title: (err as Error).message, variant: 'destructive' })
+    } finally { setTeBusy(false) }
   }
   /** Izbriši mizo (potrjitev + varovalka aktivnega naročila v UI; ostalo strežnik). */
   const teDelete = async (row: { id: string; number: string; seats: string; zone: string }) => {
@@ -3593,7 +3675,10 @@ function DashboardInner() {
       await api(`/api/tables/${row.id}`, { method: 'DELETE' })
       setTeRows((pr) => pr.filter((r) => r.id !== row.id))
       await load()
-    } catch (err) { toast({ title: (err as Error).message, variant: 'destructive' }) } finally { setTeBusy(false) }
+    } catch (err) {
+      if (isConflictError(err)) { void load(); void teRefreshRows() }
+      toast({ title: (err as Error).message, variant: 'destructive' })
+    } finally { setTeBusy(false) }
   }
   /** Dodaj novo mizo (POST — enaka vrata kot seed: number, seats, zone +
    *  locationId IZ POGLEDA: centralna vloga brez dodeljene lokacije ga MORA poslati
@@ -3610,7 +3695,10 @@ function DashboardInner() {
       setTeNew({ number: '', seats: '4', zone: teNew.zone })
       await load()
       await teRefreshRows()
-    } catch (err) { toast({ title: (err as Error).message, variant: 'destructive' }) } finally { setTeBusy(false) }
+    } catch (err) {
+      if (isConflictError(err)) { void load(); void teRefreshRows() }
+      toast({ title: (err as Error).message, variant: 'destructive' })
+    } finally { setTeBusy(false) }
   }
   /** Osveži vrstice dialoga po spremembi (svež GET — ne odvisen od stale closure-a
       dashboard stanja, ki se posodobi šele naslednji render). Centralna vloga brez

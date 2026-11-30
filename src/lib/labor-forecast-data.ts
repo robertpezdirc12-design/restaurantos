@@ -20,7 +20,7 @@
  */
 
 import { db } from '@/lib/db'
-import { locationScope } from '@/lib/api'
+import { locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import { dayKeyOf } from '@/lib/sales-by-hour'
 import { liveMinutes, totalPayCents } from '@/lib/timeclock'
@@ -45,10 +45,11 @@ export async function loadLaborForecastInputs(
   user: AuthPayload,
   historyDays: number,
   horizonDays: number,
+  locationId?: string | null,
 ): Promise<LaborForecastInputs> {
   const now = new Date()
   const since = new Date(now.getTime() - historyDays * 24 * 60 * 60 * 1000)
-  const locScope = await locationScope(user)
+  const locScope = locationParamScope(await locationScope(user), locationId)
 
   const [paidOrders, entries, shifts] = await Promise.all([
     db.order.findMany({

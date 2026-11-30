@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
   const days = clampHistory(url.searchParams.get('days'))
   const horizon = clampHorizon(url.searchParams.get('horizon'))
 
-  const input = await loadLaborForecastInputs(user, days, horizon)
+  const input = await loadLaborForecastInputs(user, days, horizon, url.searchParams.get('locationId'))
   const result = forecastLabor(input.history, input.scheduled, {
     avgWageCentsPerHour: input.wage.centsPerHour,
     horizonDays: horizon,

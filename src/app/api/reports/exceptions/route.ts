@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, fail, locationScope, locationParamScope } from '@/lib/api'
 import { jparse, num } from '@/lib/map'
 
 /**
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
   }
   const toEnd = new Date(to.getTime() + 24 * 3600_000 - 1) // vključujoč konec dneva
 
-  const locScope = await locationScope(user)
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   const rows = await db.auditLog.findMany({
     where: {
       action: { in: Object.keys(EXCEPTION_ACTIONS) },

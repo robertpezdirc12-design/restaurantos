@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, fail, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 
 /**
@@ -45,8 +45,8 @@ export async function GET(req: NextRequest) {
   if (isNaN(from.getTime()) || isNaN(to.getTime())) return fail('Neveljaven datum (pričakovano YYYY-MM-DD).', 400)
   if (from > to) return fail('Datum "from" je za datumom "to".', 400)
 
-  // Issue #4 §1: poročilo je location-scoped (centralne vloge vidijo vse).
-  const scope = await locationScope(user)
+  // Issue #4 §1 + dashboard wave: poročilo je location-scoped (+ optional ?locationId= fail-closed).
+  const scope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
 
   const [zoneRows, grouped, tables] = await Promise.all([
     // Vse cone, ki obstajajo na mizah lokacije — izpis tudi PRAZNIH con (mrtvo

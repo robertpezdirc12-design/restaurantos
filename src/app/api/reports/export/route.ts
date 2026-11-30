@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
+import { requirePermission, isResponse, ok, fail, locationScope, locationParamScope } from '@/lib/api'
 import { num } from '@/lib/map'
 import { prevWindow, buildXzReport, avgPartySizeOf } from '@/lib/xz-report'
 import { recipeCostFromRows } from '@/lib/menu-engineering'
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   // Issue #4 §1: izvoz je location-scoped (centralne vloge = globalno).
   // Payment nima locationId → scope prek relacije Check → Order.locationId;
   // StockTransaction nima locationId → scope prek povezanega InventoryItem.locationId.
-  const locScope = await locationScope(user)
+  const locScope = locationParamScope(await locationScope(user), url.searchParams.get('locationId'))
   // Issue #5 (P0, komentar #6): payScope/stockScope prej ročni centralni bypass {} —
   // izvoz je pomešal org-scoped račune s PLAČILI/ZALOGAMI vseh organizacij (knjigovodska
   // napačna čez-obračunavanja). Zdaj org allow-lista (isti vzorec kot locScope).
@@ -573,7 +573,7 @@ export async function GET(req: NextRequest) {
     const horRaw = url.searchParams.get('horizonDays')
     const nHor = horRaw === null || horRaw.trim() === '' ? Number.NaN : Math.round(Number(horRaw))
     const horDays = Number.isFinite(nHor) ? Math.min(14, Math.max(1, nHor)) : 7
-    const input = await loadLaborForecastInputs(user, histDays, horDays)
+    const input = await loadLaborForecastInputs(user, histDays, horDays, url.searchParams.get('locationId'))
     const result = forecastLabor(input.history, input.scheduled, {
       avgWageCentsPerHour: input.wage.centsPerHour,
       horizonDays: horDays,

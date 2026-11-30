@@ -708,6 +708,7 @@ function FcComponentChips({ it, t }: { it: FcItem; t: (k: string) => string }) {
 
 export function FoodCostVarianceCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const now = new Date()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
   const [from, setFrom] = useState(monthStart.toISOString().slice(0, 10))
@@ -723,7 +724,8 @@ export function FoodCostVarianceCard() {
     ;(async () => {
       setBusy(true); setErr('')
       try {
-        const d = await api<FcResp>(`/api/reports/food-cost?from=${from}&to=${to}`)
+        const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+        const d = await api<FcResp>(`/api/reports/food-cost?from=${from}&to=${to}${locQ}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -732,12 +734,13 @@ export function FoodCostVarianceCard() {
       }
     })()
     return () => { alive = false }
-  }, [from, to, reload])
+  }, [from, to, reload, loc])
 
   const downloadCsv = async () => {
     try {
       const token = getToken()
-      const res = await fetch(`/api/reports/food-cost?from=${from}&to=${to}&format=csv`, {
+      const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+      const res = await fetch(`/api/reports/food-cost?from=${from}&to=${to}&format=csv${locQ}`, {
         headers: token ? { authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) throw new Error(await res.text())
@@ -1388,6 +1391,7 @@ function fmtTempoMin(min: number | null | undefined): string {
 
 export function TempoInsightsCard() {
   const { t } = useI18n()
+  const loc = useLocationFilter()
   const [days, setDays] = useState<'7' | '30' | '90'>('7')
   const [data, setData] = useState<TempoResp | null>(null)
   const [busy, setBusy] = useState(false)
@@ -1400,7 +1404,8 @@ export function TempoInsightsCard() {
       setBusy(true)
       setErr('')
       try {
-        const d = await api<TempoResp>(`/api/reports/tempo?days=${days}`)
+        const locQ = loc ? `&locationId=${encodeURIComponent(loc)}` : ''
+        const d = await api<TempoResp>(`/api/reports/tempo?days=${days}${locQ}`)
         if (alive) setData(d)
       } catch (e) {
         if (alive) setErr(String((e as Error).message || e))
@@ -1409,7 +1414,7 @@ export function TempoInsightsCard() {
       }
     })()
     return () => { alive = false }
-  }, [days, reload])
+  }, [days, reload, loc])
 
   const exportCsv = () => {
     if (!data) return

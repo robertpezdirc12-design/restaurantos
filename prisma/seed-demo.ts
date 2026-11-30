@@ -17,8 +17,12 @@ import { employeePinFields } from '../src/lib/auth'
 import { createPrismaAdapter } from '../src/lib/prisma-adapter'
 
 // Prisma 7: driver adapter je obvezen (glej src/lib/prisma-adapter.ts).
+const databaseUrl = process.env.DATABASE_URL?.trim()
+if (!databaseUrl) {
+  throw new Error('[seed-demo] DATABASE_URL ni nastavljen — nastavi DATABASE_URL pred zagonom prisma/seed-demo.ts.')
+}
 const db = new PrismaClient({
-  adapter: createPrismaAdapter(process.env.DATABASE_URL || 'file:./db/dev.db'),
+  adapter: createPrismaAdapter(databaseUrl),
 })
 
 /** Determinističen ID iz semena (sha1, 20 znakov) */
