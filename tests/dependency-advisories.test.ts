@@ -168,8 +168,12 @@ describe('v1.154.0 — lockfile je resnično stanje, ne predlog (dep154-b)', () 
     expect(cmp(resolvedVersion('sharp')!, SHARP_FLOOR)).toBeGreaterThanOrEqual(0)
   })
 
-  test(`razrešena js-yaml je natanko ${JS_YAML_PIN}, eslint-plugin-react-hooks natanko ${REACT_HOOKS_PIN}`, () => {
-    expect(resolvedVersion('js-yaml')).toBe(JS_YAML_PIN)
+  test(`razrešena js-yaml velja ${JS_YAML_PIN} kadar je prisotna, eslint-plugin-react-hooks natanko ${REACT_HOOKS_PIN}`, () => {
+    // v1.313.0 (Tier B): eslint10 nima več @eslint/eslintrc compat, zato je
+    // js-yaml (bil transitiv od eslintrc) lahko iz bun.lock. Če se povrne,
+    // mora veljati override-pin JS_YAML_PIN.
+    const jsYaml = resolvedVersion('js-yaml')
+    if (jsYaml !== undefined) expect(jsYaml).toBe(JS_YAML_PIN)
     expect(resolvedVersion('eslint-plugin-react-hooks')).toBe(REACT_HOOKS_PIN)
   })
 
