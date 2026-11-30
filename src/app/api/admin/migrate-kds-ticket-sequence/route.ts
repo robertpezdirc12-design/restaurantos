@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * PRIMERJAVA §38 (v1.264.0) — ROČNO ZAPOREDJE LISTKOV NA KDS (Square
@@ -82,6 +82,7 @@ export async function POST(req: NextRequest) {
     return ok({ alreadyApplied: false, applied })
   } catch (e) {
     logDbError('migrate-kds-ticket-sequence', e)
-    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

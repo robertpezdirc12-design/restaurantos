@@ -167,10 +167,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   try {
     await db.$transaction(async (tx) => {
+      const claimed = await tx.course.updateMany({ where: { id: courseId, orderId: id, status: 'pending' }, data: { status: 'deleting' } })
+      if (claimed.count === 0) throw new Error('COURSE_NOT_PENDING')
       await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
       await tx.course.delete({ where: { id: courseId } })
     })
   } catch (e) {
+    if (e instanceof Error && e.message === 'COURSE_NOT_PENDING') return fail('Poslanega tečaja ni mogoče izbrisati.', 409)
     if (isNotFoundError(e)) return fail('Tečaj ne obstaja za to naročilo.', 404)
     if (isForeignKeyError(e)) return fail('Tečaja ni mogoče izbrisati.', 409)
     throw e

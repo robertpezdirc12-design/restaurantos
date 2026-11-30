@@ -4,7 +4,7 @@ import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * OSS-2 (v1.203.0, docs/GAP-ANALIZA-odprtokodna-konkurenca.md) — dokumenti s
@@ -91,6 +91,7 @@ export async function POST(req: NextRequest) {
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
     logDbError('migrate-documents', e)
-    return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

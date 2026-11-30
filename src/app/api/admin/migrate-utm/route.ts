@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { writeAudit } from '@/lib/audit-chain'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje) — enkratna produkcijska
@@ -85,6 +85,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (e) {
     logDbError('migrate-utm', e)
-    return fail(`Migracija ni uspela: ${(e as Error).message}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

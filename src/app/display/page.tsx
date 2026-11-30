@@ -60,6 +60,8 @@ function DisplayInner() {
   // zadnja znana različica stanja — ?v= prepreči ponoven prenos nespremenjenega payloada
   const versionRef = useRef<string | null>(null)
   const pageErr = useGuestApiError() // issue #2 §C: surov niz → prevod ob izrisu
+  const unpairErr = useGuestApiError()
+  const { set: setPageErr, clear: clearPageErr } = pageErr
   const [connecting, setConnecting] = useState(false)
   const [stale, setStale] = useState(false)
   const failStreak = useRef(0)
@@ -86,16 +88,16 @@ function DisplayInner() {
       const res = await fetch(displayStateUrl(versionRef.current), { headers: { 'X-Device-Token': tok }, cache: 'no-store' })
       const data = (await res.json().catch(() => null)) as DisplayStateResponse | null
       if (!res.ok || !data) {
-        if (!res.ok && res.status >= 500) {
+        if ((!res.ok && res.status >= 500) || (res.ok && !data)) {
           failStreak.current += 1
           if (failStreak.current >= STALE_AFTER) setStale(true)
         }
-        pageErr.set(data?.error, 'guest.display.notRegistered')
+        setPageErr(data?.error, res.ok || res.status >= 500 ? 'guest.error.unreachable' : 'guest.display.notRegistered')
         return false
       }
       failStreak.current = 0
       setStale(false)
-      pageErr.clear()
+      clearPageErr()
       setInfo({ paired: data.paired === true, posName: data.posName, posOnline: data.posOnline === true })
       setState((prev) => mergeDisplayPoll(prev, data))
       // ob neparjeni napravi različica ne velja več (naslednje parjenje mora vrniti polno stanje)
@@ -109,7 +111,7 @@ function DisplayInner() {
       if (failStreak.current >= STALE_AFTER) setStale(true)
       return false
     }
-  }, [t])
+  }, [clearPageErr, setPageErr])
 
   useEffect(() => {
     if (!token) return
@@ -193,6 +195,7 @@ function DisplayInner() {
   }
 
   async function unpair() {
+    unpairErr.clear()
     try {
       const res = await fetch('/api/devices/display', {
         method: 'POST',
@@ -200,10 +203,10 @@ function DisplayInner() {
         body: JSON.stringify({ action: 'unpair' }),
       })
       const data = await res.json().catch(() => null)
-      if (!res.ok) { pageErr.set(data?.error, 'guest.error.unreachable'); return }
+      if (!res.ok) { unpairErr.set(data?.error, 'guest.display.connectFailed'); return }
       refresh(token)
     } catch {
-      pageErr.setKey('guest.error.unreachable')
+      unpairErr.setKey('guest.error.unreachable')
     }
   }
 
@@ -327,6 +330,7 @@ function DisplayInner() {
           </span>
         </div>
         <div className="flex items-center gap-4">
+          {unpairErr.error && <span className="text-xs text-red-400">{unpairErr.text}</span>}
           <GuestLanguageToggle variant="dark" />
           <button onClick={unpair} className="text-stone-600 hover:text-stone-400 flex items-center gap-1 text-sm">
             <Unlink className="h-4 w-4" />{t('guest.display.unpair')}

@@ -29,10 +29,11 @@ import { sweepTestFixtures } from './helpers/fixture-sweep'
 import { POST as migrateUtmPOST } from '../src/app/api/admin/migrate-utm/route'
 import { POST as migrateDocsPOST } from '../src/app/api/admin/migrate-documents/route'
 import { POST as migrateKdsSeqPOST } from '../src/app/api/admin/migrate-kds-ticket-sequence/route'
+import { POST as migratePaylinkSplitPOST } from '../src/app/api/admin/migrate-paylink-split/route'
 import { POST as jobsPOST } from '../src/app/api/jobs/route'
 import { POST as suppliersPOST, PATCH as suppliersPATCH } from '../src/app/api/suppliers/route'
 import { PATCH as locationPATCH } from '../src/app/api/locations/[id]/route'
-import { DELETE as deviceDELETE } from '../src/app/api/devices/[id]/route'
+import { PATCH as devicePATCH, DELETE as deviceDELETE } from '../src/app/api/devices/[id]/route'
 import { DELETE as menuDELETE } from '../src/app/api/menus/[id]/route'
 import { POST as specialHoursPOST } from '../src/app/api/opening-hours/special/route'
 import { PATCH as employeePATCH } from '../src/app/api/employees/[id]/route'
@@ -196,18 +197,57 @@ describe('2. migrate-* rute — infra napaka vrne 500 (nikoli tihega 200)', () =
     try {
       const rUtm = await migrateUtmPOST(req('/api/admin/migrate-utm', tokAdmin, 'POST'))
       expect(rUtm.status).toBe(500)
+      expect(await rUtm.text()).not.toContain('connection lost')
 
       const rDocs = await migrateDocsPOST(req('/api/admin/migrate-documents', tokAdmin, 'POST'))
       expect(rDocs.status).toBe(500)
+      expect(await rDocs.text()).not.toContain('connection lost')
 
       const rKds = await migrateKdsSeqPOST(req('/api/admin/migrate-kds-ticket-sequence', tokAdmin, 'POST'))
       expect(rKds.status).toBe(500)
+      expect(await rKds.text()).not.toContain('connection lost')
     } finally {
       holder.$queryRawUnsafe = origQ
       holder.$executeRawUnsafe = origE
       console.error = origLog
     }
     expect(logged.some((l) => l.includes('[db-error]'))).toBe(true)
+  })
+
+  test('migrate-paylink-split ob P1001 vrne 500 brez DDL in ob manjkajočem PayLink vrne 409', async () => {
+    const holder = db as unknown as {
+      $queryRawUnsafe: (...args: unknown[]) => Promise<unknown>
+      $executeRawUnsafe: (...args: unknown[]) => Promise<unknown>
+    }
+    const origQ = holder.$queryRawUnsafe.bind(db)
+    const origE = holder.$executeRawUnsafe.bind(db)
+    const origLog = console.error
+    console.error = () => {}
+    let ddlCalls = 0
+    holder.$executeRawUnsafe = async () => {
+      ddlCalls += 1
+      return 0
+    }
+    try {
+      holder.$queryRawUnsafe = async () => {
+        throw Object.assign(new Error('Can\'t reach database server at secret-host:5432'), { code: 'P1001' })
+      }
+      const r500 = await migratePaylinkSplitPOST(req('/api/admin/migrate-paylink-split', tokAdmin, 'POST'))
+      expect(r500.status).toBe(500)
+      expect(await r500.text()).not.toContain('secret-host')
+      expect(ddlCalls).toBe(0)
+
+      holder.$queryRawUnsafe = async () => {
+        throw driverErr('P2010', { kind: 'TableDoesNotExist', originalCode: '42P01', originalMessage: 'relation "PayLink" does not exist' })
+      }
+      const r409 = await migratePaylinkSplitPOST(req('/api/admin/migrate-paylink-split', tokAdmin, 'POST'))
+      expect(r409.status).toBe(409)
+      expect(ddlCalls).toBe(0)
+    } finally {
+      holder.$queryRawUnsafe = origQ
+      holder.$executeRawUnsafe = origE
+      console.error = origLog
+    }
   })
 })
 
@@ -225,17 +265,23 @@ describe('3. API mutacijska trdnost (P2025 → 404, P2002/P2003 → 409)', () =>
   })
 
   test('POST /api/suppliers P2002 → 409; PATCH /api/suppliers P2025 → 404', async () => {
-    const rDup = await suppliersPOST(req('/api/suppliers', tokAdmin, 'POST', { name: `${PREFIX}Dobavitelj410` }))
-    expect(rDup.status).toBe(409)
-
-    const holder = db.supplier as unknown as { update: (...a: unknown[]) => Promise<unknown> }
-    const orig = holder.update.bind(db.supplier)
+    const holder = db.supplier as unknown as {
+      create: (...a: unknown[]) => Promise<unknown>
+      update: (...a: unknown[]) => Promise<unknown>
+    }
+    const origCreate = holder.create.bind(db.supplier)
+    const origUpdate = holder.update.bind(db.supplier)
+    holder.create = async () => { throw Object.assign(new Error('dup'), { code: 'P2002' }) }
     holder.update = async () => { throw Object.assign(new Error('gone'), { code: 'P2025' }) }
     try {
+      const rDup = await suppliersPOST(req('/api/suppliers', tokAdmin, 'POST', { name: `${PREFIX}SupplierRace` }))
+      expect(rDup.status).toBe(409)
+
       const rPatch = await suppliersPATCH(req('/api/suppliers', tokAdmin, 'PATCH', { id: supId, name: `${PREFIX}Renamed` }))
       expect(rPatch.status).toBe(404)
     } finally {
-      holder.update = orig
+      holder.create = origCreate
+      holder.update = origUpdate
     }
   })
 
@@ -255,14 +301,21 @@ describe('3. API mutacijska trdnost (P2025 → 404, P2002/P2003 → 409)', () =>
     }
   })
 
-  test('DELETE /api/devices/[id] in DELETE /api/menus/[id] ob P2025 → 404, ob P2003 → 409', async () => {
-    const devHolder = db.deviceRegistry as unknown as { delete: (...a: unknown[]) => Promise<unknown> }
+  test('DELETE /api/devices/[id], PATCH /api/devices/[id] (revoke) in DELETE /api/menus/[id] ob P2025 → 404, ob P2003 → 409', async () => {
+    const devHolder = db.deviceRegistry as unknown as {
+      delete: (...a: unknown[]) => Promise<unknown>
+      update: (...a: unknown[]) => Promise<unknown>
+    }
     const origDevDel = devHolder.delete.bind(db.deviceRegistry)
+    const origDevUpd = devHolder.update.bind(db.deviceRegistry)
     const menuHolder = db.menuItem as unknown as { delete: (...a: unknown[]) => Promise<unknown> }
     const origMenuDel = menuHolder.delete.bind(db.menuItem)
     try {
       devHolder.delete = async () => { throw Object.assign(new Error('gone'), { code: 'P2025' }) }
       expect((await deviceDELETE(req(`/api/devices/${devId}`, tokAdmin, 'DELETE'), { params: Promise.resolve({ id: devId }) })).status).toBe(404)
+
+      devHolder.update = async () => { throw Object.assign(new Error('gone'), { code: 'P2025' }) }
+      expect((await devicePATCH(req(`/api/devices/${devId}`, tokAdmin, 'PATCH', { action: 'revoke' }), { params: Promise.resolve({ id: devId }) })).status).toBe(404)
 
       devHolder.delete = async () => { throw Object.assign(new Error('fk'), { code: 'P2003' }) }
       expect((await deviceDELETE(req(`/api/devices/${devId}`, tokAdmin, 'DELETE'), { params: Promise.resolve({ id: devId }) })).status).toBe(409)
@@ -274,6 +327,7 @@ describe('3. API mutacijska trdnost (P2025 → 404, P2002/P2003 → 409)', () =>
       expect((await menuDELETE(req(`/api/menus/${itemId}`, tokAdmin, 'DELETE'), { params: Promise.resolve({ id: itemId }) })).status).toBe(409)
     } finally {
       devHolder.delete = origDevDel
+      devHolder.update = origDevUpd
       menuHolder.delete = origMenuDel
     }
   })

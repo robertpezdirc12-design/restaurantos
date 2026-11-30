@@ -183,12 +183,15 @@ function KioskInner() {
     try {
       const res = await fetch('/api/public/menu', { headers: { 'X-Device-Token': tok }, cache: 'no-store' })
       const data = await res.json().catch(() => null)
-      if (!res.ok || !data) {
+      if (!res.ok && res.status < 500 && data) {
         // poslovna napaka (npr. kiosk ni aktiviran) — ponavljanje ne pomaga
         stopRetry()
         setRetryHint(false)
         pageErr.set(data?.error, 'guest.kiosk.notActivated')
         return
+      }
+      if (!res.ok || !data) {
+        throw new Error('RETRY')
       }
       stopRetry()
       setMenu(data)

@@ -172,7 +172,8 @@ interface ThemeDraft { accent: string; logoUrl: string }
 interface LogoMeta { mimeType: string; sizeBytes: number }
 export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; canWriteOrg: (orgId: string) => boolean }) {
   const { t } = useI18n()
-  const [cfg, setCfg] = useState<Record<string, ThemeDraft> | null>(null)
+  const [serverCfg, setServerCfg] = useState<Record<string, { accent?: string; logoUrl?: string }> | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, ThemeDraft>>({})
   const [logos, setLogos] = useState<Record<string, LogoMeta>>({})
   const [busy, setBusy] = useState(false)
   const [logoBusy, setLogoBusy] = useState<string | null>(null)
@@ -187,22 +188,27 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
   const load = useCallback(async () => {
     try {
       const d = await api<{ config: Record<string, { accent?: string; logoUrl?: string }>; logos?: Record<string, LogoMeta> }>('/api/brand-themes')
-      const draft: Record<string, ThemeDraft> = {}
-      for (const b of brands) {
-        const e = d.config?.[b.id]
-        draft[b.id] = { accent: e?.accent ?? '', logoUrl: e?.logoUrl ?? '' }
-      }
-      setCfg(draft); setLogos(d.logos ?? {}); setHidden(false)
+      setServerCfg(d.config ?? {}); setLogos(d.logos ?? {}); setHidden(false)
     } catch (e) {
       // 403 (brez organizacijske verige) → tiho skrij; infra napaka → prikaži
       const msg = (e as Error).message
       if (msg.includes('Dostop zavrnjen') || msg.includes('unauthorized') || msg.includes('organizacijsko drevo')) setHidden(true)
       else toast({ title: msg, variant: 'destructive' })
     }
-  }, [brands])
+  }, [])
   useEffect(() => { void (async () => { await load() })() }, [load])
 
-  const setD = (brandId: string, p: Partial<ThemeDraft>) => setCfg((c) => (c ? { ...c, [brandId]: { ...c[brandId], ...p } } : c))
+  const getDraft = (brandId: string): ThemeDraft =>
+    drafts[brandId] ?? { accent: serverCfg?.[brandId]?.accent ?? '', logoUrl: serverCfg?.[brandId]?.logoUrl ?? '' }
+
+  const setD = (brandId: string, p: Partial<ThemeDraft>) =>
+    setDrafts((prev) => ({
+      ...prev,
+      [brandId]: {
+        ...(prev[brandId] ?? { accent: serverCfg?.[brandId]?.accent ?? '', logoUrl: serverCfg?.[brandId]?.logoUrl ?? '' }),
+        ...p,
+      },
+    }))
 
   /** Nalaganje logotipa — klient le predpreveri (hitra zanka), strežnik je avtoriteta. */
   async function uploadLogo(brandId: string, file: File) {
@@ -245,18 +251,19 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
   }
 
   async function save() {
-    if (!cfg) return
+    if (!serverCfg) return
     setBusy(true)
     try {
       const config: Record<string, { accent: string; logoUrl?: string }> = {}
       for (const b of brands) {
-        const d = cfg[b.id]
+        const d = getDraft(b.id)
         const accent = (d?.accent || '').trim().toLowerCase()
         if (!accent) continue // prazen vnos = brez teme (ključ izpuščen)
         const logo = (d?.logoUrl || '').trim()
         config[b.id] = logo ? { accent, logoUrl: logo } : { accent }
       }
       await api('/api/brand-themes', { method: 'PUT', body: JSON.stringify({ config }) })
+      setDrafts({})
       toast({ title: t('ent.themeSaved') })
       await load()
     } catch (e) {
@@ -273,14 +280,14 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
         <CardDescription>{t('ent.themeDesc')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {cfg === null ? (
+        {serverCfg === null ? (
           <div className="flex items-center gap-2 text-sm text-stone-500 py-2"><Loader2 className="h-4 w-4 animate-spin" /> {t('common.loading')}</div>
         ) : brands.length === 0 ? (
           <p className="text-sm text-stone-500">{t('ent.themeNoBrands')}</p>
         ) : (
           <>
             {brands.map((b) => {
-              const d = cfg[b.id] ?? { accent: '', logoUrl: '' }
+              const d = getDraft(b.id)
               const validAccent = parseAccentColor(d.accent)
               const textOn = validAccent ? textOnAccent(validAccent) : '#000000'
               const writable = canWriteOrg(b.orgId)

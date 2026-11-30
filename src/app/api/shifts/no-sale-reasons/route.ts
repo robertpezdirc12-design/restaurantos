@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, fail, forbidden, isCentralRole, requireUserLocation } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
-import { isForeignKeyError, isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #16 (P1/P2, v1.108.0) — katalog razlogov za blagajniške premike.
@@ -50,15 +50,9 @@ export async function POST(req: NextRequest) {
   const dup = await db.noSaleReason.findFirst({ where: { name, locationId } })
   if (dup) return fail('Razlog s tem imenom že obstaja na lokaciji.', 409)
 
-  let reason
-  try {
-    reason = await db.noSaleReason.create({
-      data: { id: nid(), name, isActive: true, sortOrder: Number.isFinite(sortOrder) ? Math.trunc(sortOrder) : 0, locationId },
-    })
-  } catch (e) {
-    if (isUniqueConstraintError(e)) return fail('Razlog s tem imenom že obstaja na lokaciji.', 409)
-    throw e
-  }
+  const reason = await db.noSaleReason.create({
+    data: { id: nid(), name, isActive: true, sortOrder: Number.isFinite(sortOrder) ? Math.trunc(sortOrder) : 0, locationId },
+  })
   await writeAudit(db, {
     userId: user.sub,
     action: 'NO_SALE_REASON_CREATE',
@@ -101,13 +95,16 @@ export async function PATCH(req: NextRequest) {
     if (Number.isFinite(so)) data.sortOrder = Math.trunc(so)
   }
   if (Object.keys(data).length === 0) return fail('Ni sprememb.')
+  if (typeof data.name === 'string' && data.name !== reason.name) {
+    const dup = await db.noSaleReason.findFirst({ where: { name: data.name, locationId: reason.locationId, NOT: { id } }, select: { id: true } })
+    if (dup) return fail('Razlog s tem imenom že obstaja na lokaciji.', 409)
+  }
 
   let updated
   try {
     updated = await db.noSaleReason.update({ where: { id }, data })
   } catch (e) {
     if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
-    if (isUniqueConstraintError(e)) return fail('Razlog s tem imenom že obstaja na lokaciji.', 409)
     throw e
   }
   await writeAudit(db, {

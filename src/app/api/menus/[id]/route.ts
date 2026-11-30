@@ -7,7 +7,7 @@ import { writeAudit } from '@/lib/audit-chain'
 import { validateStationsForLocation } from '@/lib/station-task-service'
 import { findDuplicateDisplayName, dupItemNameMessage } from '@/lib/menu-dup'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { isForeignKeyError, isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
+import { isForeignKeyError, isNotFoundError, isUniqueConstraintError, logDbError } from '@/lib/db-error'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Issue #4 §1: inline role check → kanonično dovoljenje menu.manage
@@ -63,38 +63,48 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!check.ok) return fail(check.error, check.status)
     newStationIds = check.ids.filter((sid) => sid !== (data.prepStationId ?? undefined))
   }
+  let hasMenuItemStationTable = true
+  try {
+    await db.menuItemStation.findFirst({ select: { id: true } })
+  } catch (e) {
+    if (isMissingSchemaError(e)) {
+      logDbError('menus/[id] PATCH stationIds', e)
+      hasMenuItemStationTable = false
+    } else {
+      logDbError('menus/[id] PATCH stationIds', e)
+      throw e
+    }
+  }
   let item
   try {
-    item = await db.menuItem.update({ where: { id }, data, include: { PrepStation: true, Category: true } })
+    item = await db.$transaction(async (tx) => {
+      const updated = await tx.menuItem.update({ where: { id }, data, include: { PrepStation: true, Category: true } })
+      // zamenjava nabora dodatnih postaj (replace-set semantika; idempotentna)
+      if (newStationIds !== null && itemLocationId && hasMenuItemStationTable) {
+        await tx.menuItemStation.deleteMany({ where: { menuItemId: id } })
+        if (newStationIds.length > 0) {
+          await tx.menuItemStation.createMany({
+            data: newStationIds.map((sid) => ({ id: nid(), menuItemId: id, stationId: sid, locationId: itemLocationId })),
+          })
+        }
+      }
+      return updated
+    })
   } catch (e) {
     if (isNotFoundError(e)) return fail('Artikel ne obstaja.', 404)
     if (isUniqueConstraintError(e)) return fail('Artikel s tem imenom že obstaja.', 409)
     throw e
   }
-  // zamenjava nabora dodatnih postaj (replace-set semantika; idempotentna)
-  if (newStationIds !== null && itemLocationId) {
-    try {
-      await db.$transaction(async (tx) => {
-        await tx.menuItemStation.deleteMany({ where: { menuItemId: id } })
-        if (newStationIds && newStationIds.length > 0) {
-          await tx.menuItemStation.createMany({
-            data: (newStationIds as string[]).map((sid) => ({ id: nid(), menuItemId: id, stationId: sid, locationId: itemLocationId as string })),
-          })
-        }
-      })
-    } catch (e) {
-      if (!isMissingSchemaError(e)) throw e
-      // DDL pending — usmeritev se aktivira po migrate-kds-stations
-    }
-  }
   // 33-c (audit §6): urejanje artikla menija je zdaj revidirano (prej brez revizije)
   await writeAudit(db, { userId: user.sub, action: 'MENU_ITEM_UPDATE', entityType: 'MenuItem', entityId: id, details: jstr({ changed: Object.keys(data), name: item.name, ...(routingChange ? { prepStationId: data.prepStationId ?? item.prepStationId, stationIds: newStationIds } : {}) }), locationId: itemLocationId })
   let stationIds: string[] = []
-  try {
-    stationIds = (await db.menuItemStation.findMany({ where: { menuItemId: id }, select: { stationId: true } })).map((r) => r.stationId)
-  } catch (e) {
-    if (!isMissingSchemaError(e)) throw e
-    // DDL pending
+  if (hasMenuItemStationTable) {
+    try {
+      stationIds = (await db.menuItemStation.findMany({ where: { menuItemId: id }, select: { stationId: true } })).map((r) => r.stationId)
+    } catch (e) {
+      logDbError('menus/[id] PATCH stationIds read', e)
+      if (!isMissingSchemaError(e)) throw e
+    }
   }
   return ok({ item: mapMenuItem({ ...item, prepStation: item.PrepStation }), prepStationId: item.prepStationId, stationIds })
 }

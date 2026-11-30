@@ -4,7 +4,6 @@ import { requirePermission, requireUserLocation, locationScope, isResponse, ok, 
 import { assertOrgScope } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
-import { isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * Issue #14 (P1/P2, v1.112.0) — KDS poimenovane postaje: CRUD.
@@ -83,16 +82,10 @@ export async function POST(req: NextRequest) {
   const dupe = await db.prepStation.findFirst({ where: { locationId: locId, name }, select: { id: true } })
   if (dupe) return fail('Postaja s tem imenom že obstaja na tej lokaciji.', 409)
 
-  let station
-  try {
-    station = await db.prepStation.create({
-      data: { id: nid(), name, type, avgPrepTime, sortOrder, isExpo, isActive, locationId: locId },
-      select: { id: true, name: true, type: true, avgPrepTime: true, sortOrder: true, isExpo: true, isActive: true },
-    })
-  } catch (e) {
-    if (isUniqueConstraintError(e)) return fail('Postaja s tem imenom že obstaja na tej lokaciji.', 409)
-    throw e
-  }
+  const station = await db.prepStation.create({
+    data: { id: nid(), name, type, avgPrepTime, sortOrder, isExpo, isActive, locationId: locId },
+    select: { id: true, name: true, type: true, avgPrepTime: true, sortOrder: true, isExpo: true, isActive: true },
+  })
   await writeAudit(db, {
     userId: user.sub, action: 'PREP_STATION_CREATE', entityType: 'PrepStation', entityId: station.id,
     details: jstr({ name, type, avgPrepTime, sortOrder, isExpo, isActive }),

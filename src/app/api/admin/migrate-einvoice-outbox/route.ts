@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * v1.125.0 — issue #4 (P1 e-računi SI/HR): produkcijski DDL korak — tabela
@@ -157,6 +157,7 @@ export async function POST(req: NextRequest) {
     return ok({ alreadyApplied: false, applied, outboxCountAfter: outboxCount })
   } catch (e) {
     logDbError('migrate-einvoice-outbox', e)
-    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

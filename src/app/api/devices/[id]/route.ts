@@ -30,18 +30,24 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   if (body?.action === 'revoke' || body?.action === 'restore') {
     const revoke = body.action === 'revoke'
-    const updated = await db.deviceRegistry.update({
-      where: { id },
-      data: {
-        revokedAt: revoke ? new Date() : null,
-        status: revoke ? 'revoked' : 'offline',
-        // revoke tudi razveže customer display + uniči enrollment kodo (§2.2)
-        pairedToDeviceId: revoke ? null : device.pairedToDeviceId,
-        pairingCode: revoke ? null : device.pairingCode,
-        enrollmentCode: revoke ? null : device.enrollmentCode,
-        enrollmentExpiresAt: revoke ? null : device.enrollmentExpiresAt,
-      },
-    })
+    let updated
+    try {
+      updated = await db.deviceRegistry.update({
+        where: { id },
+        data: {
+          revokedAt: revoke ? new Date() : null,
+          status: revoke ? 'revoked' : 'offline',
+          // revoke tudi razveže customer display + uniči enrollment kodo (§2.2)
+          pairedToDeviceId: revoke ? null : device.pairedToDeviceId,
+          pairingCode: revoke ? null : device.pairingCode,
+          enrollmentCode: revoke ? null : device.enrollmentCode,
+          enrollmentExpiresAt: revoke ? null : device.enrollmentExpiresAt,
+        },
+      })
+    } catch (e) {
+      if (isNotFoundError(e)) return fail('Naprava ne obstaja.', 404)
+      throw e
+    }
     await writeAudit(db, { userId: user.sub, action: revoke ? 'DEVICE_REVOKED' : 'DEVICE_RESTORED', entityType: 'DeviceRegistry', entityId: id, details: `naprava=${device.name} (${device.type})`, locationId: device.locationId })
     return ok({ device: { id: updated.id, revoked: !!updated.revokedAt, status: updated.status } })
   }

@@ -4,7 +4,7 @@ import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { resetCashMovementsProbe, resetCashPolicyProbe, resetZReportCashColumnsProbe } from '@/lib/cash-movements'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * Issue #16 (P1/P2, v1.108.0) — blagajniški premiki denarja: DDL korak.
@@ -181,6 +181,7 @@ export async function POST(req: NextRequest) {
     return ok({ alreadyApplied: false, applied })
   } catch (e) {
     logDbError('migrate-cash-movements', e)
-    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

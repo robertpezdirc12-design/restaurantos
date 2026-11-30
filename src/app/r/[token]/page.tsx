@@ -98,7 +98,10 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
       const url = `/api/public/reservations?token=${encodeURIComponent(token)}${date ? `&date=${date}` : ''}`
       const res = await fetch(url, { cache: 'no-store' })
       const data = await res.json().catch(() => null)
-      if (!res.ok || !data) { setPageErr(data?.error, 'resv.public.notFound'); setState(null); return }
+      if (!res.ok || !data) {
+        if (!date) { setPageErr(data?.error, 'resv.public.notFound'); setState(null) }
+        return
+      }
       const s = data as SlotsState
       setState(s)
       setDateKey(s.date)

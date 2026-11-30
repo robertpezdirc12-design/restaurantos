@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * v1.126.0 — issue #11 (P2 CRM gostov): produkcijski DDL korak — NOVE tabele
@@ -217,6 +217,7 @@ export async function POST(req: NextRequest) {
     return ok({ alreadyApplied: false, applied, campaignSendCountAfter: sendCount })
   } catch (e) {
     logDbError('migrate-crm-campaigns', e)
-    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

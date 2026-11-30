@@ -186,7 +186,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     updated = await db.employee.update({ where: { id }, data })
   } catch (e) {
     if (isNotFoundError(e)) return fail('Zaposleni ne obstaja.', 404)
-    if (isUniqueConstraintError(e)) return fail('E-poštni naslov je že v uporabi.', 409)
+    if (isUniqueConstraintError(e)) return fail('E-pošta ali PIN je že v uporabi.', 409)
     throw e
   }
 

@@ -113,7 +113,8 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
     try {
       const res = await fetch(`/api/public/pay/${encodeURIComponent(token)}`, { cache: 'no-store' })
       const data = await res.json().catch(() => null)
-      if (!res.ok || !data) { setPageErr(data?.error, 'pay.notFound'); setState(null); return }
+      if (!data) { setPageErrKey('guest.error.unreachableRetry'); setState(null); return }
+      if (!res.ok) { setPageErr(data?.error, 'pay.notFound'); setState(null); return }
       setState(data as PayState)
     } catch {
       setPageErrKey('guest.error.unreachableRetry')
@@ -147,6 +148,8 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
         const data = await res.json().catch(() => null)
         if (res.ok && data) {
           setState(data as PayState)
+        } else if (res.ok && !data) {
+          payErr.setKey('guest.error.unreachableRetry')
         } else if (res.status === 409) {
           // konflikt stanja (plačano/preklicano/poteklo) — naj stanje samo pove
           await load()

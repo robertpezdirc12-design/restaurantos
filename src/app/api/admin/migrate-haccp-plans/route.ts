@@ -4,7 +4,7 @@ import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { resetHaccpPlansProbe } from '@/lib/haccp-plans'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * Task 64 (v1.62.0) — HACCP načrti kontrol: produkcijski DDL korak.
@@ -92,6 +92,7 @@ export async function POST(req: NextRequest) {
     return ok({ alreadyApplied: false, applied, planCountAfter: planCount })
   } catch (e) {
     logDbError('migrate-haccp-plans', e)
-    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

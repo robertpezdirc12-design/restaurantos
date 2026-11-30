@@ -168,7 +168,7 @@ function GuestMenuInner({ params }: { params: Promise<{ token: string }> }) {
         const res = await fetch(`/api/public/orders/status?qr=${encodeURIComponent(token)}&orderNumber=${done.orderNumber}`, { cache: 'no-store' })
         if (res.ok) {
           const d = await res.json().catch(() => null)
-          if (d?.status) setDone((p) => (p ? { ...p, status: d.status } : p))
+          if (d?.status) setDone((p) => (p && p.status !== d.status ? { ...p, status: d.status } : p))
         }
       } catch { /* tiho — naslednji cikel */ }
     }, 5000)

@@ -5,7 +5,7 @@ import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { resetTransferTablesProbe } from '@/lib/transfer-schema'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * Issue #8 (P2, v1.116.0) — medlokacijski prenosi zalog: DDL korak.
@@ -136,6 +136,7 @@ export async function POST(req: NextRequest) {
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
     logDbError('migrate-stock-transfers', e)
-    return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

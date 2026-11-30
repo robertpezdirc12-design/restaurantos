@@ -5,7 +5,7 @@ import { guardResource } from '@/lib/tenant'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { isVariantGroup, VARIANT_NAME_MAX } from '@/lib/item-variants'
-import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
+import { isNotFoundError } from '@/lib/db-error'
 
 /**
  * OSS-10 (v1.209.0) — VARIANTE ARTIKLOV: urejanje/brisanje skupine opcij.
@@ -146,7 +146,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     })
   } catch (e) {
     if (isNotFoundError(e)) return fail('Skupina opcij ne obstaja.', 404)
-    if (isForeignKeyError(e)) return fail('Skupine opcij ni mogoče izbrisati, ker ima povezane zapise.', 409)
     throw e
   }
 

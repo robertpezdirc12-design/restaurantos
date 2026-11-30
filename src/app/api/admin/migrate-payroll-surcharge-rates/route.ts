@@ -4,7 +4,7 @@ import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * N-27-3 (v1.197.0, docs/TRZNA-VRZELI-2027.md) — noge doplačil obračuna: DDL korak.
@@ -88,6 +88,7 @@ export async function POST(req: NextRequest) {
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
     logDbError('migrate-payroll-surcharge-rates', e)
-    return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

@@ -6,7 +6,7 @@ import { guardResource } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { reasonKindColumnAvailable } from '@/lib/exception-approval'
-import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
+import { isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #5 (komentar #3): katalog razlogov preklica postavke (VoidReason — model
@@ -204,19 +204,18 @@ export async function DELETE(req: NextRequest) {
   const guard = await guardResource(user, row.locationId)
   if (guard) return guard
 
-  // V uporabi? OrderItem.voidReasonId nosi zgodovinske preklice — brisanje
-  // razloga v uporabi bi odsekalo konteksto (ime razloga živi sicer kot snapshot
-  // v auditu, a vrstica OrderItem kaže na razlog). Zahtevamo deaktivacijo.
-  const used = await db.orderItem.count({ where: { voidReasonId: id } })
-  if (used > 0) {
-    return fail(`Razlog je v uporabi (${used} postavk) — deaktivirajte ga (isActive=false), izbrisati lahko samo neuporabljenega.`, 409)
-  }
-
   try {
-    await db.voidReason.delete({ where: { id } })
+    const used = await db.$transaction(async (tx) => {
+      const cnt = await tx.orderItem.count({ where: { voidReasonId: id } })
+      if (cnt > 0) return cnt
+      await tx.voidReason.delete({ where: { id } })
+      return 0
+    })
+    if (used > 0) {
+      return fail(`Razlog je v uporabi (${used} postavk) — deaktivirajte ga (isActive=false), izbrisati lahko samo neuporabljenega.`, 409)
+    }
   } catch (e) {
     if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
-    if (isForeignKeyError(e)) return fail('Razlog je v uporabi — deaktivirajte ga (isActive=false).', 409)
     throw e
   }
   await writeAudit(db, {

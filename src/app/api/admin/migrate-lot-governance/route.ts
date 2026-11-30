@@ -4,7 +4,7 @@ import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { resetLotGovernanceProbe } from '@/lib/lot-governance'
 import { nid } from '@/lib/map'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * Issue #15 (P1, v1.105.0) — sledljivost serij: lot-governance DDL.
@@ -113,6 +113,7 @@ export async function POST(req: NextRequest) {
     return ok({ alreadyApplied: false, applied, statusNormalized: Number(normalized) })
   } catch (e) {
     logDbError('migrate-lot-governance', e)
-    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

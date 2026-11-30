@@ -5,7 +5,7 @@ import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { resetHaccpOpsProbe } from '@/lib/haccp-ops'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * Issue #20 (P1/P2, v1.109.0) — operativni HACCP tok: DDL korak.
@@ -172,6 +172,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     resetHaccpOpsProbe() // naslednji klic naj si ponovno izmeri stanje
     logDbError('migrate-haccp-ops', e)
-    return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

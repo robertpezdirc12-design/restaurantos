@@ -70,14 +70,22 @@ export async function POST(req: NextRequest) {
       r.locationId,
     )
     details.push({ id: r.id, ok: result.anySent, email: result.email.detail, sms: result.sms.detail })
-    if (result.anySent) sent += 1
-    else errors += 1
+    if (result.anySent) {
+      let persisted = true
+      try {
+        await db.reservation.update({ where: { id: r.id }, data: { reminderSent: true, reminderSentAt: new Date() } })
+      } catch (e) {
+        persisted = false
+        if (!isNotFoundError(e)) logDbError('reservations/reminders:markSent', e)
+      }
+      if (persisted) sent += 1
+      else errors += 1
+    } else {
+      errors += 1
+    }
     const __aId = nid()
     try {
       await db.$transaction(async (tx) => {
-        if (result.anySent) {
-          await tx.reservation.update({ where: { id: r.id }, data: { reminderSent: true, reminderSentAt: new Date() } })
-        }
         const __chain = await auditChainFields(tx, {
           action: 'RESERVATION_REMINDER',
           entityType: 'Reservation',
@@ -91,8 +99,8 @@ export async function POST(req: NextRequest) {
         })
       })
     } catch (e) {
-      if (!isNotFoundError(e)) logDbError('reservations/reminders:audit', e)
-      /* audit/record fail ne sme prekiniti serije */
+      logDbError('reservations/reminders:audit', e)
+      /* audit fail ne sme prekiniti serije */
     }
   }
 

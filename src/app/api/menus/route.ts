@@ -8,7 +8,7 @@ import { getMenuItemAllergenProfiles } from '@/lib/allergen-profile'
 import { validateStationsForLocation } from '@/lib/station-task-service'
 import { findDuplicateDisplayName, dupItemNameMessage } from '@/lib/menu-dup'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { isUniqueConstraintError } from '@/lib/db-error'
+import { isUniqueConstraintError, logDbError } from '@/lib/db-error'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth(req)
@@ -163,29 +163,41 @@ export async function POST(req: NextRequest) {
     if (!check.ok) return fail(check.error, check.status)
     extraStationIds = check.ids.filter((sid) => sid !== prepStationId)
   }
-  const item = await db.menuItem.create({
-    data: {
-      id: nid(),
-      name: String(body.name),
-      price: Number(body.price),
-      description: String(body.description || ''),
-      categoryId,
-      vatRate: Number(body.taxRate ?? body.vatRate) || 22,
-      isAvailable: body.available !== false,
-      prepStationId,
-    },
-  })
+  let hasMenuItemStationTable = true
   if (extraStationIds.length > 0) {
     try {
-      await db.menuItemStation.createMany({
-        data: extraStationIds.map((sid) => ({ id: nid(), menuItemId: item.id, stationId: sid, locationId: itemLocationId })),
-      })
+      await db.menuItemStation.findFirst({ select: { id: true } })
     } catch (e) {
-      if (!isMissingSchemaError(e) && !isUniqueConstraintError(e)) throw e
-      // DDL pending — usmeritev se aktivira po migrate-kds-stations
+      if (isMissingSchemaError(e)) {
+        logDbError('menus POST menuItemStation', e)
+        hasMenuItemStationTable = false
+      } else {
+        logDbError('menus POST menuItemStation', e)
+        throw e
+      }
     }
   }
+  const item = await db.$transaction(async (tx) => {
+    const created = await tx.menuItem.create({
+      data: {
+        id: nid(),
+        name: String(body.name),
+        price: Number(body.price),
+        description: String(body.description || ''),
+        categoryId,
+        vatRate: Number(body.taxRate ?? body.vatRate) || 22,
+        isAvailable: body.available !== false,
+        prepStationId,
+      },
+    })
+    if (extraStationIds.length > 0 && hasMenuItemStationTable) {
+      await tx.menuItemStation.createMany({
+        data: extraStationIds.map((sid) => ({ id: nid(), menuItemId: created.id, stationId: sid, locationId: itemLocationId })),
+      })
+    }
+    return created
+  })
   // 33-c (audit §6): kreiranje artikla menija je zdaj revidirano (prej brez revizije)
   await writeAudit(db, { userId: user.sub, action: 'MENU_ITEM_CREATE', entityType: 'MenuItem', entityId: item.id, details: jstr({ name: item.name, price: Number(item.price), vatRate: Number(item.vatRate), categoryId, prepStationId, stationIds: extraStationIds }), locationId: cat.Menu?.locationId ?? locId })
-  return ok({ item: mapMenuItem(item), prepStationId, stationIds: extraStationIds }, 201)
+  return ok({ item: mapMenuItem(item), prepStationId, stationIds: hasMenuItemStationTable ? extraStationIds : [] }, 201)
 }

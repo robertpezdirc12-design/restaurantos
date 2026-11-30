@@ -285,7 +285,8 @@ function WebStoreInner({ params }: { params: Promise<{ token: string }> }) {
         }),
       })
       const data = await res.json().catch(() => null)
-      if (!res.ok || !data) { setPageErr(data?.error, 'web.store.orderFailed'); return }
+      if (!res.ok) { setPageErr(data?.error, 'web.store.orderFailed'); return }
+      if (!data) { setPageErrKey('web.store.notSubmitted'); return }
       const nt: TrackT = { n: data.orderNumber, k: data.track?.k || '' }
       setTrack(nt)
       setTrackStatus(String(data.status || ''))

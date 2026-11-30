@@ -4,7 +4,7 @@ import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { logDbError } from '@/lib/db-error'
+import { describeDbError, logDbError } from '@/lib/db-error'
 
 /**
  * P1 #8 (v1.190.0) — lastni spletni portal za naročila: DDL korak.
@@ -96,6 +96,7 @@ export async function POST(req: NextRequest) {
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
     logDbError('migrate-web-portal', e)
-    return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
+    const d = describeDbError(e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji (${d.code}/${d.category}).`, 500)
   }
 }

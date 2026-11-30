@@ -7,7 +7,7 @@ import { jstr } from '@/lib/map'
 import { sanitizeAllergenCodeList, parseAllergenCodes } from '@/lib/allergen-catalog'
 import { flagMenuItemsForAllergenReview } from '@/lib/allergen-profile'
 import { VARIANT_NAME_MAX } from '@/lib/item-variants'
-import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
+import { isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #7 (P1, v1.104.0) — alergeni OPCIJ MODIFIKATORJA (dodatek spremeni
@@ -224,7 +224,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     })
   } catch (e) {
     if (isNotFoundError(e)) return fail('Opcija ne obstaja.', 404)
-    if (isForeignKeyError(e)) return fail('Opcije ni mogoče izbrisati, ker ima povezane zapise.', 409)
     throw e
   }
 

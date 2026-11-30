@@ -8,7 +8,7 @@ import { guardResource } from '@/lib/tenant'
 import { safeLocationDto } from '@/lib/secret-dto'
 import { writeKdsExpoFire, expoFireEnabledFor } from '@/lib/kds-expo-fire'
 import { isMissingSchemaError } from '@/lib/prisma-missing'
-import { isNotFoundError, isUniqueConstraintError, logDbError } from '@/lib/db-error'
+import { isNotFoundError, isUniqueConstraintError, logDbError, describeDbError } from '@/lib/db-error'
 
 /**
  * Več poslovalnic (triage ⑧) — urejanje lokacije (settings.manage).
@@ -114,13 +114,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       kdsExpoFireNow = m[id] === true
     } catch (e) {
       if (!isMissingSchemaError(e)) logDbError('locations/[id]:kdsExpoFire', e)
+      if (kdsExpoFireChanged !== undefined) kdsExpoFireNow = kdsExpoFireChanged
       /* pre-DDL → privzetek */
     }
     return ok({ location: { ...safeLocationDto(updated), kdsExpoFireEnabled: kdsExpoFireNow } })
   } catch (e: unknown) {
     if (isNotFoundError(e)) return fail('Lokacija ne obstaja.', 404)
     if (isUniqueConstraintError(e)) return fail('Lokacija s to kodo ali oznako poslovnega prostora že obstaja.', 409)
-    const msg = e instanceof Error ? e.message : String(e)
-    return fail(`Posodobitev ni uspela: ${msg}`, 500)
+    logDbError('locations/[id]', e)
+    const d = describeDbError(e)
+    return fail(`Posodobitev ni uspela (${d.code}/${d.category}).`, 500)
   }
 }
