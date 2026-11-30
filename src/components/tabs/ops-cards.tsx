@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { api, fmtEUR, fmtFixedSI, downloadCSV, getToken, getUser } from '@/lib/client'
 import { newOperationId } from '@/lib/offline-queue'
 import { useI18n } from '@/components/i18n'
@@ -1196,7 +1196,7 @@ export function NotificationsCard() {
       }
     })()
     return () => { alive = false }
-  }, [])
+  }, [t])
 
   const setMode = (event: string, mode: NotifMode) => {
     setNotice('')
@@ -2059,7 +2059,7 @@ export function UpsellCard({ menuItems, canManage }: { menuItems: UpsellMenuItem
       }
     })()
     return () => { alive = false }
-  }, [])
+  }, [t])
 
   const byId = new Map(menuItems.map((m) => [m.id, m]))
   const configuredIds = Object.keys(config).filter((id) => byId.has(id))
@@ -2238,7 +2238,7 @@ export function DisplayPromosCard() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true); setNotice('')
     try {
       const res = await api<{ ads: DisplayPromoRowT[] }>('/api/display-promos')
@@ -2246,8 +2246,8 @@ export function DisplayPromosCard() {
     } catch {
       setNotice(t('promo.loadError'))
     } finally { setLoading(false) }
-  }
-  useEffect(() => { void (async () => { await load() })() }, [])
+  }, [t])
+  useEffect(() => { void (async () => { await load() })() }, [load])
 
   const patchRow = (id: string, patch: Partial<DisplayPromoRowT>) => {
     setNotice('')

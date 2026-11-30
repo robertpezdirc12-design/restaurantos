@@ -117,8 +117,8 @@ function GuestMenuInner({ params }: { params: Promise<{ token: string }> }) {
     clearPageErr()
     try {
       const res = await fetch(`/api/public/menu?qr=${encodeURIComponent(token)}`, { cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) { setPageErr(data?.error, 'guest.menu.unavailable'); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { setPageErr(data?.error, 'guest.menu.unavailable'); return }
       setMenu(data)
       setActiveCat(data.categories?.[0]?.id || '')
     } catch {
@@ -146,8 +146,8 @@ function GuestMenuInner({ params }: { params: Promise<{ token: string }> }) {
       try {
         const res = await fetch(`/api/public/menu/availability?qr=${encodeURIComponent(token)}`, { cache: 'no-store' })
         if (!res.ok || res.status === 304) return
-        const d = (await res.json()) as { availability?: { id: string; isAvailable: boolean }[] }
-        if (!alive || !d.availability?.length) return
+        const d = (await res.json().catch(() => null)) as { availability?: { id: string; isAvailable: boolean }[] } | null
+        if (!alive || !d?.availability?.length) return
         const byId = new Map(d.availability.map((a) => [a.id, a.isAvailable]))
         setMenu((prev) => (prev
           ? { ...prev, items: prev.items.map((it) => (byId.has(it.id) ? { ...it, isAvailable: byId.get(it.id)! } : it)) }
@@ -167,8 +167,8 @@ function GuestMenuInner({ params }: { params: Promise<{ token: string }> }) {
       try {
         const res = await fetch(`/api/public/orders/status?qr=${encodeURIComponent(token)}&orderNumber=${done.orderNumber}`, { cache: 'no-store' })
         if (res.ok) {
-          const d = await res.json()
-          setDone((p) => (p ? { ...p, status: d.status } : p))
+          const d = await res.json().catch(() => null)
+          if (d?.status) setDone((p) => (p ? { ...p, status: d.status } : p))
         }
       } catch { /* tiho — naslednji cikel */ }
     }, 5000)
@@ -286,8 +286,8 @@ function GuestMenuInner({ params }: { params: Promise<{ token: string }> }) {
           })),
         }),
       })
-      const data = await res.json()
-      if (!res.ok) { pageErr.set(data?.error, 'guest.error.orderFailed'); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { pageErr.set(data?.error, 'guest.error.orderFailed'); return }
       setDone({ orderNumber: data.orderNumber, status: data.status, total: data.total })
       setCart([])
       setCartOpen(false)

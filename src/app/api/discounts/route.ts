@@ -4,6 +4,7 @@ import { requireAuth, requirePermission, isResponse, ok, fail, isCentralRole, re
 import { assertOrgScope } from '@/lib/tenant'
 import { nid, num, r2, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError } from '@/lib/db-error'
 
 /**
  * Issue #1 §6 — popusti/promocije + Happy Hour: CRUD Discount modela.
@@ -122,7 +123,13 @@ export async function POST(req: NextRequest) {
     if (found.length !== ids.length) return fail('Ena ali več ciljnih kategorij ne obstaja.', 400)
   }
 
-  const created = await db.discount.create({ data: { id: nid(), ...discountPayload(body, locationId) } })
+  let created
+  try {
+    created = await db.discount.create({ data: { id: nid(), ...discountPayload(body, locationId) } })
+  } catch (e) {
+    if (isForeignKeyError(e)) return fail('Lokacija ne obstaja.', 404)
+    throw e
+  }
   // 33-c: chain polja (tamper-evidentna veriga)
   await writeAudit(db, { userId: user.sub, action: 'DISCOUNT_CREATED', entityType: 'Discount', entityId: created.id, details: jstr({ name: created.name, type: created.type, amount: created.amount, triggerType: created.triggerType, happyDays: created.happyDays, happyFromHour: created.happyFromHour, happyToHour: created.happyToHour, targetCategoryIds: created.targetCategoryIds }), locationId: locationId })
   return ok({ discount: created }, 201)

@@ -5,6 +5,7 @@ import { assertOrgScope } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { validateSpecialDayInput, isValidDateKey, toLocalDateKey } from '@/lib/openinghours'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * Posebni dnevi/prazniki odpiralnega časa (issue #1 triage ⑦).
@@ -54,10 +55,15 @@ export async function POST(req: NextRequest) {
         where: { locationId_date: { locationId: locRes, date } },
       })
       if (dup) { skipped.push(date); continue }
-      await db.specialOpeningDay.create({
-        data: { id: nid(), locationId: locRes, date, isClosed: true, openTime: '', closeTime: '', note: String(h?.name ?? 'Praznik').slice(0, 200) },
-      })
-      added++
+      try {
+        await db.specialOpeningDay.create({
+          data: { id: nid(), locationId: locRes, date, isClosed: true, openTime: '', closeTime: '', note: String(h?.name ?? 'Praznik').slice(0, 200) },
+        })
+        added++
+      } catch (e) {
+        if (isUniqueConstraintError(e)) { skipped.push(date); continue }
+        throw e
+      }
     }
     await writeAudit(db, { userId: perm.sub, action: 'OPENING_HOURS_SPECIAL', entityType: 'SpecialOpeningDay', entityId: locRes, details: jstr({ batch: 'slovenian-holidays', added, skipped: skipped.length, locationId: locRes }) }).catch(() => {})
     return ok({ added, skipped }, 201)
@@ -71,12 +77,18 @@ export async function POST(req: NextRequest) {
   })
   if (dup) return fail(`Poseben dan za ${v.day.date} že obstaja — uporabi urejanje.`, 409)
 
-  const row = await db.specialOpeningDay.create({
-    data: {
-      id: nid(), locationId: locRes, date: v.day.date, isClosed: v.day.isClosed,
-      openTime: v.day.openTime, closeTime: v.day.closeTime, note: v.day.note,
-    },
-  })
+  let row
+  try {
+    row = await db.specialOpeningDay.create({
+      data: {
+        id: nid(), locationId: locRes, date: v.day.date, isClosed: v.day.isClosed,
+        openTime: v.day.openTime, closeTime: v.day.closeTime, note: v.day.note,
+      },
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return fail(`Poseben dan za ${v.day.date} že obstaja — uporabi urejanje.`, 409)
+    throw e
+  }
 
   await writeAudit(db, { userId: perm.sub, action: 'OPENING_HOURS_SPECIAL', entityType: 'SpecialOpeningDay', entityId: row.id, details: jstr({ date: row.date, isClosed: row.isClosed, openTime: row.openTime, closeTime: row.closeTime, note: row.note, locationId: locRes }) }).catch(() => {})
 
@@ -98,7 +110,13 @@ export async function DELETE(req: NextRequest) {
   if (orgGuard) return orgGuard
   if (row.locationId && row.locationId !== locRes) return fail('Poseben dan ne pripada tej lokaciji.', 403)
 
-  await db.specialOpeningDay.delete({ where: { id } })
+  try {
+    await db.specialOpeningDay.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Poseben dan ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Posebnega dne ni mogoče izbrisati.', 409)
+    throw e
+  }
   await writeAudit(db, { userId: perm.sub, action: 'OPENING_HOURS_SPECIAL', entityType: 'SpecialOpeningDay', entityId: id, details: jstr({ deleted: true, date: row.date, note: row.note, locationId: locRes }) }).catch(() => {})
 
   return ok({ deleted: true, id })
@@ -135,13 +153,20 @@ export async function PATCH(req: NextRequest) {
     if (dup) return fail(`Poseben dan za ${v.day.date} že obstaja.`, 409)
   }
 
-  const updated = await db.specialOpeningDay.update({
-    where: { id },
-    data: {
-      date: v.day.date, isClosed: v.day.isClosed,
-      openTime: v.day.openTime, closeTime: v.day.closeTime, note: v.day.note,
-    },
-  })
+  let updated
+  try {
+    updated = await db.specialOpeningDay.update({
+      where: { id },
+      data: {
+        date: v.day.date, isClosed: v.day.isClosed,
+        openTime: v.day.openTime, closeTime: v.day.closeTime, note: v.day.note,
+      },
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Poseben dan ne obstaja.', 404)
+    if (isUniqueConstraintError(e)) return fail(`Poseben dan za ${v.day.date} že obstaja.`, 409)
+    throw e
+  }
 
   await writeAudit(db, { userId: perm.sub, action: 'OPENING_HOURS_SPECIAL', entityType: 'SpecialOpeningDay', entityId: id, details: jstr({ before: { date: row.date, isClosed: row.isClosed, openTime: row.openTime, closeTime: row.closeTime, note: row.note }, after: { date: updated.date, isClosed: updated.isClosed, openTime: updated.openTime, closeTime: updated.closeTime, note: updated.note } }) }).catch(() => {})
 

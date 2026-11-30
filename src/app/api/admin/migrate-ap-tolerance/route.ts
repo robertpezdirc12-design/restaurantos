@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Issue #18 (P1) — tolerance tristranskega ujemanja (ap-tolerance):
@@ -33,8 +35,9 @@ async function toleranceColumnsPresent(): Promise<boolean> {
   for (const col of ['apMatchQtyTolerancePct', 'apMatchPriceTolerancePct', 'apMatchVatTolerancePct', 'apMatchAmountToleranceCents']) {
     try {
       await db.$queryRawUnsafe(`SELECT "${col}" FROM "RestaurantSettings" LIMIT 1`)
-    } catch {
-      return false
+    } catch (e) {
+      if (isMissingSchemaError(e)) return false
+      throw e
     }
   }
   return true
@@ -44,8 +47,9 @@ async function settingsTableExists(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe('SELECT 1 FROM "RestaurantSettings" LIMIT 1')
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -53,31 +57,36 @@ export async function POST(req: NextRequest) {
   const user = await requireCentralRole(req)
   if (isResponse(user)) return user
 
-  if (await toleranceColumnsPresent()) {
-    return ok({ alreadyApplied: true, applied: [] })
-  }
-  if (!(await settingsTableExists())) {
-    return fail('Tabela RestaurantSettings ne obstaja — baza ni inicializirana.', 409)
-  }
+  try {
+    if (await toleranceColumnsPresent()) {
+      return ok({ alreadyApplied: true, applied: [] })
+    }
+    if (!(await settingsTableExists())) {
+      return fail('Tabela RestaurantSettings ne obstaja — baza ni inicializirana.', 409)
+    }
 
-  const applied: { ddl: string }[] = []
-  for (const ddl of DDL) {
-    await db.$executeRawUnsafe(ddl)
-    applied.push({ ddl: ddl.slice(0, 90) })
+    const applied: { ddl: string }[] = []
+    for (const ddl of DDL) {
+      await db.$executeRawUnsafe(ddl)
+      applied.push({ ddl: ddl.slice(0, 90) })
+    }
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_AP_TOLERANCE',
+          entityType: 'Schema',
+          entityId: 'ap_tolerance',
+          details: JSON.stringify({ statements: DDL.length, defaults: { qty: 0, price: 0, vat: 0, cents: 2 } }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied })
+  } catch (e) {
+    logDbError('migrate-ap-tolerance', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_AP_TOLERANCE',
-        entityType: 'Schema',
-        entityId: 'ap_tolerance',
-        details: JSON.stringify({ statements: DDL.length, defaults: { qty: 0, price: 0, vat: 0, cents: 2 } }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied })
 }

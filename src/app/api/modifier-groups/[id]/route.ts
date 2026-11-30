@@ -5,6 +5,7 @@ import { guardResource } from '@/lib/tenant'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { isVariantGroup, VARIANT_NAME_MAX } from '@/lib/item-variants'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OSS-10 (v1.209.0) — VARIANTE ARTIKLOV: urejanje/brisanje skupine opcij.
@@ -82,24 +83,30 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   if (changed.length === 0) return ok({ group: { ...group, variant: isVariantGroup(group) }, changed })
 
-  const updated = await db.$transaction(async (tx) => {
-    const g = await tx.modifierGroup.update({ where: { id }, data })
-    await writeAudit(tx, {
-      userId: user.sub,
-      action: 'MODIFIER_GROUP_UPDATED',
-      entityType: 'ModifierGroup',
-      entityId: id,
-      details: jstr({
-        group: group.name,
-        changed,
-        old: { name: group.name, required: group.required, minSelect: group.minSelect, maxSelect: group.maxSelect, sortOrder: group.sortOrder },
-        new: { name: g.name, required: g.required, minSelect: g.minSelect, maxSelect: g.maxSelect, sortOrder: g.sortOrder },
-        variant: isVariantGroup(g),
-      }),
-      locationId: group.locationId || undefined,
+  let updated
+  try {
+    updated = await db.$transaction(async (tx) => {
+      const g = await tx.modifierGroup.update({ where: { id }, data })
+      await writeAudit(tx, {
+        userId: user.sub,
+        action: 'MODIFIER_GROUP_UPDATED',
+        entityType: 'ModifierGroup',
+        entityId: id,
+        details: jstr({
+          group: group.name,
+          changed,
+          old: { name: group.name, required: group.required, minSelect: group.minSelect, maxSelect: group.maxSelect, sortOrder: group.sortOrder },
+          new: { name: g.name, required: g.required, minSelect: g.minSelect, maxSelect: g.maxSelect, sortOrder: g.sortOrder },
+          variant: isVariantGroup(g),
+        }),
+        locationId: group.locationId || undefined,
+      })
+      return g
     })
-    return g
-  })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Skupina opcij ne obstaja.', 404)
+    throw e
+  }
 
   return ok({ group: { ...updated, variant: isVariantGroup(updated) }, changed })
 }
@@ -118,24 +125,30 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const guard = await guardResource(user, group.locationId)
   if (guard) return guard
 
-  await db.$transaction(async (tx) => {
-    await tx.modifierGroup.delete({ where: { id } })
-    await writeAudit(tx, {
-      userId: user.sub,
-      action: 'MODIFIER_GROUP_DELETED',
-      entityType: 'ModifierGroup',
-      entityId: id,
-      details: jstr({
-        group: group.name,
-        deletedModifiers: group._count.Modifier,
-        deletedLinks: group._count.MenuItemModifierGroup,
-        // Zgodovina naročil ostane: OrderItemModifier nosi posnetek (name +
-        // modifierGroupName), tuji ključ gre na NULL (SetNull po shemi).
-        historyPreserved: true,
-      }),
-      locationId: group.locationId || undefined,
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.modifierGroup.delete({ where: { id } })
+      await writeAudit(tx, {
+        userId: user.sub,
+        action: 'MODIFIER_GROUP_DELETED',
+        entityType: 'ModifierGroup',
+        entityId: id,
+        details: jstr({
+          group: group.name,
+          deletedModifiers: group._count.Modifier,
+          deletedLinks: group._count.MenuItemModifierGroup,
+          // Zgodovina naročil ostane: OrderItemModifier nosi posnetek (name +
+          // modifierGroupName), tuji ključ gre na NULL (SetNull po shemi).
+          historyPreserved: true,
+        }),
+        locationId: group.locationId || undefined,
+      })
     })
-  })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Skupina opcij ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Skupine opcij ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
 
   return ok({ deleted: id, deletedModifiers: group._count.Modifier, deletedLinks: group._count.MenuItemModifierGroup })
 }

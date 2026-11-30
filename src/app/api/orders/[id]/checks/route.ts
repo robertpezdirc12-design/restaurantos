@@ -4,6 +4,7 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
 import { nid, jstr, num, r2 } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OPS-7 (v1.68.0) — SPLIT PO IZSTAVKIH (Check, Toast/Lightspeed vzorec).
@@ -139,11 +140,17 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const keeper = checks.find((c) => c.id !== checkId)
   if (!keeper) return fail('Ni ohranjenega izstavka.', 400)
 
-  await db.$transaction(async (tx) => {
-    await tx.orderItem.updateMany({ where: { checkId, orderId: id }, data: { checkId: keeper.id } })
-    await tx.check.delete({ where: { id: checkId } })
-    await writeAudit(tx, { userId: user.sub, action: 'ORDER_CHECK_MERGE', entityType: 'Order', entityId: id, details: jstr({ mergedCheckId: checkId, checkNumber: target.checkNumber, into: keeper.checkNumber, by: user.name }), locationId: order.locationId })
-  })
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.orderItem.updateMany({ where: { checkId, orderId: id }, data: { checkId: keeper.id } })
+      await tx.check.delete({ where: { id: checkId } })
+      await writeAudit(tx, { userId: user.sub, action: 'ORDER_CHECK_MERGE', entityType: 'Order', entityId: id, details: jstr({ mergedCheckId: checkId, checkNumber: target.checkNumber, into: keeper.checkNumber, by: user.name }), locationId: order.locationId })
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Izstavek ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Izstavka ni mogoče združiti, ker ima povezana plačila.', 409)
+    throw e
+  }
 
   return ok({ merged: true })
 }

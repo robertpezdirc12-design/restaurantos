@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Issue #7 (P1, v1.104.0) — alergeni: en vir resnice (allergen-truth).
@@ -51,8 +53,9 @@ async function columnsPresent(): Promise<boolean> {
   for (const d of DDL) {
     try {
       await db.$queryRawUnsafe(`SELECT "${d.col}" FROM "${d.table}" LIMIT 1`)
-    } catch {
-      return false
+    } catch (e) {
+      if (isMissingSchemaError(e)) return false
+      throw e
     }
   }
   return true
@@ -62,8 +65,9 @@ async function tablesExist(): Promise<boolean> {
   for (const t of TABLES) {
     try {
       await db.$queryRawUnsafe(`SELECT 1 FROM "${t}" LIMIT 1`)
-    } catch {
-      return false
+    } catch (e) {
+      if (isMissingSchemaError(e)) return false
+      throw e
     }
   }
   return true
@@ -73,35 +77,40 @@ export async function POST(req: NextRequest) {
   const user = await requireCentralRole(req)
   if (isResponse(user)) return user
 
-  if (await columnsPresent()) {
-    return ok({ alreadyApplied: true, applied: [] })
-  }
-  if (!(await tablesExist())) {
-    return fail('Tabele InventoryItem/MenuItem/OrderItem ne obstajajo — baza ni inicializirana.', 409)
-  }
+  try {
+    if (await columnsPresent()) {
+      return ok({ alreadyApplied: true, applied: [] })
+    }
+    if (!(await tablesExist())) {
+      return fail('Tabele InventoryItem/MenuItem/OrderItem ne obstajajo — baza ni inicializirana.', 409)
+    }
 
-  const applied: { ddl: string }[] = []
-  for (const d of DDL) {
-    await db.$executeRawUnsafe(d.stmt)
-    applied.push({ ddl: d.stmt.slice(0, 90) })
+    const applied: { ddl: string }[] = []
+    for (const d of DDL) {
+      await db.$executeRawUnsafe(d.stmt)
+      applied.push({ ddl: d.stmt.slice(0, 90) })
+    }
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_ALLERGEN_TRUTH',
+          entityType: 'Schema',
+          entityId: 'allergen_truth',
+          details: JSON.stringify({
+            statements: DDL.length,
+            tables: TABLES,
+            columns: DDL.map((d) => `${d.table}.${d.col}`),
+          }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied })
+  } catch (e) {
+    logDbError('migrate-allergen-truth', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_ALLERGEN_TRUTH',
-        entityType: 'Schema',
-        entityId: 'allergen_truth',
-        details: JSON.stringify({
-          statements: DDL.length,
-          tables: TABLES,
-          columns: DDL.map((d) => `${d.table}.${d.col}`),
-        }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied })
 }

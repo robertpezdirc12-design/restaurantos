@@ -4,6 +4,7 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardGlobalResource, guardResource } from '@/lib/tenant'
 
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 const DEVICE_TYPES = ['pos', 'kds', 'kds_bar', 'tablet', 'kiosk', 'mobile', 'customer_display']
 
@@ -81,7 +82,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (Object.keys(data).length === 0) return fail('Ni sprememb.')
 
-  const updated = await db.deviceRegistry.update({ where: { id }, data })
+  let updated
+  try {
+    updated = await db.deviceRegistry.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Naprava ne obstaja.', 404)
+    throw e
+  }
   return ok({
     device: {
       id: updated.id,
@@ -102,7 +109,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   // Issue #4 §1: lokacijski gate
   const delGuard = await guardResource(user, device.locationId)
   if (delGuard) return delGuard
-  await db.deviceRegistry.delete({ where: { id } })
+  try {
+    await db.deviceRegistry.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Naprava ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Naprave ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'DEVICE_DELETED', entityType: 'DeviceRegistry', entityId: id, details: `naprava=${device.name} (${device.type})`, locationId: device.locationId })
   return ok({ deleted: true })
 }

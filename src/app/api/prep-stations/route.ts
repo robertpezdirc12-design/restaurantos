@@ -4,6 +4,7 @@ import { requirePermission, requireUserLocation, locationScope, isResponse, ok, 
 import { assertOrgScope } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * Issue #14 (P1/P2, v1.112.0) — KDS poimenovane postaje: CRUD.
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
   const orgGuard = await assertOrgScope(user, locId)
   if (orgGuard) return orgGuard
 
-  let type = typeof body.type === 'string' && body.type.trim() ? body.type.trim().toLowerCase() : 'kitchen'
+  const type = typeof body.type === 'string' && body.type.trim() ? body.type.trim().toLowerCase() : 'kitchen'
   if (!TYPE_RE.test(type)) return fail('Tip postaje: male črke/številke/-/_ (največ 30).')
   const rawAvg = Math.round(Number(body.avgPrepTime ?? 15))
   const avgPrepTime = Number.isFinite(rawAvg) ? Math.min(60, Math.max(1, rawAvg)) : 15
@@ -82,10 +83,16 @@ export async function POST(req: NextRequest) {
   const dupe = await db.prepStation.findFirst({ where: { locationId: locId, name }, select: { id: true } })
   if (dupe) return fail('Postaja s tem imenom že obstaja na tej lokaciji.', 409)
 
-  const station = await db.prepStation.create({
-    data: { id: nid(), name, type, avgPrepTime, sortOrder, isExpo, isActive, locationId: locId },
-    select: { id: true, name: true, type: true, avgPrepTime: true, sortOrder: true, isExpo: true, isActive: true },
-  })
+  let station
+  try {
+    station = await db.prepStation.create({
+      data: { id: nid(), name, type, avgPrepTime, sortOrder, isExpo, isActive, locationId: locId },
+      select: { id: true, name: true, type: true, avgPrepTime: true, sortOrder: true, isExpo: true, isActive: true },
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return fail('Postaja s tem imenom že obstaja na tej lokaciji.', 409)
+    throw e
+  }
   await writeAudit(db, {
     userId: user.sub, action: 'PREP_STATION_CREATE', entityType: 'PrepStation', entityId: station.id,
     details: jstr({ name, type, avgPrepTime, sortOrder, isExpo, isActive }),

@@ -1,11 +1,13 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requireAuth, requirePermission, locationScope, isCentralRole, isResponse, ok, fail } from '@/lib/api'
+import { requireAuth, requirePermission, locationScope, isResponse, ok, fail } from '@/lib/api'
 import { jstr, nid } from '@/lib/map'
 import { validateLocationInput, codeCandidateFromName } from '@/lib/multilocation'
 import { writeAudit } from '@/lib/audit-chain'
 import { safeLocationDto } from '@/lib/secret-dto'
 import { expoFireEnabledFor, kdsExpoFireAvailable } from '@/lib/kds-expo-fire'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Več poslovalnic (GitLab issue #1, triage ⑧).
@@ -38,7 +40,8 @@ export async function GET(req: NextRequest) {
     if (kdsExpoFireDdlActive && locations.length > 0) {
       kdsExpoFire = await expoFireEnabledFor(locations.map((l) => l.id))
     }
-  } catch {
+  } catch (e) {
+    if (!isMissingSchemaError(e)) logDbError('locations:kdsExpoFire', e)
     // infra napaka na politiki ne smrdi po seznamu lokacij (graceful)
   }
   // #23 §2: surov model Location vsebuje fursCertPassword → varni DTO

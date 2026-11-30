@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requireCentralRole, isResponse, ok } from '@/lib/api'
+import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { resetPayLinkProbe } from '@/lib/paylink/core'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * v1.85.1 — P0-2 produkcijski DDL korak: tabela PayLink (javna plačilna
@@ -51,39 +53,45 @@ export async function POST(req: NextRequest) {
   if (isResponse(user)) return user
 
   try {
-    // Idempotenca: tabela že obstaja (ponovni klic / dev SQLite z db push).
-    await db.$queryRawUnsafe('SELECT 1 FROM "PayLink" LIMIT 1')
+    try {
+      // Idempotenca: tabela že obstaja (ponovni klic / dev SQLite z db push).
+      await db.$queryRawUnsafe('SELECT 1 FROM "PayLink" LIMIT 1')
+      resetPayLinkProbe()
+      return ok({ alreadyApplied: true, applied: [] })
+    } catch (e) {
+      if (!isMissingSchemaError(e)) throw e
+      // tabela ne obstaja → apliciraj fiksni DDL
+    }
+
+    const applied: { ddl: string }[] = []
+    for (const ddl of DDL) {
+      await db.$executeRawUnsafe(ddl)
+      applied.push({ ddl: ddl.split('\n')[0].trim() + ' …' })
+    }
+
+    const after = await db.$queryRawUnsafe<{ cnt: bigint }[]>(
+      `SELECT count(*) AS cnt FROM "PayLink"`,
+    )
+    const linkCount = Number(after[0]?.cnt ?? 0)
+
     resetPayLinkProbe()
-    return ok({ alreadyApplied: true, applied: [] })
-  } catch {
-    // tabela ne obstaja → apliciraj fiksni DDL
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_PAYLINK',
+          entityType: 'Schema',
+          entityId: 'paylink_create',
+          details: JSON.stringify({ statements: DDL.length, linkCountAfter: linkCount }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied, linkCountAfter: linkCount })
+  } catch (e) {
+    logDbError('migrate-paylink', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-
-  const applied: { ddl: string }[] = []
-  for (const ddl of DDL) {
-    await db.$executeRawUnsafe(ddl)
-    applied.push({ ddl: ddl.split('\n')[0].trim() + ' …' })
-  }
-
-  const after = await db.$queryRawUnsafe<{ cnt: bigint }[]>(
-    `SELECT count(*) AS cnt FROM "PayLink"`,
-  )
-  const linkCount = Number(after[0]?.cnt ?? 0)
-
-  resetPayLinkProbe()
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_PAYLINK',
-        entityType: 'Schema',
-        entityId: 'paylink_create',
-        details: JSON.stringify({ statements: DDL.length, linkCountAfter: linkCount }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied, linkCountAfter: linkCount })
 }

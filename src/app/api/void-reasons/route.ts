@@ -6,6 +6,7 @@ import { guardResource } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { reasonKindColumnAvailable } from '@/lib/exception-approval'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #5 (komentar #3): katalog razlogov preklica postavke (VoidReason — model
@@ -169,10 +170,15 @@ export async function PATCH(req: NextRequest) {
   if (requireComment !== row.requireComment) changed.push('requireComment')
   if (changed.length === 0) return ok({ reason: row, changed: [] })
 
-  await db.voidReason.update({
-    where: { id },
-    data: { name, isActive, sortOrder },
-  })
+  try {
+    await db.voidReason.update({
+      where: { id },
+      data: { name, isActive, sortOrder },
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
+    throw e
+  }
   if (changed.includes('requireComment') && (await reasonKindColumnAvailable())) {
     await db.$executeRaw`UPDATE "VoidReason" SET "requireComment" = ${requireComment} WHERE "id" = ${id}`
   }
@@ -206,7 +212,13 @@ export async function DELETE(req: NextRequest) {
     return fail(`Razlog je v uporabi (${used} postavk) — deaktivirajte ga (isActive=false), izbrisati lahko samo neuporabljenega.`, 409)
   }
 
-  await db.voidReason.delete({ where: { id } })
+  try {
+    await db.voidReason.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Razlog ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Razlog je v uporabi — deaktivirajte ga (isActive=false).', 409)
+    throw e
+  }
   await writeAudit(db, {
     userId: user.sub,
     action: 'EXCEPTION_REASON_DELETED',

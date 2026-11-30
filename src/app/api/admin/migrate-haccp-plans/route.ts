@@ -1,8 +1,10 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requireCentralRole, isResponse, ok } from '@/lib/api'
+import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
 import { resetHaccpPlansProbe } from '@/lib/haccp-plans'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Task 64 (v1.62.0) — HACCP načrti kontrol: produkcijski DDL korak.
@@ -48,42 +50,48 @@ export async function POST(req: NextRequest) {
   if (isResponse(user)) return user
 
   try {
-    // Idempotenca: tabela že obstaja (ponovni klic / dev SQLite, kjer je db push
-    // tabelo že ustvaril) → nič ne izvajaj. Občasna klicu vrne enak obliko odgovora.
-    await db.$queryRawUnsafe('SELECT 1 FROM "HaccpPlan" LIMIT 1')
+    try {
+      // Idempotenca: tabela že obstaja (ponovni klic / dev SQLite, kjer je db push
+      // tabelo že ustvaril) → nič ne izvajaj. Občasna klicu vrne enak obliko odgovora.
+      await db.$queryRawUnsafe('SELECT 1 FROM "HaccpPlan" LIMIT 1')
+      resetHaccpPlansProbe()
+      return ok({ alreadyApplied: true, applied: [] })
+    } catch (e) {
+      if (!isMissingSchemaError(e)) throw e
+      // tabela ne obstaja → apliciraj fiksni DDL
+    }
+
+    const applied: { ddl: string }[] = []
+    for (const ddl of DDL) {
+      await db.$executeRawUnsafe(ddl)
+      applied.push({ ddl: ddl.split('\n')[0].trim() + ' …' })
+    }
+
+    const after = await db.$queryRawUnsafe<{ cnt: bigint }[]>(
+      `SELECT count(*) AS cnt FROM "HaccpPlan"`,
+    )
+    const planCount = Number(after[0]?.cnt ?? 0)
+
+    // Probe reset — ista instanca takoj vidi capability (druge lambda instance
+    // najpozneje čez 60 s TTL, brez redeploya).
     resetHaccpPlansProbe()
-    return ok({ alreadyApplied: true, applied: [] })
-  } catch {
-    // tabela ne obstaja → apliciraj fiksni DDL
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_HACCP_PLANS',
+          entityType: 'Schema',
+          entityId: 'haccp_plan_create',
+          details: JSON.stringify({ statements: DDL.length, planCountAfter: planCount }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied, planCountAfter: planCount })
+  } catch (e) {
+    logDbError('migrate-haccp-plans', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-
-  const applied: { ddl: string }[] = []
-  for (const ddl of DDL) {
-    await db.$executeRawUnsafe(ddl)
-    applied.push({ ddl: ddl.split('\n')[0].trim() + ' …' })
-  }
-
-  const after = await db.$queryRawUnsafe<{ cnt: bigint }[]>(
-    `SELECT count(*) AS cnt FROM "HaccpPlan"`,
-  )
-  const planCount = Number(after[0]?.cnt ?? 0)
-
-  // Probe reset — ista instanca takoj vidi capability (druge lambda instance
-  // najpozneje čez 60 s TTL, brez redeploya).
-  resetHaccpPlansProbe()
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_HACCP_PLANS',
-        entityType: 'Schema',
-        entityId: 'haccp_plan_create',
-        details: JSON.stringify({ statements: DDL.length, planCountAfter: planCount }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied, planCountAfter: planCount })
 }

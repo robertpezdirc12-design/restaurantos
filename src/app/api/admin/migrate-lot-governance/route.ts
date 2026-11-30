@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { resetLotGovernanceProbe } from '@/lib/lot-governance'
 import { nid } from '@/lib/map'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Issue #15 (P1, v1.105.0) — sledljivost serij: lot-governance DDL.
@@ -48,8 +50,9 @@ async function columnsPresent(): Promise<boolean> {
   for (const d of DDL) {
     try {
       await db.$queryRawUnsafe(`SELECT "${d.col}" FROM "${d.table}" LIMIT 1`)
-    } catch {
-      return false
+    } catch (e) {
+      if (isMissingSchemaError(e)) return false
+      throw e
     }
   }
   return true
@@ -59,8 +62,9 @@ async function tableExists(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe(`SELECT 1 FROM "${TABLE}" LIMIT 1`)
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -68,42 +72,47 @@ export async function POST(req: NextRequest) {
   const user = await requireCentralRole(req)
   if (isResponse(user)) return user
 
-  if (await columnsPresent()) {
+  try {
+    if (await columnsPresent()) {
+      resetLotGovernanceProbe()
+      return ok({ alreadyApplied: true, applied: [] })
+    }
+    if (!(await tableExists())) {
+      return fail('Tabela InventoryBatch ne obstaja — baza ni inicializirana.', 409)
+    }
+
+    const applied: { ddl: string }[] = []
+    for (const d of DDL) {
+      await db.$executeRawUnsafe(d.stmt)
+      applied.push({ ddl: d.stmt.slice(0, 90) })
+    }
+
+    // Podatkovna normalizacija statusa (legacy 'active' → 'ACTIVE'; idempotentno).
+    const normalized = await db.$executeRawUnsafe(
+      `UPDATE "InventoryBatch" SET "status" = 'ACTIVE' WHERE "status" = 'active'`,
+    )
     resetLotGovernanceProbe()
-    return ok({ alreadyApplied: true, applied: [] })
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_LOT_GOVERNANCE',
+          entityType: 'Schema',
+          entityId: 'lot_governance',
+          details: JSON.stringify({
+            statements: DDL.length,
+            columns: DDL.map((d) => `${d.table}.${d.col}`),
+            statusNormalized: Number(normalized),
+          }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied, statusNormalized: Number(normalized) })
+  } catch (e) {
+    logDbError('migrate-lot-governance', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-  if (!(await tableExists())) {
-    return fail('Tabela InventoryBatch ne obstaja — baza ni inicializirana.', 409)
-  }
-
-  const applied: { ddl: string }[] = []
-  for (const d of DDL) {
-    await db.$executeRawUnsafe(d.stmt)
-    applied.push({ ddl: d.stmt.slice(0, 90) })
-  }
-
-  // Podatkovna normalizacija statusa (legacy 'active' → 'ACTIVE'; idempotentno).
-  const normalized = await db.$executeRawUnsafe(
-    `UPDATE "InventoryBatch" SET "status" = 'ACTIVE' WHERE "status" = 'active'`,
-  )
-  resetLotGovernanceProbe()
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_LOT_GOVERNANCE',
-        entityType: 'Schema',
-        entityId: 'lot_governance',
-        details: JSON.stringify({
-          statements: DDL.length,
-          columns: DDL.map((d) => `${d.table}.${d.col}`),
-          statusNormalized: Number(normalized),
-        }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied, statusNormalized: Number(normalized) })
 }

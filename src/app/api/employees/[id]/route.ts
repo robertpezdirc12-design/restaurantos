@@ -5,6 +5,7 @@ import { guardResource } from '@/lib/tenant'
 import { mapEmployee, roleToDB, jstr, jparse } from '@/lib/map'
 import { CANONICAL_PERMISSIONS, FULL_ONLY_PERMISSIONS } from '@/lib/permissions'
 import { writeAudit } from '@/lib/audit-chain'
+import { isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
 
 export { CANONICAL_PERMISSIONS }
 
@@ -180,7 +181,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
   if (Object.keys(data).length === 0) return fail('Nič za posodobiti.', 400)
 
-  const updated = await db.employee.update({ where: { id }, data })
+  let updated
+  try {
+    updated = await db.employee.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Zaposleni ne obstaja.', 404)
+    if (isUniqueConstraintError(e)) return fail('E-poštni naslov je že v uporabi.', 409)
+    throw e
+  }
 
   // AUDIT za občutljive akcije (SENSITIVE ACTION UX — R266: razlaga + sledljivost)
   if (sensitive.length > 0) {

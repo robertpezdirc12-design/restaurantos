@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/client'
 import { useI18n } from '@/components/i18n'
 import { toast } from '@/hooks/use-toast'
@@ -179,9 +179,12 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
   const [logoVer, setLogoVer] = useState(0)
   const [hidden, setHidden] = useState(false)
 
-  const brands = orgs.flatMap((o) => o.brands.map((b) => ({ ...b, orgId: o.id })))
+  const brands = useMemo(
+    () => orgs.flatMap((o) => o.brands.map((b) => ({ ...b, orgId: o.id }))),
+    [orgs],
+  )
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const d = await api<{ config: Record<string, { accent?: string; logoUrl?: string }>; logos?: Record<string, LogoMeta> }>('/api/brand-themes')
       const draft: Record<string, ThemeDraft> = {}
@@ -196,9 +199,8 @@ export function BrandThemesSection({ orgs, canWriteOrg }: { orgs: EntOrgRow[]; c
       if (msg.includes('Dostop zavrnjen') || msg.includes('unauthorized') || msg.includes('organizacijsko drevo')) setHidden(true)
       else toast({ title: msg, variant: 'destructive' })
     }
-  }
-  // naloži ENKRAT na montažo (async IIFE vzorec — react-hooks/set-state-in-effect)
-  useEffect(() => { void (async () => { await load() })() }, [])
+  }, [brands])
+  useEffect(() => { void (async () => { await load() })() }, [load])
 
   const setD = (brandId: string, p: Partial<ThemeDraft>) => setCfg((c) => (c ? { ...c, [brandId]: { ...c[brandId], ...p } } : c))
 
@@ -417,12 +419,18 @@ export function EnterpriseTab({ canManage }: { canManage: boolean }) {
   useEffect(() => { void (async () => { await load() })() }, [])
   // lokacije za povezovanje (javna pot vrne samo {id, name} aktivnih)
   useEffect(() => {
-    fetch('/api/auth/locations').then((r) => r.json()).then((d) => setLocs(d.locations || [])).catch(() => setLocs([]))
+    fetch('/api/auth/locations')
+      .then(async (r) => {
+        if (!r.ok) return setLocs([])
+        const d = await r.json().catch(() => null)
+        setLocs(d?.locations || [])
+      })
+      .catch(() => setLocs([]))
   }, [])
 
   const setF = (p: Partial<EntForm>) => setForm((f) => ({ ...f, ...p }))
   const isBootstrap = data !== null && data.myScope === null
-  const orgs = data?.organizations ?? []
+  const orgs = useMemo(() => data?.organizations ?? [], [data])
   const kpi = {
     orgs: orgs.length,
     brands: orgs.reduce((n, o) => n + o.brands.length, 0),

@@ -1,7 +1,9 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requireCentralRole, isResponse, ok } from '@/lib/api'
+import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * v1.126.0 — issue #11 (P2 CRM gostov): produkcijski DDL korak — NOVE tabele
@@ -179,36 +181,42 @@ export async function POST(req: NextRequest) {
   if (isResponse(user)) return user
 
   try {
-    // Idempotenca: tabele že obstajajo (ponovni klic / dev SQLite z db push).
-    await db.$queryRawUnsafe('SELECT 1 FROM "Campaign" LIMIT 1')
-    return ok({ alreadyApplied: true, applied: [] })
-  } catch {
-    // tabele ne obstajajo → apliciraj fiksni DDL
+    try {
+      // Idempotenca: tabele že obstajajo (ponovni klic / dev SQLite z db push).
+      await db.$queryRawUnsafe('SELECT 1 FROM "Campaign" LIMIT 1')
+      return ok({ alreadyApplied: true, applied: [] })
+    } catch (e) {
+      if (!isMissingSchemaError(e)) throw e
+      // tabele ne obstajajo → apliciraj fiksni DDL
+    }
+
+    const applied: { ddl: string }[] = []
+    for (const ddl of DDL) {
+      await db.$executeRawUnsafe(ddl)
+      applied.push({ ddl: ddl.split('\n')[0].trim() + ' …' })
+    }
+
+    const after = await db.$queryRawUnsafe<{ cnt: bigint }[]>(
+      `SELECT count(*) AS cnt FROM "CampaignSend"`,
+    )
+    const sendCount = Number(after[0]?.cnt ?? 0)
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_CRM_CAMPAIGNS',
+          entityType: 'Schema',
+          entityId: 'crm_campaigns_create',
+          details: JSON.stringify({ statements: DDL.length, campaignSendCountAfter: sendCount }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied, campaignSendCountAfter: sendCount })
+  } catch (e) {
+    logDbError('migrate-crm-campaigns', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-
-  const applied: { ddl: string }[] = []
-  for (const ddl of DDL) {
-    await db.$executeRawUnsafe(ddl)
-    applied.push({ ddl: ddl.split('\n')[0].trim() + ' …' })
-  }
-
-  const after = await db.$queryRawUnsafe<{ cnt: bigint }[]>(
-    `SELECT count(*) AS cnt FROM "CampaignSend"`,
-  )
-  const sendCount = Number(after[0]?.cnt ?? 0)
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_CRM_CAMPAIGNS',
-        entityType: 'Schema',
-        entityId: 'crm_campaigns_create',
-        details: JSON.stringify({ statements: DDL.length, campaignSendCountAfter: sendCount }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied, campaignSendCountAfter: sendCount })
 }

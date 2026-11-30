@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, locationScope } from '@/lib/api'
 import { prepMinutes, stationOf, kdsItemStats, kdsHeatmap, kdsTimeSplit, kdsDayKpi, kdsDelayCounts, kdsStationBreakdown, type KdsSample } from '@/lib/kds-stats'
 import { KDS_DELAY_ACTION } from '@/lib/kds-delays'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
 
 const ALLOWED_DAYS = [7, 14, 30] as const
 
@@ -145,7 +146,8 @@ export async function GET(req: NextRequest) {
         target,
       }
     })
-  } catch {
+  } catch (e) {
+    if (!isMissingSchemaError(e)) throw e
     // DDL pending (StationTask) — additive polje izpraznjeno
   }
 

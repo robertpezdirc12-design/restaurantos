@@ -23,6 +23,8 @@ import {
 import { fmtEUR, slCount } from '@/lib/fmt'
 import { writeAudit } from '@/lib/audit-chain'
 import { pushEvent } from '@/lib/push'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 import { num } from '@/lib/map'
 import { sanitizeUtm } from '@/lib/utm'
 
@@ -212,7 +214,8 @@ export async function POST(req: NextRequest) {
       if (Object.keys(utm).length > 0) {
         try {
           await db.$executeRaw`UPDATE "Order" SET "utmJson" = ${JSON.stringify(utm)} WHERE "id" = ${order.id}`
-        } catch {
+        } catch (e) {
+          if (!isMissingSchemaError(e)) logDbError('web-portal:utm', e)
           // DDL še ni apliciran — naročilo je varno, kampanja počaka na klik
         }
       }

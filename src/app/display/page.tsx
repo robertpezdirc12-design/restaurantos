@@ -84,9 +84,9 @@ function DisplayInner() {
   const refresh = useCallback(async (tok: string): Promise<boolean> => {
     try {
       const res = await fetch(displayStateUrl(versionRef.current), { headers: { 'X-Device-Token': tok }, cache: 'no-store' })
-      const data = (await res.json()) as DisplayStateResponse
-      if (!res.ok) {
-        if (res.status >= 500) {
+      const data = (await res.json().catch(() => null)) as DisplayStateResponse | null
+      if (!res.ok || !data) {
+        if (!res.ok && res.status >= 500) {
           failStreak.current += 1
           if (failStreak.current >= STALE_AFTER) setStale(true)
         }
@@ -181,22 +181,30 @@ function DisplayInner() {
         headers: { 'Content-Type': 'application/json', 'X-Device-Token': token },
         body: JSON.stringify({ action: 'connect', code: codeInput.trim() }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
       if (!res.ok) { pageErr.set(data?.error, 'guest.display.connectFailed'); return }
       setCodeInput('')
       refresh(token)
+    } catch {
+      pageErr.setKey('guest.error.unreachable')
     } finally {
       setConnecting(false)
     }
   }
 
   async function unpair() {
-    await fetch('/api/devices/display', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Device-Token': token },
-      body: JSON.stringify({ action: 'unpair' }),
-    })
-    refresh(token)
+    try {
+      const res = await fetch('/api/devices/display', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Device-Token': token },
+        body: JSON.stringify({ action: 'unpair' }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) { pageErr.set(data?.error, 'guest.error.unreachable'); return }
+      refresh(token)
+    } catch {
+      pageErr.setKey('guest.error.unreachable')
+    }
   }
 
   if (!token) {

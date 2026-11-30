@@ -496,7 +496,7 @@ function AutoAcceptCard() {
       .catch(() => { if (alive) setNotice(t('notif.loadError')) })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [])
+  }, [t])
 
   const save = async (nextEnabled: boolean, nextProviders: string[]) => {
     setBusy(true); setNotice('')

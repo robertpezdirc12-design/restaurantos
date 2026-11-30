@@ -7,6 +7,7 @@ import { jstr } from '@/lib/map'
 import { sanitizeAllergenCodeList, parseAllergenCodes } from '@/lib/allergen-catalog'
 import { flagMenuItemsForAllergenReview } from '@/lib/allergen-profile'
 import { VARIANT_NAME_MAX } from '@/lib/item-variants'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #7 (P1, v1.104.0) — alergeni OPCIJ MODIFIKATORJA (dodatek spremeni
@@ -135,43 +136,48 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   })
   const affectedMenuItems = [...new Set(links.map((l) => l.menuItemId))]
 
-  await db.$transaction(async (tx) => {
-    await tx.modifier.update({ where: { id }, data: { ...(hasAllergens ? { allergens: newJson } : {}), ...(prepStationId !== undefined ? { prepStationId } : {}), ...contentData } })
-    if (contentChanged && affectedMenuItems.length > 0) {
-      await flagMenuItemsForAllergenReview(tx, affectedMenuItems, 'sprememba alergenov dodatka')
-    }
-    await writeAudit(tx, {
-      userId: user.sub,
-      action: 'MODIFIER_ALLERGENS_SET',
-      entityType: 'Modifier',
-      entityId: id,
-      details: jstr({
-        modifier: modifier.name,
-        group: modifier.ModifierGroup.name,
-        old: oldCodes,
-        new: parsed.codes,
-        contentChanged,
-        flaggedMenuItems: contentChanged ? affectedMenuItems.length : 0,
-        ...(stationRouting ? { prepStationId } : {}),
-      }),
-      locationId: modifier.ModifierGroup.locationId || undefined,
-    })
-    if (updatedFields.length > 0) {
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.modifier.update({ where: { id }, data: { ...(hasAllergens ? { allergens: newJson } : {}), ...(prepStationId !== undefined ? { prepStationId } : {}), ...contentData } })
+      if (contentChanged && affectedMenuItems.length > 0) {
+        await flagMenuItemsForAllergenReview(tx, affectedMenuItems, 'sprememba alergenov dodatka')
+      }
       await writeAudit(tx, {
         userId: user.sub,
-        action: 'MODIFIER_UPDATED',
+        action: 'MODIFIER_ALLERGENS_SET',
         entityType: 'Modifier',
         entityId: id,
         details: jstr({
           modifier: modifier.name,
           group: modifier.ModifierGroup.name,
-          changed: updatedFields,
-          ...contentData,
+          old: oldCodes,
+          new: parsed.codes,
+          contentChanged,
+          flaggedMenuItems: contentChanged ? affectedMenuItems.length : 0,
+          ...(stationRouting ? { prepStationId } : {}),
         }),
         locationId: modifier.ModifierGroup.locationId || undefined,
       })
-    }
-  })
+      if (updatedFields.length > 0) {
+        await writeAudit(tx, {
+          userId: user.sub,
+          action: 'MODIFIER_UPDATED',
+          entityType: 'Modifier',
+          entityId: id,
+          details: jstr({
+            modifier: modifier.name,
+            group: modifier.ModifierGroup.name,
+            changed: updatedFields,
+            ...contentData,
+          }),
+          locationId: modifier.ModifierGroup.locationId || undefined,
+        })
+      }
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Opcija ne obstaja.', 404)
+    throw e
+  }
 
   return ok({
     modifierId: id,
@@ -204,17 +210,23 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const guard = await guardResource(user, modifier.ModifierGroup.locationId)
   if (guard) return guard
 
-  await db.$transaction(async (tx) => {
-    await tx.modifier.delete({ where: { id } })
-    await writeAudit(tx, {
-      userId: user.sub,
-      action: 'MODIFIER_DELETED',
-      entityType: 'Modifier',
-      entityId: id,
-      details: jstr({ modifier: modifier.name, group: modifier.ModifierGroup.name }),
-      locationId: modifier.ModifierGroup.locationId || undefined,
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.modifier.delete({ where: { id } })
+      await writeAudit(tx, {
+        userId: user.sub,
+        action: 'MODIFIER_DELETED',
+        entityType: 'Modifier',
+        entityId: id,
+        details: jstr({ modifier: modifier.name, group: modifier.ModifierGroup.name }),
+        locationId: modifier.ModifierGroup.locationId || undefined,
+      })
     })
-  })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Opcija ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Opcije ni mogoče izbrisati, ker ima povezane zapise.', 409)
+    throw e
+  }
 
   return ok({ deleted: id })
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { api, fmtEUR, downloadCSV, getToken } from '@/lib/client'
 import { newOperationId } from '@/lib/offline-queue'
 import { useI18n } from '@/components/i18n'
@@ -122,7 +122,7 @@ export function DelovniCasTab({ canManage }: { canManage: boolean }) {
   const [manual, setManual] = useState({ employeeId: '', clockIn: '', clockOut: '', breakMinutes: '0', type: 'regular', note: '' })
   const [teamDays, setTeamDays] = useState('7')
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true)
     setErr('')
     try {
@@ -139,13 +139,13 @@ export function DelovniCasTab({ canManage }: { canManage: boolean }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [canManage, teamDays])
 
   useEffect(() => {
     void (async () => { await load() })()
     const iv = setInterval(() => setNowMs(Date.now()), 30_000)
     return () => clearInterval(iv)
-  }, [canManage, teamDays])
+  }, [load])
 
   async function act(action: string) {
     setBusy(true)

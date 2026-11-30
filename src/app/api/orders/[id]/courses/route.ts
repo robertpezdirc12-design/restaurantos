@@ -4,6 +4,7 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isForeignKeyError, isNotFoundError } from '@/lib/db-error'
 
 /**
  * OPS-7 (v1.68.0) — COURSING (tečaji jedi, Toast/Lightspeed vzorec).
@@ -164,9 +165,15 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!course) return fail('Tečaj ne obstaja za to naročilo.', 404)
   if (course.status !== 'pending') return fail('Poslanega tečaja ni mogoče izbrisati.', 409)
 
-  await db.$transaction(async (tx) => {
-    await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
-    await tx.course.delete({ where: { id: courseId } })
-  })
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.orderItem.updateMany({ where: { courseId }, data: { courseId: null } })
+      await tx.course.delete({ where: { id: courseId } })
+    })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Tečaj ne obstaja za to naročilo.', 404)
+    if (isForeignKeyError(e)) return fail('Tečaja ni mogoče izbrisati.', 409)
+    throw e
+  }
   return ok({ deleted: true })
 }

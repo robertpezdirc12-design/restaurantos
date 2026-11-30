@@ -5,6 +5,18 @@
 
 ---
 
+Task ID: v1.312.0-410-prisma7-safety-hardening
+Agent: glavni agent (Arena)
+Task: Val `410` — Prisma 7 `DriverAdapterError` varnost, posredovanje infra napak v `migrate-*`/runtime rutah, `404`/`409` zaščita `.delete()`/unique mutacij in čiščenje UI `fetch`/hook/lint opozoril.
+
+Work Log:
+- PRISMA 7 NAPAKOVNA PLAST (`src/lib/db-error.ts`): dodana `isNotFoundError`, `isUniqueConstraintError` (`P2002`, `UniqueConstraintViolation`, `23505`/`2067`/`1555`), `isForeignKeyError` (`P2003`, `ForeignKeyConstraintViolation`, `RestrictViolation`, `23503`/`787`), klasifikacija `DriverAdapterError` v `describeDbError()` in `[driver=...]` zapis v `logDbError()`.
+- MIGRACIJSKE RUTE (`src/app/api/admin/migrate-*/route.ts`, 34 rut): vseh 23 zgolj-DDL rut ter 11 `information_schema` rut nadgrajenih iz slepega `catch` na `isMissingSchemaError()` + `logDbError()` → `500` ob infrastrukturnih odpovedih (ohranjeni vsi pin testi DDL/revizije).
+- RUNTIME & MUTACIJSKA VARNOST (27 rut): `menus`, `menus/[id]`, `prep-stations`, `prep-stations/[id]`, `kitchen/stats`, `timeclock/[id]`, `locations`, `locations/[id]`, `public/web-portal`, `sync`, `jobs`, `suppliers`, `discounts`, `discounts/[id]`, `employees/[id]`, `devices`, `devices/[id]`, `devices/enroll`, `enterprise`, `recipes`, `reservations/reminders`, `documents/[id]`, `equipment/[id]`, `haccp/plans/[id]`, `labels/rules`, `modifier-groups/[id]`, `modifiers/[id]`, `opening-hours/special`, `orders/[id]/{checks,courses}`, `shifts/no-sale-reasons`, `staff-shifts`, `void-reasons`, `waitlist` — varovano prepoznavanje manjkajoče sheme, `logDbError()`, ter `P2025 → 404` / `P2002|P2003 → 409`.
+- UI `fetch()` + HOOKI + LINT: varno `.json().catch(() => null)` pred `!res.ok` na `display` (+ `connect`/`unpair`), `kiosk`, `m/[token]`, `pay/[token]`, `r/[token]`, `s/[token]` in `enterprise-tab`; očiščenih 10 ne-pripetih `react-hooks/exhaustive-deps` opozoril (ohranjen pin `backoffice-tab:1059`), 13 opozoril v `src/lib/` in 6 v urejenih API rutah.
+
+---
+
 Task ID: v1.312.0-409-dashboard-pospushna-verifikacija
 Agent: glavni agent (Arena)
 Task: Pospushna verifikacija PR #163 (`9225fb75`) in odprava dveh živih/CI regresij (`Order.utmJson` P2022 + `visual-smoke` #164).

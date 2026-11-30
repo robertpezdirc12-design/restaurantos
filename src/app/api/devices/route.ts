@@ -7,6 +7,7 @@ import { nid } from '@/lib/map'
 import { rateLimitBoolAsync } from '@/lib/rate-limit'
 import { clientIp } from '@/lib/guest'
 import { writeAudit } from '@/lib/audit-chain'
+import { isUniqueConstraintError } from '@/lib/db-error'
 
 /** Issue #4 §2.1: device token se ne vrača v polni obliki — samo masked prikaz. */
 function maskDeviceToken(token: string): string {
@@ -72,17 +73,23 @@ export async function POST(req: NextRequest) {
   if (!location) return fail('Lokacija ne obstaja.', 400)
 
   const deviceToken = `rodev_${crypto.randomBytes(24).toString('hex')}`
-  const row = await db.deviceRegistry.create({
-    data: {
-      id: nid(),
-      deviceId: deviceToken,
-      name,
-      type,
-      locationId: location.id,
-      status: 'online',
-      lastSeenAt: new Date(),
-    },
-  })
+  let row
+  try {
+    row = await db.deviceRegistry.create({
+      data: {
+        id: nid(),
+        deviceId: deviceToken,
+        name,
+        type,
+        locationId: location.id,
+        status: 'online',
+        lastSeenAt: new Date(),
+      },
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return fail('Naprava s tem žetonom že obstaja.', 409)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'DEVICE_CREATED', entityType: 'DeviceRegistry', entityId: row.id, details: `name=${name} type=${type} location=${location.id}`, ipAddress: clientIp(req), locationId: location.id })
   // Enrollment moment: polni token se vrne TOČKO tukaj (UI ga pokaže enkrat)
   return ok({

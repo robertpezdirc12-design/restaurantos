@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { api, fmtEUR, downloadCSV, getToken } from '@/lib/client'
 import { newOperationId } from '@/lib/offline-queue'
 import { useI18n } from '@/components/i18n'
@@ -92,7 +92,7 @@ export function DarilneKarticeTab({ canPay, canManage }: { canPay: boolean; canM
   // detalj + ledžer
   const [detail, setDetail] = useState<{ card: GiftCardT; transactions: GiftCardTxT[] } | null>(null)
 
-  async function load(search = q) {
+  const fetchCards = useCallback(async (search: string) => {
     setLoading(true)
     setErr('')
     try {
@@ -104,11 +104,15 @@ export function DarilneKarticeTab({ canPay, canManage }: { canPay: boolean; canM
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  function load(search = q) {
+    return fetchCards(search)
   }
 
   useEffect(() => {
-    void (async () => { await load('') })()
-  }, [])
+    void (async () => { await fetchCards('') })()
+  }, [fetchCards])
 
   async function submitIssue() {
     const eur = gcEur(issueForm.initialBalance)
@@ -501,7 +505,7 @@ export function OdpadTab({ canManage }: { canManage: boolean }) {
   const [newOpen, setNewOpen] = useState(false)
   const [form, setForm] = useState({ itemId: '', quantity: '', reason: '', note: '' })
 
-  async function load(d = days, r = reasonFilter) {
+  const fetchWaste = useCallback(async (d: string, r: string) => {
     setLoading(true)
     setErr('')
     try {
@@ -519,11 +523,15 @@ export function OdpadTab({ canManage }: { canManage: boolean }) {
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  function load(d = days, r = reasonFilter) {
+    return fetchWaste(d, r)
   }
 
   useEffect(() => {
-    void (async () => { await load() })()
-  }, [])
+    void (async () => { await fetchWaste('30', 'vsi') })()
+  }, [fetchWaste])
 
   async function submitNew() {
     const sel = items.find((i) => i.id === form.itemId)

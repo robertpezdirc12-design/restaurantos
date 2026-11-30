@@ -85,41 +85,143 @@ const HINTS: Record<DbErrorCategory, string> = {
   unknown: 'Nerazvrščena napaka — glejte strežniške loge (console.error) za podrobnosti.',
 }
 
+/** Prisma 7 DriverAdapterError cause oblika (pg/libsql). */
+interface DriverAdapterCauseLike {
+  kind?: unknown
+  code?: unknown
+  originalCode?: unknown
+  originalMessage?: unknown
+  message?: unknown
+}
+
+function driverCauseOf(err: unknown): DriverAdapterCauseLike | null {
+  const meta = (err as { meta?: { driverAdapterError?: { cause?: DriverAdapterCauseLike } } })?.meta
+  const cause = meta?.driverAdapterError?.cause
+  return cause && typeof cause === 'object' ? cause : null
+}
+
+/**
+ * Ali napaka pomeni manjkajoči zapis (Prisma P2025 pri update/delete)?
+ */
+export function isNotFoundError(err: unknown): boolean {
+  const code = String((err as { code?: unknown })?.code ?? '')
+  return code === 'P2025'
+}
+
+/**
+ * Ali napaka pomeni kršitev unikatne omejitve (P2002 ali Prisma 7 DriverAdapterError)?
+ */
+export function isUniqueConstraintError(err: unknown): boolean {
+  const e = err as { code?: unknown; meta?: { code?: unknown } }
+  const code = String(e?.code ?? '')
+  if (code === 'P2002') return true
+  const cause = driverCauseOf(err)
+  if (!cause) return false
+  const kind = String(cause.kind ?? '')
+  if (kind === 'UniqueConstraintViolation') return true
+  const dbCode = String(cause.originalCode ?? cause.code ?? e?.meta?.code ?? '')
+  return (
+    dbCode === '23505' ||
+    dbCode === '2067' ||
+    dbCode === '1555' ||
+    dbCode === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    dbCode === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+  )
+}
+
+/**
+ * Ali napaka pomeni kršitev tujega ključa / RESTRICT pri brisanju ali vstavljanju (P2003 ali Prisma 7 DriverAdapterError)?
+ */
+export function isForeignKeyError(err: unknown): boolean {
+  const e = err as { code?: unknown; meta?: { code?: unknown } }
+  const code = String(e?.code ?? '')
+  if (code === 'P2003') return true
+  const cause = driverCauseOf(err)
+  if (!cause) return false
+  const kind = String(cause.kind ?? '')
+  if (kind === 'ForeignKeyConstraintViolation' || kind === 'RestrictViolation') return true
+  const dbCode = String(cause.originalCode ?? cause.code ?? e?.meta?.code ?? '')
+  return dbCode === '23503' || dbCode === '787' || dbCode === 'SQLITE_CONSTRAINT_FOREIGNKEY'
+}
+
 /**
  * JAVNA klasifikacija (varna za odgovor API-ja): samo koda + kategorija +
  * priporočilo. Izvirno sporočilo izjeme se NE vrača (lahko vsebuje host).
  */
 export function describeDbError(err: unknown): DbErrorPublic {
-  const e = err as { code?: unknown; message?: unknown }
+  const e = err as { code?: unknown; message?: unknown; meta?: { code?: unknown; message?: unknown } }
   const code = String(e?.code ?? '')
+  const cause = driverCauseOf(err)
   const msg = String(e?.message ?? '')
+  const causeMsg = String(cause?.originalMessage ?? cause?.message ?? e?.meta?.message ?? '')
+  const fullMsg = causeMsg ? `${msg}\n${causeMsg}` : msg
 
   // 1. eksplicitna Prisma koda (P1xxx / P2xxx)
   const known = P1_MAP[code] ?? P2_MAP[code]
   if (known) return { code, category: known }
 
+  // 1b. Prisma 7 DriverAdapterError (pogosto P2010 pri raw SQL ali direktna gonilniška koda)
+  if (cause) {
+    const kind = String(cause.kind ?? '')
+    const dbCode = String(cause.originalCode ?? cause.code ?? e?.meta?.code ?? '')
+    const tag = code || dbCode || 'DRIVER'
+    if (
+      kind === 'TableDoesNotExist' ||
+      kind === 'ColumnNotFound' ||
+      dbCode === '42P01' ||
+      dbCode === '42703' ||
+      dbCode === '42P07'
+    ) {
+      return { code: tag, category: 'schema' }
+    }
+    if (kind === 'AuthenticationFailed' || kind === 'DatabaseAccessDenied' || dbCode === '28P01' || dbCode === '28000') {
+      return { code: tag, category: 'auth' }
+    }
+    if (kind === 'DatabaseDoesNotExist' || dbCode === '3D000') {
+      return { code: tag, category: 'not_found' }
+    }
+    if (
+      kind === 'DatabaseNotReachable' ||
+      kind === 'ConnectionClosed' ||
+      kind === 'TooManyConnections' ||
+      dbCode === '08001' ||
+      dbCode === '08006' ||
+      dbCode === '57P01' ||
+      dbCode === '57P02' ||
+      dbCode === '57P03'
+    ) {
+      return { code: tag, category: 'unreachable' }
+    }
+    if (kind === 'TlsConnectionError') {
+      return { code: tag, category: 'tls' }
+    }
+    if (kind === 'SocketTimeout' || dbCode === '57014') {
+      return { code: tag, category: 'timeout' }
+    }
+  }
+
   // 2. tekstovni vzorci (env / url napake pridejo brez P kode pri generaciji klienta)
-  if (/Environment variable[\s\S]*not found/i.test(msg) || /DATABASE_URL.*not set/i.test(msg)) {
+  if (/Environment variable[\s\S]*not found/i.test(fullMsg) || /DATABASE_URL.*not set/i.test(fullMsg)) {
     return { code: 'ENV_MISSING', category: 'env_missing' }
   }
-  if (/must use sqlite|Invalid datasource url|Error validating url|the URL must start with/i.test(msg)) {
+  if (/must use sqlite|Invalid datasource url|Error validating url|the URL must start with/i.test(fullMsg)) {
     return { code: 'INVALID_URL', category: 'invalid_url' }
   }
   // raw SQLite/PG runtime napake brez P kode (npr. Prisma avto-ustvari prazno bazo)
-  if (/no such table|no such column|does not exist in the current database/i.test(msg)) {
-    return { code: 'RAW_SCHEMA', category: 'schema' }
+  if (/no such table|no such column|does not exist in the current database|(?:relation|column)\s+"[^"]+"\s+does not exist/i.test(fullMsg)) {
+    return { code: code === 'P2010' ? 'P2010' : 'RAW_SCHEMA', category: 'schema' }
   }
-  if (/Database file does not exist|Error opening (a )?database/i.test(msg)) {
+  if (/Database file does not exist|Error opening (a )?database/i.test(fullMsg)) {
     return { code: 'RAW_NOT_FOUND', category: 'not_found' }
   }
-  if (/Server has closed the connection|Can't reach|ENOTFOUND|ECONNREFUSED/i.test(msg)) {
-    return { code: 'NO_CODE', category: 'unreachable' }
+  if (/Server has closed the connection|Can't reach|ENOTFOUND|ECONNREFUSED/i.test(fullMsg)) {
+    return { code: code === 'P2010' ? 'P2010' : 'NO_CODE', category: 'unreachable' }
   }
-  if (/Timed out|timeout/i.test(msg)) {
-    return { code: 'NO_CODE', category: 'timeout' }
+  if (/Timed out|timeout/i.test(fullMsg)) {
+    return { code: code === 'P2010' ? 'P2010' : 'NO_CODE', category: 'timeout' }
   }
-  if (/SSL|TLS|certificate/i.test(msg)) {
-    return { code: 'NO_CODE', category: 'tls' }
+  if (/SSL|TLS|certificate/i.test(fullMsg)) {
+    return { code: code === 'P2010' ? 'P2010' : 'NO_CODE', category: 'tls' }
   }
 
   return { code: code || 'UNKNOWN', category: 'unknown' }
@@ -143,7 +245,12 @@ export function dbErrorHint(category: DbErrorCategory): string {
 export function logDbError(scope: string, err: unknown, at: Date = new Date()): void {
   const e = err as { code?: unknown; message?: unknown; stack?: unknown }
   const code = e?.code ? ` code=${e.code}` : ''
-  console.error(`[db-error] ${scope}${code}: ${e?.message ?? String(err)}`)
+  const cause = driverCauseOf(err)
+  const causeTag = cause
+    ? ` [driver=${String(cause.kind ?? cause.originalCode ?? cause.code ?? 'unknown')}] ${String(cause.originalMessage ?? cause.message ?? '')}`
+    : ''
+  const lineMessage = `${e?.message ?? String(err)}${causeTag}`
+  console.error(`[db-error] ${scope}${code}: ${lineMessage}`)
   if (typeof e?.stack === 'string' && e.stack) {
     console.error(e.stack)
   }
@@ -152,7 +259,7 @@ export function logDbError(scope: string, err: unknown, at: Date = new Date()): 
       resolveDataDir(),
       {
         scope,
-        message: String(e?.message ?? err),
+        message: lineMessage,
         code: e?.code ? String(e.code) : undefined,
         stack: typeof e?.stack === 'string' ? e.stack : undefined,
         at,

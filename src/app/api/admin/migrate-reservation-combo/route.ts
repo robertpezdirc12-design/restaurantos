@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * v1.245.0 (PRIMERJAVA-VMESNIKOV-2026 §19): KOMBINACIJSKI VAL — DDL korak.
@@ -36,8 +38,7 @@ export async function POST(req: NextRequest) {
       await db.$queryRawUnsafe(sql)
       return true
     } catch (e) {
-      const msg = String((e as Error).message || e)
-      if (msg.includes('no such column') || msg.includes('does not exist') || msg.includes('P2022')) return false
+      if (isMissingSchemaError(e)) return false
       throw e // infra napaka (P1001 unreachable, timeout …) → brez maskiranja
     }
   }
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
     })
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
+    logDbError('migrate-reservation-combo', e)
     return fail(`DDL korak reservation-combo ni uspel: ${String((e as Error).message || e).slice(0, 200)}`, 500)
   }
 }

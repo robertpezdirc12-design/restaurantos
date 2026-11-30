@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Issue #22 (P2, v1.115.0) — obračun plač pripravljeni podatki: DDL korak.
@@ -89,9 +91,10 @@ async function tableExists(table: string): Promise<boolean> {
       table,
     )
     return Array.isArray(rows) && rows.length > 0
-  } catch {
+  } catch (e) {
     // SQLite (dev/CI): information_schema ne obstaja — tabele so že prek db push
-    return true
+    if (isMissingSchemaError(e)) return true
+    throw e
   }
 }
 
@@ -129,6 +132,7 @@ export async function POST(req: NextRequest) {
 
     return ok({ applied, skipped, alreadyApplied: applied.length === 0 })
   } catch (e) {
+    logDbError('migrate-payroll-periods', e)
     return fail(`DDL korak ni uspel: ${String((e as Error).message || e).slice(0, 300)}`, 500)
   }
 }

@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { nid } from '@/lib/map'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * v1.100.0 — issue #38 (P1): aditivni tenant ključ dogodkovne vrste:
@@ -35,8 +37,9 @@ async function locationIdColumnPresent(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe(`SELECT "locationId" FROM "EventLog" LIMIT 1`)
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -44,8 +47,9 @@ async function eventLogTableExists(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe('SELECT 1 FROM "EventLog" LIMIT 1')
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -53,32 +57,37 @@ export async function POST(req: NextRequest) {
   const user = await requireCentralRole(req)
   if (isResponse(user)) return user
 
-  // Idempotenca: stolpec že obstaja (ponovni klic / dev SQLite z db push).
-  if (await locationIdColumnPresent()) {
-    return ok({ alreadyApplied: true, applied: [] })
-  }
-  if (!(await eventLogTableExists())) {
-    return fail('Tabela EventLog ne obstaja — baza ni inicializirana.', 409)
-  }
+  try {
+    // Idempotenca: stolpec že obstaja (ponovni klic / dev SQLite z db push).
+    if (await locationIdColumnPresent()) {
+      return ok({ alreadyApplied: true, applied: [] })
+    }
+    if (!(await eventLogTableExists())) {
+      return fail('Tabela EventLog ne obstaja — baza ni inicializirana.', 409)
+    }
 
-  const applied: { ddl: string }[] = []
-  for (const ddl of DDL) {
-    await db.$executeRawUnsafe(ddl)
-    applied.push({ ddl: ddl.slice(0, 90) })
+    const applied: { ddl: string }[] = []
+    for (const ddl of DDL) {
+      await db.$executeRawUnsafe(ddl)
+      applied.push({ ddl: ddl.slice(0, 90) })
+    }
+
+    await db.auditLog
+      .create({
+        data: {
+          id: nid(),
+          userId: user.sub,
+          action: 'SCHEMA_MIGRATION_ISSUE38_EVENT_TENANT',
+          entityType: 'Schema',
+          entityId: 'issue38_event_tenant',
+          details: JSON.stringify({ statements: DDL.length }),
+        },
+      })
+      .catch(() => null)
+
+    return ok({ alreadyApplied: false, applied })
+  } catch (e) {
+    logDbError('migrate-issue38', e)
+    return fail(`Infrastrukturna napaka pri preverbi/migraciji: ${(e as Error)?.message ?? String(e)}`, 500)
   }
-
-  await db.auditLog
-    .create({
-      data: {
-        id: nid(),
-        userId: user.sub,
-        action: 'SCHEMA_MIGRATION_ISSUE38_EVENT_TENANT',
-        entityType: 'Schema',
-        entityId: 'issue38_event_tenant',
-        details: JSON.stringify({ statements: DDL.length }),
-      },
-    })
-    .catch(() => null)
-
-  return ok({ alreadyApplied: false, applied })
 }

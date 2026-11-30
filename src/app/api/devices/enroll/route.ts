@@ -7,6 +7,7 @@ import { nid } from '@/lib/map'
 import { rateLimitBoolAsync } from '@/lib/rate-limit'
 import { newEnrollmentCode, clientIp } from '@/lib/guest'
 import { writeAudit } from '@/lib/audit-chain'
+import { isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * Issue #4 §2.2 — device enrollment z ENKRATNO vpisno kodo.
@@ -64,20 +65,26 @@ export async function POST(req: NextRequest) {
   }
   if (!codeOk) return fail('Generacija vpisne kode ni uspela — poskusi znova.', 500)
   const expiresAt = new Date(Date.now() + ENROLLMENT_TTL_MS)
-  const row = await db.deviceRegistry.create({
-    data: {
-      id: nid(),
-      // token se kova šele pri claimu — pred tem naprava nima credentials
-      deviceId: `pending_${nid()}`,
-      name,
-      type,
-      locationId: location.id,
-      status: 'enrollment_pending',
-      enrollmentCode: code,
-      enrollmentExpiresAt: expiresAt,
-      enrollmentClaimedAt: null,
-    },
-  })
+  let row
+  try {
+    row = await db.deviceRegistry.create({
+      data: {
+        id: nid(),
+        // token se kova šele pri claimu — pred tem naprava nima credentials
+        deviceId: `pending_${nid()}`,
+        name,
+        type,
+        locationId: location.id,
+        status: 'enrollment_pending',
+        enrollmentCode: code,
+        enrollmentExpiresAt: expiresAt,
+        enrollmentClaimedAt: null,
+      },
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return fail('Vpisna koda ali identifikator naprave je v sporu — poskusi znova.', 409)
+    throw e
+  }
   await writeAudit(db, { userId: user.sub, action: 'DEVICE_ENROLLMENT_CREATED', entityType: 'DeviceRegistry', entityId: row.id, details: `name=${name} type=${type} location=${location.id} ttl=${ENROLLMENT_TTL_MS / 1000}s`, ipAddress: clientIp(req), locationId: location.id })
   return ok({ code, expiresAt, device: { id: row.id, name: row.name, type: row.type.toUpperCase(), locationId: row.locationId } }, 201)
 }

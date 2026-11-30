@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireAuthWithPerms, requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
 
 /**
  * Dobavitelji. Issue #1 (triage ②) — aditivne razširitve za nabavni tok:
@@ -70,27 +71,33 @@ export async function POST(req: NextRequest) {
   if (!name) return ok({ error: 'Naziv dobavitelja je obvezen.' }, 400)
   const exists = await db.supplier.findUnique({ where: { name } })
   if (exists) return ok({ error: 'Dobavitelj s tem nazivom že obstaja.' }, 409)
-  const row = await db.supplier.create({
-    data: {
-      id: nid(),
-      name,
-      code: `SUP-${nid().slice(0, 8).toUpperCase()}`,
-      contactPerson: String(body?.contact || ''),
-      phone: String(body?.phone || ''),
-      email: String(body?.email || ''),
-      address: String(body?.address || ''),
-      // triage ② — aditivno:
-      city: String(body?.city || ''),
-      postCode: String(body?.postCode || ''),
-      country: String(body?.country || 'Slovenija'),
-      taxId: String(body?.taxId || ''),
-      businessId: String(body?.businessId || ''),
-      iban: String(body?.iban || ''),
-      bank: String(body?.bank || ''),
-      paymentTerms: String(body?.paymentTerms || '30 dni'),
-      notes: String(body?.notes || ''),
-    },
-  })
+  let row
+  try {
+    row = await db.supplier.create({
+      data: {
+        id: nid(),
+        name,
+        code: `SUP-${nid().slice(0, 8).toUpperCase()}`,
+        contactPerson: String(body?.contact || ''),
+        phone: String(body?.phone || ''),
+        email: String(body?.email || ''),
+        address: String(body?.address || ''),
+        // triage ② — aditivno:
+        city: String(body?.city || ''),
+        postCode: String(body?.postCode || ''),
+        country: String(body?.country || 'Slovenija'),
+        taxId: String(body?.taxId || ''),
+        businessId: String(body?.businessId || ''),
+        iban: String(body?.iban || ''),
+        bank: String(body?.bank || ''),
+        paymentTerms: String(body?.paymentTerms || '30 dni'),
+        notes: String(body?.notes || ''),
+      },
+    })
+  } catch (e) {
+    if (isUniqueConstraintError(e)) return fail('Dobavitelj s tem nazivom ali kodo že obstaja.', 409)
+    throw e
+  }
   // 33-c: chain polja + locationId akterja (audit §6)
   await writeAudit(db, { userId: user.sub, action: 'SUPPLIER_CREATE', entityType: 'Supplier', entityId: row.id, details: jstr({ name: row.name, code: row.code }), locationId: user.loc })
   return ok({ supplier: { id: row.id, name: row.name } }, 201)
@@ -134,7 +141,14 @@ export async function PATCH(req: NextRequest) {
   }
   if (Object.keys(data).length === 0) return fail('Ni sprememb.', 400)
 
-  const row = await db.supplier.update({ where: { id }, data })
+  let row
+  try {
+    row = await db.supplier.update({ where: { id }, data })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Dobavitelj ne obstaja.', 404)
+    if (isUniqueConstraintError(e)) return fail('Dobavitelj s tem nazivom že obstaja.', 409)
+    throw e
+  }
   // 33-c: chain polja + locationId akterja (audit §6)
   await writeAudit(db, { userId: user.sub, action: 'SUPPLIER_UPDATE', entityType: 'Supplier', entityId: id, details: jstr({ changed: Object.keys(data), name: row.name }), locationId: user.loc })
   return ok({ supplier: { id: row.id, name: row.name } })

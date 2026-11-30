@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail } from '@/lib/api'
+import { requirePermission, isResponse, ok } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
 import { nid, jstr } from '@/lib/map'
 import { auditChainFields } from '@/lib/audit-chain'
 import { sendReminder } from '@/lib/reminders'
+import { isNotFoundError, logDbError } from '@/lib/db-error'
 
 /**
  * OPS-7 (v1.69.0) — SERIJSKI OPOMNIKI (batch, OpenTable vzorec).
@@ -89,7 +90,10 @@ export async function POST(req: NextRequest) {
           data: { ...__chain, id: __aId, userId: user.sub, action: 'RESERVATION_REMINDER', entityType: 'Reservation', entityId: r.id, details: jstr({ batch: true, email: result.email, sms: result.sms, by: user.name }), locationId: r.locationId },
         })
       })
-    } catch { /* audit fail ne sme prekiniti serije */ }
+    } catch (e) {
+      if (!isNotFoundError(e)) logDbError('reservations/reminders:audit', e)
+      /* audit/record fail ne sme prekiniti serije */
+    }
   }
 
   return ok({ processed: due.length, sent, skipped, errors, details })

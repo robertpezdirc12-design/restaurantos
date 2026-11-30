@@ -112,8 +112,8 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
     clearPageErr()
     try {
       const res = await fetch(`/api/public/pay/${encodeURIComponent(token)}`, { cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) { setPageErr(data?.error, 'pay.notFound'); setState(null); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { setPageErr(data?.error, 'pay.notFound'); setState(null); return }
       setState(data as PayState)
     } catch {
       setPageErrKey('guest.error.unreachableRetry')
@@ -144,8 +144,8 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ verifySession: s }),
         })
-        const data = await res.json()
-        if (res.ok) {
+        const data = await res.json().catch(() => null)
+        if (res.ok && data) {
           setState(data as PayState)
         } else if (res.status === 409) {
           // konflikt stanja (plačano/preklicano/poteklo) — naj stanje samo pove
@@ -180,8 +180,8 @@ function GuestPayInner({ params }: { params: Promise<{ token: string }> }) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ tip: Math.round(tip * 100) / 100 }),
       })
-      const data = await res.json()
-      if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) {
         payErr.set(data?.error, 'pay.errorRetry')
         if (res.status === 409) await load() // stanje se je spremenilo (plačano/preklicano)
         return

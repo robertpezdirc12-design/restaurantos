@@ -2,11 +2,13 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireAuth, requirePermission, requireUserLocation, isCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { guardResource, assertOrgScope } from '@/lib/tenant'
-import { mapMenuItem, mapCategory, nid, num, jstr, stationToUI } from '@/lib/map'
+import { mapMenuItem, mapCategory, nid, jstr, stationToUI } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { getMenuItemAllergenProfiles } from '@/lib/allergen-profile'
 import { validateStationsForLocation } from '@/lib/station-task-service'
 import { findDuplicateDisplayName, dupItemNameMessage } from '@/lib/menu-dup'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { isUniqueConstraintError } from '@/lib/db-error'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth(req)
@@ -45,7 +47,8 @@ export async function GET(req: NextRequest) {
       where: { menuItemId: { in: items.map((m) => m.id) } },
       select: { menuItemId: true, stationId: true },
     })
-  } catch {
+  } catch (e) {
+    if (!isMissingSchemaError(e)) throw e
     // DDL pending (MenuItemStation) — brez usmeritev
   }
   const stationsByItem = new Map<string, string[]>()
@@ -177,7 +180,8 @@ export async function POST(req: NextRequest) {
       await db.menuItemStation.createMany({
         data: extraStationIds.map((sid) => ({ id: nid(), menuItemId: item.id, stationId: sid, locationId: itemLocationId })),
       })
-    } catch {
+    } catch (e) {
+      if (!isMissingSchemaError(e) && !isUniqueConstraintError(e)) throw e
       // DDL pending — usmeritev se aktivira po migrate-kds-stations
     }
   }

@@ -11,6 +11,7 @@ import { fireOrderCore } from '@/lib/order-fire'
 import { splitVat, vatFromGross } from '@/lib/billing'
 import { parseSeatOption } from '@/lib/seat-assignments'
 import { tasksForItem, completeTasksForItem } from '@/lib/station-task-service'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * Issue #1 — offline/local-first sync (replay offline operacij).
@@ -82,7 +83,9 @@ export async function POST(req: NextRequest) {
             update: { status: 'failed', lastError: message, clientRetryCount: { increment: 1 } },
           })
         }
-      } catch {}
+      } catch (recordErr) {
+        logDbError('sync:recordFailedOp', recordErr)
+      }
       results.push({ clientOperationId, ok: false, error: message })
     }
   }

@@ -79,7 +79,7 @@ export function expandIpv6(host: string): number[] | null {
     const parts = section === '' ? [] : section.split(':')
     const out: number[] = []
     for (let i = 0; i < parts.length; i++) {
-      let p = parts[i]
+      const p = parts[i]
       // dotted IPv4 rep sme biti SAMO zadnja skupina
       if (p.includes('.')) {
         if (i !== parts.length - 1) return null

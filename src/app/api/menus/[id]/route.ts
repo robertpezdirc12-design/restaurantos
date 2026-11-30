@@ -2,10 +2,12 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
-import { mapMenuItem, num, jstr, nid } from '@/lib/map'
+import { mapMenuItem, jstr, nid } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { validateStationsForLocation } from '@/lib/station-task-service'
 import { findDuplicateDisplayName, dupItemNameMessage } from '@/lib/menu-dup'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { isForeignKeyError, isNotFoundError, isUniqueConstraintError } from '@/lib/db-error'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Issue #4 §1: inline role check → kanonično dovoljenje menu.manage
@@ -61,7 +63,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!check.ok) return fail(check.error, check.status)
     newStationIds = check.ids.filter((sid) => sid !== (data.prepStationId ?? undefined))
   }
-  const item = await db.menuItem.update({ where: { id }, data, include: { PrepStation: true, Category: true } })
+  let item
+  try {
+    item = await db.menuItem.update({ where: { id }, data, include: { PrepStation: true, Category: true } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Artikel ne obstaja.', 404)
+    if (isUniqueConstraintError(e)) return fail('Artikel s tem imenom že obstaja.', 409)
+    throw e
+  }
   // zamenjava nabora dodatnih postaj (replace-set semantika; idempotentna)
   if (newStationIds !== null && itemLocationId) {
     try {
@@ -73,7 +82,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           })
         }
       })
-    } catch {
+    } catch (e) {
+      if (!isMissingSchemaError(e)) throw e
       // DDL pending — usmeritev se aktivira po migrate-kds-stations
     }
   }
@@ -82,7 +92,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   let stationIds: string[] = []
   try {
     stationIds = (await db.menuItemStation.findMany({ where: { menuItemId: id }, select: { stationId: true } })).map((r) => r.stationId)
-  } catch {
+  } catch (e) {
+    if (!isMissingSchemaError(e)) throw e
     // DDL pending
   }
   return ok({ item: mapMenuItem({ ...item, prepStation: item.PrepStation }), prepStationId: item.prepStationId, stationIds })
@@ -103,7 +114,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (locRes) return locRes
   const inUse = await db.orderItem.count({ where: { menuItemId: id } })
   if (inUse > 0) return fail('Artikel je že uporabljen v naročilih — nastavi kot "Ni na voljo".', 409)
-  await db.menuItem.delete({ where: { id } })
+  try {
+    await db.menuItem.delete({ where: { id } })
+  } catch (e) {
+    if (isNotFoundError(e)) return fail('Artikel ne obstaja.', 404)
+    if (isForeignKeyError(e)) return fail('Artikel je povezan z drugimi zapisi — nastavi kot "Ni na voljo".', 409)
+    throw e
+  }
   // 33-c (audit §6): brisanje artikla menija je zdaj revidirano (prej brez revizije)
   await writeAudit(db, { userId: user.sub, action: 'MENU_ITEM_DELETE', entityType: 'MenuItem', entityId: id, details: jstr({ name: existing.name }), locationId: existing.Category?.Menu?.locationId ?? null })
   return ok({ deleted: true })

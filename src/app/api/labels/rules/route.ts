@@ -6,6 +6,7 @@ import { nid, jstr } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { labelTablesReady } from '@/lib/label-schema'
 import { LABEL_RULE_HOURS_MAX } from '@/lib/label'
+import { isNotFoundError } from '@/lib/db-error'
 
 /**
  * Issue #24 — POTRDENA pravila roka po pripravi/odprtju (LabelShelfRule, po
@@ -69,7 +70,12 @@ export async function PUT(req: NextRequest) {
   if (body.shelfLifeHours === null || body.shelfLifeHours === undefined) {
     const existing = await db.labelShelfRule.findUnique({ where: { inventoryItemId: itemId } })
     if (!existing) return ok({ removed: false, inventoryItemId: itemId })
-    await db.labelShelfRule.delete({ where: { id: existing.id } })
+    try {
+      await db.labelShelfRule.delete({ where: { id: existing.id } })
+    } catch (e) {
+      if (isNotFoundError(e)) return ok({ removed: false, inventoryItemId: itemId })
+      throw e
+    }
     await writeAudit(db, {
       userId: user.sub,
       action: 'LABEL_RULE_REMOVED',

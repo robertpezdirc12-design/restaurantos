@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requireCentralRole, isResponse, ok, fail } from '@/lib/api'
 import { writeAudit } from '@/lib/audit-chain'
+import { isMissingSchemaError } from '@/lib/prisma-missing'
+import { logDbError } from '@/lib/db-error'
 
 /**
  * GAPWAVE v1.311.0 (PRIMERJAVA — UTM kampanje) — enkratna produkcijska
@@ -26,8 +28,9 @@ async function utmColumnPresent(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe(`SELECT "utmJson" FROM "Order" LIMIT 1`)
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -35,8 +38,9 @@ async function orderTableExists(): Promise<boolean> {
   try {
     await db.$queryRawUnsafe('SELECT 1 FROM "Order" LIMIT 1')
     return true
-  } catch {
-    return false
+  } catch (e) {
+    if (isMissingSchemaError(e)) return false
+    throw e
   }
 }
 
@@ -80,6 +84,7 @@ export async function POST(req: NextRequest) {
       alreadyApplied: applied.length === 0,
     })
   } catch (e) {
+    logDbError('migrate-utm', e)
     return fail(`Migracija ni uspela: ${(e as Error).message}`, 500)
   }
 }

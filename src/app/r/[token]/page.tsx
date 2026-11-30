@@ -97,8 +97,8 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
     try {
       const url = `/api/public/reservations?token=${encodeURIComponent(token)}${date ? `&date=${date}` : ''}`
       const res = await fetch(url, { cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) { setPageErr(data?.error, 'resv.public.notFound'); setState(null); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { setPageErr(data?.error, 'resv.public.notFound'); setState(null); return }
       const s = data as SlotsState
       setState(s)
       setDateKey(s.date)
@@ -149,8 +149,8 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, date: dateKey, time, partySize: party, name, phone, email, note }),
       })
-      const data = await res.json()
-      if (!res.ok) { formErr.set(data?.error, 'resv.public.errorRetry'); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) { formErr.set(data?.error, 'resv.public.errorRetry'); return }
       setDone(data as BookingResult)
     } catch {
       formErr.setKey('guest.error.unreachableRetry')

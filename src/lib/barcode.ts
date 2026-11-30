@@ -46,8 +46,6 @@ const STOP_PATTERN = '2331112'
 
 /** Start B (vrednost 104) — nabor ASCII 32–126 brez preklopov. */
 const START_B = 104
-/** Stop (vrednost 106). */
-const STOP = 106
 
 /** Največja dolžina vhoda (varovalo pred nesmiselnim tiskom čez 80 mm). */
 export const CODE128_MAX_INPUT = 48
