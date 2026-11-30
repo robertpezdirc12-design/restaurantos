@@ -5,6 +5,16 @@
 
 ---
 
+Task ID: v1.313.1-nodemailer-patch
+Agent: glavni agent (Arena)
+Task: **v1.313.1 — nodemailer10.6.1→10.6.2 (patch)** — edina preostala nadgradnja iz `npm outdated` po valu14 majors (prisma8-rc in typescript7 = namenoma preskočena z utemeljitvijo).
+
+Work Log:
+- **Stanje po14 majors**:0 odprtih PR/issue-jev, main CI zelen; `npm outdated` = samo3 zaostanki — prisma8.0.0-rc.36 (RC — preskočeno), typescript7 (typescript-eslint peer <6.1.0 — preskočeno), nodemailer10.6.2 (PATCH — ta val).
+- **nodemailer@10.6.2** (`npm install --no-package-lock` + `bun install --lockfile-only` → lock855 paketov): uporaba v `src/lib/daily-email.ts` (tip `SendMailOptions`) in `src/lib/reminders.ts` (default `nodemailer` + `Transporter`) — patch brez API sprememb; tsc0 takoj.
+- **Sweep**:113 datotek1.313.0 →1.313.1 (brez worklog zgodovine/package-lock).
+- **Verifikacija**: **suite 6309 pass / 0 fail** (1 prehodni flake — ponovni tečaj zelen), tsc0, lint0 (2 stara warninga), build0, check-secrets OK, check-schema-drift OK (142 modelov).
+
 Task ID: v1.313.0-14-major-dependencies
 Agent: glavni agent (Arena)
 Task: **v1.313.0 — 14 major dependency nadgradenj (uporabnik: ask_user "Da, začni s 14 majors")** — razvrstitev iz `npm outdated`: točno 14 major zaostankov.
