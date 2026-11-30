@@ -98,8 +98,17 @@ function GuestReservationInner({ params }: { params: Promise<{ token: string }> 
       const url = `/api/public/reservations?token=${encodeURIComponent(token)}${date ? `&date=${date}` : ''}`
       const res = await fetch(url, { cache: 'no-store' })
       const data = await res.json().catch(() => null)
-      if (!res.ok || !data) {
-        setPageErr(data?.error, date ? 'guest.error.unreachableRetry' : 'resv.public.notFound')
+      const isObj = Boolean(data) && typeof data === 'object' && !Array.isArray(data)
+      const hasSlots =
+        isObj &&
+        typeof (data as { date?: unknown }).date === 'string' &&
+        Boolean((data as { policy?: unknown }).policy)
+      if (!res.ok || !hasSlots) {
+        const errMsg = isObj ? (data as { error?: unknown }).error : undefined
+        setPageErr(
+          errMsg,
+          date || res.ok || res.status !== 404 ? 'guest.error.unreachableRetry' : 'resv.public.notFound',
+        )
         setState(null)
         return
       }

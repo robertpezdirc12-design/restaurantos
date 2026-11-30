@@ -180,11 +180,9 @@ describe('1. db-error.ts — Prisma 7 DriverAdapterError klasifikacija in pomož
 describe('2. migrate-* rute — infra napaka vrne 500 (nikoli tihega 200)', () => {
   test('migrate-utm, migrate-documents in migrate-kds-ticket-sequence ob P1001/08001 vrnejo 500', async () => {
     const holder = db as unknown as {
-      $queryRawUnsafe: (...args: unknown[]) => Promise<unknown>
-      $executeRawUnsafe: (...args: unknown[]) => Promise<unknown>
+      $queryRawUnsafe?: (...args: unknown[]) => Promise<unknown>
+      $executeRawUnsafe?: (...args: unknown[]) => Promise<unknown>
     }
-    const origQ = holder.$queryRawUnsafe.bind(db)
-    const origE = holder.$executeRawUnsafe.bind(db)
     const origLog = console.error
     const logged: string[] = []
     console.error = (...args: unknown[]) => { logged.push(args.map(String).join(' ')) }
@@ -207,8 +205,10 @@ describe('2. migrate-* rute — infra napaka vrne 500 (nikoli tihega 200)', () =
       expect(rKds.status).toBe(500)
       expect(await rKds.text()).not.toContain('connection lost')
     } finally {
-      holder.$queryRawUnsafe = origQ
-      holder.$executeRawUnsafe = origE
+      // Prisma 7: brisanje lastne lastnosti obnovi Proxy trap, da tx.$queryRawUnsafe
+      // v kasnejših transakcijah ne ostane vezan na globalni db (libsql deadlock).
+      delete holder.$queryRawUnsafe
+      delete holder.$executeRawUnsafe
       console.error = origLog
     }
     expect(logged.some((l) => l.includes('[db-error]'))).toBe(true)
@@ -216,11 +216,9 @@ describe('2. migrate-* rute — infra napaka vrne 500 (nikoli tihega 200)', () =
 
   test('migrate-paylink-split ob P1001 vrne 500 brez DDL in ob manjkajočem PayLink vrne 409', async () => {
     const holder = db as unknown as {
-      $queryRawUnsafe: (...args: unknown[]) => Promise<unknown>
-      $executeRawUnsafe: (...args: unknown[]) => Promise<unknown>
+      $queryRawUnsafe?: (...args: unknown[]) => Promise<unknown>
+      $executeRawUnsafe?: (...args: unknown[]) => Promise<unknown>
     }
-    const origQ = holder.$queryRawUnsafe.bind(db)
-    const origE = holder.$executeRawUnsafe.bind(db)
     const origLog = console.error
     console.error = () => {}
     let ddlCalls = 0
@@ -244,10 +242,16 @@ describe('2. migrate-* rute — infra napaka vrne 500 (nikoli tihega 200)', () =
       expect(r409.status).toBe(409)
       expect(ddlCalls).toBe(0)
     } finally {
-      holder.$queryRawUnsafe = origQ
-      holder.$executeRawUnsafe = origE
+      delete holder.$queryRawUnsafe
+      delete holder.$executeRawUnsafe
       console.error = origLog
     }
+    // Pin: tx.$queryRawUnsafe po obnovitvi Proxy trapa ostane znotraj transakcije (brez deadlocka)
+    const txCols = await db.$transaction(async (tx) => {
+      await tx.auditLog.updateMany({ where: { id: '__w410_noop__' }, data: { action: 'NOOP' } })
+      return (await tx.$queryRawUnsafe('PRAGMA table_info("InventoryBatch")')) as unknown[]
+    }, { timeout: 2000 })
+    expect(Array.isArray(txCols) && txCols.length > 0).toBe(true)
   })
 })
 
