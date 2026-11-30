@@ -647,10 +647,14 @@ describe('B. POST/GET /api/payroll (ustvarjanje + seznam)', () => {
   })
 
   it('B3. validacija: konec < začetek / > 62 dni / prihodnost / slab ISO → 400', async () => {
+    // "prihodnost" primer je DINAMIČEN (hardkodiran datum pade, ko ga preteče —
+    // regresija ob prehodu meje dneva/leta 2026-12-01)
+    const soon = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
+    const tenDaysAgo = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10)
     const cases: Array<[string, string, string]> = [
       ['2026-09-13', '2026-09-07', 'za koncem'],
       ['2026-07-01', '2026-10-10', 'predolgo'],
-      ['2026-10-01', '2026-12-01', 'prihodnosti'],
+      [tenDaysAgo, soon, 'prihodnosti'],
       ['20260901', '2026-09-30', 'Neveljaven datum'],
     ]
     for (const [start, end, msg] of cases) {

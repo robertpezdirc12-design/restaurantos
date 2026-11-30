@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.11-lang-toggle-w12
+Task ID: v1.314.12-lang-toggle-w13
+
+## Jezikovni preklopec val 13: serije/rok uporabe bat.* (v1.314.12)
+
+**Nadaljevanje strategije A** (valovi 1–12 zlit s PR #174–#185). Trinajsti val pokriva **vseh 76 preostalih `bat.*` ključev** — serije/rok uporabe: FEFO, karantena/odpoklic/sprostitev, sledljivost do prodanih jedi, opozorilni/odstranitveni datumi, filtri, sledenje.
+
+**Števci:** EN/DE/IT 1752 → **1828/1828/1828**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po trinajstih valovih **1553 staff ključev** prevedenih; preostalih ~2800 (gc 73, haccp 72, inv 71, callv 67…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `bat.title` → **`gc.stActive`** (bat preveden; `gc.title` NE obstaja — preverjeno z `bun -e` PRED zamenjavo, uporabljen obstoječ ključ);
+- SHARED DE set +`bat.colItem`/`bat.tr.date`/`bat.tr.doc` (Artikel/Datum/Dokument);
+- doc §8 EN števec 1752 → **1828**;
+- sweep `1.314.11` → **`1.314.12`** + Task ID `v1.314.12-lang-toggle-w13` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 12: food-cost varianca fc.* (v1.314.11)
 
