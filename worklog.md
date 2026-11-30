@@ -5,6 +5,32 @@
 
 ---
 
+Task ID: v1.314.1-lang-toggle-w2
+
+## Jezikovni preklopec val 2: osnovni operativni zasloni (v1.314.1)
+
+**Nadaljevanje strategije A** (uporabnik: »postopno prevesti« — prvi val v1.314.0 zlit s PR #174). Drugi val pokriva **osnovne operativne zaslone osebja**, ki jih uporabnik vidi takoj po prijavi:
+
+| Skupina | Ključi | Vsebina |
+|---|---|---|
+| `orders.*` | 20 | seznam naročil, filtri, prazna stanja, oddaja |
+| `tables.*` | 38 | mize: mreža/tloris, QR, urejanje, statusi, legenda |
+| `status.*` | 14 | statusi miz/naročil (Zasedena/Prosta/…) |
+| `header.*` | 13 | glava: odjava, offline/online, sinhronizacija, demo |
+| `menu.*` | 36 | urejanje menija: dialog alergenov, zaloge, postaje |
+
+**Števci:** EN 396 → **517**, DE/IT 382 → **503**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po dveh valovih **242 staff ključev** prevedenih; preostalih ~3990 (116 skupin — KDS 185, proc 130, payr 129, crm 115, resv 108…) še vedno fallbacka na SL.
+
+**Testi (zaklenjeno staro vedenje, spet posodobljeno):**
+- `i18n.test.ts` + `i18n-guest.test.ts` — fallback veriga preusmerjena z `orders.none` (zdaj preveden) na **`kds.all`** (KDS še ni preveden);
+- `SHARED_WITH_SL`/`DE`/`IT` razširjeni s **zakonito enakimi** vrednostmi vala 2: `header.demoBadge` (DEMO), `header.offline`/`online`, `menu.catCount`, `menu.stationBar` (Bar), `orders.moreItems` (format), `tables.guestsShort`/`seats` (formati) + `tables.elapsedMin` (`{m} min` — EN/IT; DE ima `{m} Min.`);
+- `docs/RESTAURANTOS-AUDIT.md` §8 — EN števec 396 → 517 + POSODOBITEV v1.314.1;
+- **64 worklog-slice testov** sweepanih na `Task ID: v1.314.1-lang-toggle-w2` (63 + v3120); zgodovinski `v1.314.0` komentarji (3) nespremenjeni.
+
+**Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov), `bun audit` **0/810**; happy-dom repro: EN → "Sign in", DE → "Anmelden".
+
+---
+
 Task ID: v1.314.0-lang-toggle
 
 ## Jezikovni preklopec: EN/DE/IT na staff straneh (v1.314.0)
@@ -35,6 +61,8 @@ Task ID: v1.314.0-lang-toggle
 - zgodovinske reference (dependency-advisories ×4, v3120 Prisma-pin ×2, SECURITY-BOUNDARY) **nespremenjene** — dogodek se je zgodil v v1.313.1.
 
 **Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov). Repro skripta `scripts/lang-toggle-repro.tsx` ostane v repo (happy-dom `--no-save`, ni v package.json).
+
+**MERGE (v1.314.0):** PR **#174** zlit → merge commit **`9d9d153`** (2026-11-30T18:24:07Z) → main CI **`46483887279` SUCCESS** → Vercel prod deployment **`8174607277` success** (18:25:37Z) — **produkcija = `9d9d153`** (jezikovni preklopec aktivni na Vercelu). *PR CI je prvič padel* (`tsc` exit2 — `TS2307 Cannot find module 'happy-dom'`: repro skripta importa happy-dom, ki NI v package.json/bun.lock in ga CI `--frozen-lockfile` ne namesti; lokalno sem ga imel prek `--no-save`) → popravek `@ts-nocheck` + navodilo za poganjanje (`fc67bb8`) → drugi run **SUCCESS**. Lekcija: orodne skripte z `--no-save` odvisnostmi morajo biti tipovno ohlapne (`@ts-nocheck`) ali pa odvisnost v lockfileu.
 
 ---
 
