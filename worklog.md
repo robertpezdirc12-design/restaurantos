@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.8-lang-toggle-w9
+Task ID: v1.314.9-lang-toggle-w10
+
+## Jezikovni preklopec val 10: medlokacijski prenosi trf.* (v1.314.9)
+
+**Nadaljevanje strategije A** (valovi 1–9 zlit s PR #174–#182). Deseti val pokriva **vseh 96 preostalih `trf.*` ključev** — medlokacijski prenosi: osnutek → odpremnica → prevzem (tri koraki), serije (batch) z blokiranjem, varianca (manjkajoče/poškodovano), statusi, validacije vrstic.
+
+**Števci:** EN/DE/IT 1486 → **1582/1582/1582**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po desetih valovih **1307 staff ključev** prevedenih; preostalih ~3070 (lcov 93, fc 77, bat 76, gc 73…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `trf.title` → **`lcov.title`** (trf preveden);
+- SHARED/DE/IT seti +`trf.status` (Status) + `trf.fromTo` (format);
+- doc §8 EN števec 1486 → **1582**;
+- sweep `1.314.8` → **`1.314.9`** + Task ID `v1.314.9-lang-toggle-w10` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 9: rezervacije resv.* (v1.314.8)
 
@@ -19,7 +35,11 @@ Task ID: v1.314.8-lang-toggle-w9
 - doc §8 EN števec 1378 → **1486**;
 - sweep `1.314.7` → **`1.314.8`** + Task ID `v1.314.8-lang-toggle-w9` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.8, val 9):** PR **#182** zlit → merge commit **`16d34a7`** (2026-11-30T21:53:47Z) → main CI **`46521491398` SUCCESS**.
+
+**Vercel (webhook zamuda — NADALJEVANJE):** production = še `e15898f` (#178, val 5) — webhook NI prišel za #179–#182; ročni deploy onemogočen (kvota 402, ne ponavljati danes). **Vali 6–9 so v mainu (CI zelen), v produkciji ko webhook pride.**
 
 ---
 
