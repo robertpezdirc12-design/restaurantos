@@ -199,9 +199,9 @@ describe('v1.256.0 B — POST /api/orders/[id]/reprint-ticket', () => {
 
 describe('v1.256.0 Ž — montaža + registri', () => {
   test('Ž1: verzija 1.257.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.12')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.12'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.12')
+    expect(APP_VERSION).toBe('1.314.13')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.13'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.13')
   })
 
   test('Ž2: i18n pariteta SL/HR 4093/4093 (+13 rcpt.reprint* + print.simAll)', () => {
@@ -266,6 +266,6 @@ describe('v1.256.0 Ž — montaža + registri', () => {
 
   test('Ž6: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.12-lang-toggle-w13')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.13-lang-toggle-w14')
   })
 })
