@@ -262,13 +262,13 @@ describe('v1.261.0 Ž — montaža + registri', () => {
     const doc = read('docs/PRIMERJAVA-VMESNIKOV-2026.md')
     expect(doc).toContain('## 35.')
     expect(doc).toContain('SEDEŽI NA KUHINJSKEM LISTKU v1.261.0')
-    expect(APP_VERSION).toBe('1.314.10')
-    expect(read('src/lib/version.ts')).toContain("'1.314.10'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.10')
+    expect(APP_VERSION).toBe('1.314.11')
+    expect(read('src/lib/version.ts')).toContain("'1.314.11'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.11')
   })
 
   test('Ž6: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.10-lang-toggle-w11')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.11-lang-toggle-w12')
   })
 })

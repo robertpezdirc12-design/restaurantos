@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.10-lang-toggle-w11
+Task ID: v1.314.11-lang-toggle-w12
+
+## Jezikovni preklopec val 12: food-cost varianca fc.* (v1.314.11)
+
+**Nadaljevanje strategije A** (valovi 1–11 zlit s PR #174–#184). Dvanajsti val pokriva **vseh 77 preostalih `fc.*` ključev** — food-cost varianca: dejansko proti teoretični porabi, razčlenitev (prilagoditev/priprava/vračilo/primanjkljaj/odpis/nepojasnjeno), KPI (dejanski/teoretični %), opozorila o nepopolnih podatkih, izvorni dokumenti.
+
+**Števci:** EN/DE/IT 1675 → **1752/1752/1752**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po dvanajstih valovih **1477 staff ključev** prevedenih; preostalih ~2900 (bat 76, gc 73, haccp 72, inv 71, callv 67…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `fc.title` → **`bat.title`** (fc preveden);
+- SHARED/DE/IT seti +`fc.csv` (CSV), DE +`fc.th.item` (Artikel);
+- doc §8 EN števec 1675 → **1752**;
+- sweep `1.314.10` → **`1.314.11`** + Task ID `v1.314.11-lang-toggle-w12` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 11: strošek dela in kritje lcov.* (v1.314.10)
 
@@ -19,7 +35,11 @@ Task ID: v1.314.10-lang-toggle-w11
 - doc §8 EN števec 1582 → **1675**;
 - sweep `1.314.9` → **`1.314.10`** + Task ID `v1.314.10-lang-toggle-w11` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.10, val 11):** PR **#184** zlit → merge commit **`3a3fafd`** (2026-11-30T22:37:03Z) → main CI **`46528867667` SUCCESS**.
+
+**Vercel (webhook zamuda — NADALJEVANJE):** production = še `e15898f` (#178, val 5) — webhook NI prišel za #179–#184; ročni deploy onemogočen (kvota 402, ne ponavljati danes). **Vali 6–11 so v mainu (CI zelen), v produkciji ko webhook pride.**
 
 ---
 
