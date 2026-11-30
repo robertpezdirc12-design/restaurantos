@@ -29,6 +29,8 @@ Task ID: v1.314.1-lang-toggle-w2
 
 **Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov), `bun audit` **0/810**; happy-dom repro: EN → "Sign in", DE → "Anmelden".
 
+**MERGE (v1.314.1):** PR **#175** zlit → merge commit **`da6f57c`** (2026-11-30T18:53:55Z) → main CI **`46489317777` SUCCESS** → Vercel prod deployment **`8175295368` success** — **produkcija = `da6f57c`** (val 2 aktivni na Vercelu: naročila/mize/statusi/glava/meni v EN/DE/IT). PR CI zelen v prvi izvedbi (lekcija `@ts-nocheck` iz vala 1 deluje).
+
 ---
 
 Task ID: v1.314.0-lang-toggle
