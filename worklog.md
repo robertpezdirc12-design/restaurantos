@@ -36,6 +36,8 @@ Task ID: v1.314.0-lang-toggle
 
 **Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov). Repro skripta `scripts/lang-toggle-repro.tsx` ostane v repo (happy-dom `--no-save`, ni v package.json).
 
+**MERGE (v1.314.0):** PR **#174** zlit → merge commit **`9d9d153`** (2026-11-30T18:24:07Z) → main CI **`46483887279` SUCCESS** → Vercel prod deployment **`8174607277` success** (18:25:37Z) — **produkcija = `9d9d153`** (jezikovni preklopec aktivni na Vercelu). *PR CI je prvič padel* (`tsc` exit2 — `TS2307 Cannot find module 'happy-dom'`: repro skripta importa happy-dom, ki NI v package.json/bun.lock in ga CI `--frozen-lockfile` ne namesti; lokalno sem ga imel prek `--no-save`) → popravek `@ts-nocheck` + navodilo za poganjanje (`fc67bb8`) → drugi run **SUCCESS**. Lekcija: orodne skripte z `--no-save` odvisnostmi morajo biti tipovno ohlapne (`@ts-nocheck`) ali pa odvisnost v lockfileu.
+
 ---
 
 Task ID: v1.313.1-nodemailer-patch
