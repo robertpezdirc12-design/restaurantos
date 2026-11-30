@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.6-lang-toggle-w7
+Task ID: v1.314.7-lang-toggle-w8
+
+## Jezikovni preklopec val 8: gostje in CRM crm.* (v1.314.7)
+
+**Nadaljevanje strategije A** (valovi 1–7 zlit s PR #174–#180). Osmeri val pokriva **vseh 115 preostalih `crm.*` ključev** — gostje in CRM: soglasja GDPR z dokazom izrecnega dejanja, segmenti (pogosti/novi/neaktivni/VIP/zvestoba), kampanje (odobritev/načrtovanje/testna pošiljka), duplikat profilov z združevanjem (MAX agregati), meritve pošiljk, kanali SMS/WhatsApp, statusi.
+
+**Števci:** EN/DE/IT 1263 → **1378/1378/1378**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po osmih valovih **1103 staff ključev** prevedenih; preostalih ~3280 (resv 108, trf 96, lcov 93, fc 77…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `crm.reload` → **`resv.upcoming`** (crm preveden; `crm.title`/`resv.title` ne obstajata — uporabljen obstoječ ključ);
+- SHARED/DE/IT seti +crm (formati `{n} {w}`/`{w}: {n}`, znamke SMS/WhatsApp, `Segment`/`Kanal`);
+- doc §8 EN števec 1263 → **1378**;
+- sweep `1.314.6` → **`1.314.7`** + Task ID `v1.314.7-lang-toggle-w8` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 7: obračun plač payr.* (v1.314.6)
 
