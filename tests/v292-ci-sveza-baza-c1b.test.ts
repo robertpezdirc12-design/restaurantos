@@ -146,16 +146,16 @@ describe('v292 Ç3: merilne pogodbe (klasifikacija po teku)', () => {
 
 describe('v292 Ž: registri', () => {
   test('verzija 1.311.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.312.0')
+    expect(APP_VERSION).toBe('1.313.0')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.312.0')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.313.0')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
+    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.0-14-major-dependencies')
   })
 
   test('TEST_PREFIXES: 142 NESPREMJENJENO (v292 je statični varuh — 0 fikstur, 0 predpon, vzorec v287)', () => {

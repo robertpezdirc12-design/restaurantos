@@ -485,8 +485,8 @@ describe('§4 Tloris — detekcija enote nabora pozicij', () => {
 // ═══ §R — registri ═══
 
 describe('§R Registri — verzija / sweep predpona', () => {
-  it('APP_VERSION je 1.312.0', () => {
-    expect(APP_VERSION).toBe('1.312.0')
+  it('APP_VERSION je 1.137.0', () => {
+    expect(APP_VERSION).toBe('1.313.0')
   })
 
   it("TEST_PREFIXES vsebuje 'i70-'", () => {

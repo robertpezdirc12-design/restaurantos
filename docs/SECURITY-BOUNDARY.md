@@ -200,7 +200,7 @@ buildom ne more „uplavati“: kar je v `bun.lock`, gre v produkcijo.
 
 ### Preostale najdbe (sprejete, z razlogom)
 
-OSV po nadgradnji na Prisma 7 (v1.312.0): 2 HIGH najdbi ostajata sprejeti
+OSV po nadgradnji na Prisma 7 (v1.313.0): 2 HIGH najdbi ostajata sprejeti
 (ne dosegljivi s popravkom); 2 najdbi pa je zaprla nadgradnja sama:
 
 Sprejeti (ni popravka, razlog zapisan spodaj):
@@ -216,7 +216,7 @@ Sprejeti (ni popravka, razlog zapisan spodaj):
   izvedeno, zato ranljiva pot preverjanja podpisa ni dosegljiva. Ko bo
   popravek objavljen, se ocena ponovi.
 
-Zaprto z nadgradnjo na Prisma 7 (v1.312.0) — `@prisma/config@7.10.1`
+Zaprto z nadgradnjo na Prisma 7 (v1.313.0) — `@prisma/config@7.10.1`
 prinese novejši verziji obeh nekdanjih točnih pinov:
 
 - **deepmerge-ts** (bilo 7.1.5) — GHSA-ggr8-5vv4-36mx, popravek 8.0.0 →

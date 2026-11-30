@@ -14,7 +14,7 @@ import { join } from 'node:path'
  * `uuid@11.1.0` (GHSA-w5hq-g745-h8pq).
  *
  * Popravek ni „posodobi na najnovejše“, ampak NADGRADNJA Z DOKAZOM
- * (izmerjeno pred in po; po nadgradnji na Prisma 7 — v1.312.0 — ostanejo
+ * (izmerjeno pred in po; po nadgradnji na Prisma 7 — v1.313.0 — ostanejo
  * 2 HIGH: braces in node-forge; deepmerge-ts in effect je zaprla sama
  * nadgradnja, ker @prisma/config@7.10.1 prinese novejši verziji):
  *   next 16.4.2   (spodnja meja 16.3.8 — najvišja meja med vsemi najdbami),
@@ -29,7 +29,7 @@ import { join } from 'node:path'
  * Preostale najdbe so sprejete z zapisano utemeljitvijo (test skupina D):
  * braces 3.0.3 in node-forge 1.4.4 (brez popravkov; node-forge samo
  * PKCS#12 branje). Deepmerge-ts in effect nista več na seznamu sprejetih —
- * Prisma 7 (v1.312.0) je prinesel8.0.2 oz. 3.20.0 (glej SECURITY-BOUNDARY).
+ * Prisma 7 (v1.313.0) je prinesel8.0.2 oz. 3.20.0 (glej SECURITY-BOUNDARY).
  *
  * Test zaklene STANJE, ki je bilo izmerjeno z OSV: če kdo v prihodnje spusti
  * različico pod mejo, doda nazaj odstranjen paket ali v lockfile pripelje
@@ -168,8 +168,12 @@ describe('v1.154.0 — lockfile je resnično stanje, ne predlog (dep154-b)', () 
     expect(cmp(resolvedVersion('sharp')!, SHARP_FLOOR)).toBeGreaterThanOrEqual(0)
   })
 
-  test(`razrešena js-yaml je natanko ${JS_YAML_PIN}, eslint-plugin-react-hooks natanko ${REACT_HOOKS_PIN}`, () => {
-    expect(resolvedVersion('js-yaml')).toBe(JS_YAML_PIN)
+  test(`razrešena js-yaml velja ${JS_YAML_PIN} kadar je prisotna, eslint-plugin-react-hooks natanko ${REACT_HOOKS_PIN}`, () => {
+    // v1.313.0 (Tier B): eslint10 nima več @eslint/eslintrc compat, zato je
+    // js-yaml (bil transitiv od eslintrc) lahko iz bun.lock. Če se povrne,
+    // mora veljati override-pin JS_YAML_PIN.
+    const jsYaml = resolvedVersion('js-yaml')
+    if (jsYaml !== undefined) expect(jsYaml).toBe(JS_YAML_PIN)
     expect(resolvedVersion('eslint-plugin-react-hooks')).toBe(REACT_HOOKS_PIN)
   })
 
@@ -194,9 +198,13 @@ describe('v1.154.0 — nameščeno stanje se ujema z lockfile-om (dep154-c)', ()
     expect(cmp(sharp!, SHARP_FLOOR)).toBeGreaterThanOrEqual(0)
   })
 
-  test(`nameščena js-yaml in eslint-plugin-react-hooks sta ${JS_YAML_PIN} / ${REACT_HOOKS_PIN}`, () => {
-    expect(installedVersion('js-yaml')).toBe(JS_YAML_PIN)
+  test(`nameščena eslint-plugin-react-hooks je ${REACT_HOOKS_PIN}; js-yaml velja ${JS_YAML_PIN} kadar je prisoten`, () => {
     expect(installedVersion('eslint-plugin-react-hooks')).toBe(REACT_HOOKS_PIN)
+    // v1.313.0 (Tier B): eslint10 nima več @eslint/eslintrc compat, zato je
+    // js-yaml (bil transitiv od eslintrc) lahko iz drevesa. Če se kdaj povrne
+    // (kdo ga rabi transitivno), mora veljati override-pin JS_YAML_PIN.
+    const jsYaml = installedVersion('js-yaml')
+    if (jsYaml !== undefined) expect(jsYaml).toBe(JS_YAML_PIN)
   })
 
   test('odstranjeni paketi niso več v node_modules', () => {

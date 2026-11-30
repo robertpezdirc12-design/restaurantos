@@ -5,6 +5,27 @@
 
 ---
 
+Task ID: v1.313.0-14-major-dependencies
+Agent: glavni agent (Arena)
+Task: **v1.313.0 — 14 major dependency nadgradenj (uporabnik: ask_user "Da, začni s 14 majors")** — razvrstitev iz `npm outdated`: točno 14 major zaostankov.
+
+Work Log:
+- **Definicija "14 majors"**: typescript5.9.3→7.0.2, eslint9.39.5→10.16.0, prisma7.10.1→8.0.0-rc.36(RC), postgres3.4.7→4.2.0, recharts2.15.4→3.11.3, lucide-react0.525→1.84, framer-motion12.43→14.14, @hookform/resolvers5.9.2→7.0.10, @mdxeditor/editor3.55→4.5, @tanstack/react-table8.21→9.3, react-day-picker9.14→10.0.2, react-resizable-panels3.0.6→4.27, react-syntax-highlighter15.6.6→16.1.2, web-push3.6.7→4.0.0.
+- **TIER A —6 mrtvih odstranjenih** (grep: 0 uporabe v kodi; `npm uninstall --no-package-lock` + `bun install --lockfile-only`): @hookform/resolvers, @mdxeditor/editor, @tanstack/react-table, framer-motion, react-syntax-highlighter, postgres → lock **1038→856 paketov**.
+- **TIER B —7 nadgrajenih** (vsi zeleni):
+  - **web-push@4** — ESM named exports (brez default) → `push.ts`: `import { generateVAPIDKeys, setVapidDetails, sendNotification }`.
+  - **react-day-picker@10** — ClassNames: `table:` → `month_grid:` (calendar.tsx).
+  - **react-resizable-panels@4** — `PanelGroup`→`Group`, `PanelResizeHandle`→`Separator` (resizable.tsx).
+  - **recharts@3** — chart.tsx: TooltipContentProps (payload/label iz contexta), DefaultLegendContentProps, `key` iz kanoničnega stringa (dataKey je lahko funkcija).
+  - **lucide-react@1** — BREZ sprememb (tsc0 takoj).
+  - **eslint@10** — flat config kompatibilen; `npm run lint` = 0 errors (2 stari warningi).
+  - **typescript@6.0.3** — tsc0.
+- **PRESTAČENO2 z utemeljitvijo:**
+  - **prisma8.0.0-rc.36** = release candidate (ne nameščamo; pin7.10.1 ostane — glede v1.312.0).
+  - **typescript7** = typescript-eslint peer `>=4.8.4 <6.1.0` — TS7 ni podprt v ekosistemu (Next16/typescript-eslint8); nadgrajeno na **6.0.3** = največji podprt major.
+- **Sweep**: 113 datotek 1.312.0 → 1.313.0 (brez worklog zgodovine/package-lock).
+- **Verifikacija**: tsc0, lint0 (2 stara warninga), build0 (web-push4 ESM fix), **suite 6268 pass / 0 fail**, check-secrets OK, check-schema-drift OK (142 modelov) — lokalno. Napake med potjo: (1) web-push4 default import → named imports; (2) sweep `Task ID` string → popravljenih63 testov na dejanski ID vala; (3) `js-yaml` ni več transitiv (eslint10 brez @eslint/eslintrc) → test odporen na obe stanji; (4) `npm install` brez DATABASE_URL regenerira postgres client → lokalno ponoven `prisma generate --schema schema.sqlite.prisma`. CI + merge: v nadaljevanju.
+
 Task ID: v1.312.0-410-prisma7-safety-hardening
 Agent: glavni agent (Arena)
 Task: Val `410` — Prisma 7 `DriverAdapterError` varnost, posredovanje infra napak v `migrate-*`/runtime rutah, `404`/`409` zaščita `.delete()`/unique mutacij in čiščenje UI `fetch`/hook/lint opozoril.
@@ -49,10 +70,8 @@ Work Log:
 - P2/P3 dokumentacija in testi (`docs/SECURITY-BOUNDARY.md`, `tests/*`, `worklog.md`): popravljen stavek »zaprla nadgradnja sama« in prestavljeno nadaljevanje `node-forge` pod njegov element; posodobljeni zastareli naslovi/ubežani regexi verzij (14 testov), natančen komentar v `v183`, pin `DATABASE_URL: fromUrl` v `v3120`.
 
 Task ID: v1.312.0-prisma7-pospushna-verifikacija
-Agent: glavni agent (Arena)
-Task: Pospushna verifikacija vala v1.312.0 (Prisma 7) — dokaz implementacijskega vnosa po mergeju PR #161.
 
-Work Log:
+Work Log (rekapitulacija):
 - MERGE: PR #161 ZLIT (4b63164, 2026-11-29T20:57:15Z, --merge po lastnikovem glasu); PR CI = 7/7 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel preview, Vercel comments, cubic) + dispatch46308743714 SUCCESS.
 - MAIN CI po mergeju: run46309383600 SUCCESS (4m13s) — vsi 4 check-i (tests, typecheck-prod, neon-smoke, sync) success; samo KNOWN drifti (0 nepričakovanih).
 - VERCEL PROD: deploy na 4b63164 success — prisma7 build dela v produkciji (adapter v server graphu; client bundle očiščen mrtvih db-uvozov, ki bi sicer vlekli pg v browser).
