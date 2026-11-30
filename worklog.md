@@ -5,9 +5,25 @@
 
 ---
 
-Task ID: v1.314.2-lang-toggle-w3
+Task ID: v1.314.3-lang-toggle-w4
 
-## Jezikovni preklopec val 3: plačilo in čakalna vrsta (v1.314.2)
+## Jezikovni preklopec val 4: kuhinjski zaslon KDS (v1.314.3)
+
+**Nadaljevanje strategije A** (valovi 1–3 zlit s PR #174/#175/#176). Četrti val pokriva **največjo preostalo vidno površino: kuhinjski zaslon (KDS)** —185 ključev `kds.*`: stolpci (novi/pripravljeni), tap/dotik napredka, 86 razprodano, postaje + konfiguracija usmerjanja, zamade z razlogi, osnutki (draft tickets), statistika priprave (heatmap), profili postaj, pragovi starosti.
+
+**Števci:** EN/DE/IT 671/657/657 → **856/856/856**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po štirih valovih **581 staff ključev** prevedenih; preostalih ~3640 (noun 148, proc 130, payr 129, crm 115, resv 108…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `kds.all` → **`proc.desc`** (kds preveden — številske skupine še niso);
+- SHARED/DE/IT seti razširjeni (kds formati/kratice: `{n} {w}`, `{m} min`, `{h} h`, `Min`/`Max`, DE `Artikel`);
+- doc §8 EN števec 671 → **856**;
+- sweep `1.314.2` → **`1.314.3`** + Task ID `v1.314.3-lang-toggle-w4` (63 worklog testov + APP_VERSION testi).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
+
+## Jezikovni preklopec val 3: plačilo in čakalna vrsta (v1.314.3)
 
 **Nadaljevanje strategije A** (valovi1–2 zlit s PR #174/#175). Tretji val pokriva **dve najbolj vidni preostali površini**: plačilni zaslon POS in čakalno listo.
 
@@ -22,10 +38,14 @@ Task ID: v1.314.2-lang-toggle-w3
 - `SHARED_WITH_SL` +5 (val3): `payment.eor`, `payment.pointsOf`, `payment.seatShort`, `wl.leftCount`, `wl.partyN` (formati/kratice);
 - `DE_SHARED` +5 (val3): `payment.checkShort` (`T{n}`), `payment.eor`, `payment.pointsOf`, `wl.leftCount`, `wl.partyN` (DE nima `seatShort` enakega — `P{n}`); `IT_SHARED` + `payment.seatShort`;
 - fallback veriga ostane na `kds.all` (KDS še nepreveden);
-- `docs/RESTAURANTOS-AUDIT.md` §8 — EN števec 517 → 671 + POSODOBITEV v1.314.2;
-- **64 worklog-slice testov** sweepanih na `Task ID: v1.314.2-lang-toggle-w3`; zgodovinski `v1.314.1` komentarji (2) nespremenjeni.
+- `docs/RESTAURANTOS-AUDIT.md` §8 — EN števec 517 → 671 + POSODOBITEV v1.314.3;
+- **64 worklog-slice testov** sweepanih na `Task ID: v1.314.3-lang-toggle-w3`; zgodovinski `v1.314.1` komentarji (2) nespremenjeni.
 
 **Verifikacija:** suite **6309/0**, tsc 0, lint 0, build 0, secrets 0, drift 0 (142 modelov), `bun audit` **0/810**; happy-dom repro: EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.3):** PR **#176** zlit → merge commit **`6c047e7`** (2026-11-30T19:18:51Z) → main CI **`46493847899` SUCCESS** → **Vercel production ročno pospešeno** (spodaj).
+
+**INCIDENT — Vercel Git integration NI prejela webhooka:** po mergeu `6c047e7` (~20 min) NI bilo `deployment` eventa za main (primerjava: #175 je bil deployan v **4 s**; #176 NI nikoli). GitHub deployment zapis za ta sha se ni pojavil, `list_deployments` je kazal zadnji production = `da6f57c` (#175). **Rešitev:** ročni production deploy prek Vercel connectorja `create_deployment` (`git_source` = github/main, `target` = production) → `dpl_4sp2YqEf2uPX3mvr6NQvU9JizaRq` = **`6c047e7`, READY, PROMOTED** (build65 s, alias `restaurantos-…vercel.app` assignan). *Vzrok webhook zamude neznan* (app dela — preview deploy veje `856453e` je istočasno uspel); naslednji merge preveriti, ali se je integracija »zbudila« — če ne, ponoviti ročni deploy.
 
 ---
 
