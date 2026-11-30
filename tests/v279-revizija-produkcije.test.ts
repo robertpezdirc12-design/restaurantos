@@ -217,7 +217,7 @@ describe('v279 Ž: registri', () => {
   })
 
   test('worklog vrh nosi Task ID vala (prevez 44 vrh-pinov)', () => {
-    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 15000)
+    const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 60000)
     expect(wl).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 

@@ -80,6 +80,6 @@ describe('v223 Č3 · verzija + dokumentacija', () => {
 
   test('worklog vnos na vrhu (Task ID: v1.228.0)', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 })

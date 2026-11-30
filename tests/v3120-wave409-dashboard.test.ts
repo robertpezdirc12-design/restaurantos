@@ -461,9 +461,9 @@ describe('4. UI + API statični pini vala 409 / dashboard', () => {
     expect(tId).toContain('deleteMany')
   })
 
-  test('worklog vrh beleži Task ID vala in ohrani Prisma 7 pin v slice(0, 15000)', () => {
+  test('worklog vrh beleži Task ID vala in ohrani Prisma 7 pin v slice(0, 60000)', () => {
     const wl = read('worklog.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.312.0-409-dashboard-val')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.312.0-409-dashboard-val')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
   })
 })

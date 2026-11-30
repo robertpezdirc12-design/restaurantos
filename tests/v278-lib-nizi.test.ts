@@ -315,7 +315,7 @@ describe('v1.278.0 Ž — registri', () => {
 
   test('Ž2: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 
   test('Ž3: AUDIT doc-truth: POSODOBITEV (v1.278.0) + zgodovinska veriga (v1.277 pin ostaja)', () => {

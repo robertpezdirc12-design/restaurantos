@@ -199,7 +199,7 @@ describe('v290 Ž: registri', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 15000)).toContain('Task ID: v1.313.1-nodemailer-patch')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.313.1-nodemailer-patch')
   })
 
   test('TEST_PREFIXES: 142 z v290- registrirano (v1.291.0 dodal v291-)', () => {

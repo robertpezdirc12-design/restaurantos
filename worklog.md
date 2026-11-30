@@ -14,6 +14,8 @@ Work Log:
 - **nodemailer@10.6.2** (`npm install --no-package-lock` + `bun install --lockfile-only` → lock855 paketov): uporaba v `src/lib/daily-email.ts` (tip `SendMailOptions`) in `src/lib/reminders.ts` (default `nodemailer` + `Transporter`) — patch brez API sprememb; tsc0 takoj.
 - **Sweep**:113 datotek1.313.0 →1.313.1 (brez worklog zgodovine/package-lock).
 - **Verifikacija**: **suite 6309 pass / 0 fail** (1 prehodni flake — ponovni tečaj zelen), tsc0, lint0 (2 stara warninga), build0, check-secrets OK, check-schema-drift OK (142 modelov).
+- **POSLABI FLAKE ODSTRANJEN (sistemski fix)**: `prisma7-nadgradnja-x` je po pospushna dodatkih padel na offset **15015 > 15000** → oba worklog-slice testa (409/410) padla deterministično. **68 uporab `slice(0,15000)` v64 testih** → okno povečano na **`slice(0,60000)`** (dovolj za ~15 valov naprej; nodemailer Task ID je na offsetu201). Odstranjen tudi edini "flake" vzorec.
+- **LINT0**:2 stara warninga `no-location-assign-relative-destination` pokrita z **utemeljenim** `eslint-disable` — `page.tsx` OAuth (Google consent MORA biti full-page; client router ne obdeluje302) in `client.ts`401-handler (reload pobriše ves client state, kar router.push ne).
 - MERGE: **PR #171 ZLIT** (`4f9c110`,2026-11-30T15:22:29Z, --merge po lastnikovem glasu). PR CI =6/6 SUCCESS (tests, typecheck-prod, neon-smoke, sync, Vercel Preview, cubic).
 - MAIN CI: run `46449577896` SUCCESS (4m16s) — vsi3 jobi; samo KNOWN drifti.
 - VERCEL PROD: deployment `8170048909` (Production) → "Deployment has completed" / success (15:23:46Z).

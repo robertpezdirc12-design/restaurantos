@@ -203,6 +203,9 @@ function LoginPageInner() {
    *  (država + consent), callback nastavi httpOnly sejo ali pending za TOTP. */
   function googleLogin() {
     setError('')
+    // Namerno full-page: /api/auth/google odgovori s 302 na Google consent —
+    // client router tega ne obdeluje, zato je window.location edini pravi prehod.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/api/auth/google'
   }
 

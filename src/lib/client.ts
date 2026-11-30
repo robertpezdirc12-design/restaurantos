@@ -58,6 +58,9 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
   if (res.status === 401 && typeof window !== 'undefined') {
     localStorage.removeItem('ro_token')
     localStorage.removeItem('ro_user')
+    // Namerno full-page:401 pomeni pretečlo/neveljavno sejo — reload pobriše
+    // ves client state (zgodovino, cache, hook-e), kar router.push ne naredi.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/'
     throw new ApiError(401, 'unauthorized')
   }
