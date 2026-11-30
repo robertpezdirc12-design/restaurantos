@@ -224,6 +224,19 @@ prinese novejši verziji obeh nekdanjih točnih pinov:
 - **effect** (bilo 3.18.4) — GHSA-38f7-945m-qr2g, popravek 3.20.0 →
   z nadgradnjo prineseno 3.20.0.
 
+Zaprto v v1.313.1 (`bun audit` —0 vulnerabilities /810 paketov):
+
+- **zod** (bilo4.3.5, direct) — GHSA-mrhx-c7xc-m3w5 (high, spomin pri
+  validaciji oversized zbirk, `<4.6.6`) → nadgrajeno na **4.6.7**.
+- **effect** (bilo3.20.0, transitive prek `prisma > @prisma/config`) —
+  GHSA-7589-6fvf-x4pw (high, ReDoS v `Schema.TemplateLiteral`, `<=3.22.0`) →
+  `overrides: effect3.22.5`.
+- **minimatch** (bilo10.2.6, transitive prek `typescript-eslint`) —
+  GHSA-g3hv-75wg-m249 (moderate, DoS globparts, `>=7.0.0 <11.0.1`) →
+  `overrides: typescript-eslint8.74.0` (rabi `minimatch@^11.0.1`).
+  Opozorilo: liniji `minimatch@3.x` (prek eslint pluginov) ni popravka —
+  ni v ranljivem obsegu `>=7.0.0`.
+
 ## Testi
 
 `tests/mfa.test.ts` (24): RFC 6238 vektorji, okno, fail-closed, base32,
