@@ -466,8 +466,8 @@ describe('v219 Č8 · #93 demo oznaka', () => {
 describe('v219 Č9 · verzija + registri', () => {
   it('verzija je dvignjena na 1.312.0 (version.ts + compose oznaka)', async () => {
     const { APP_VERSION } = await import('../src/lib/version')
-    expect(APP_VERSION).toBe('1.314.1')
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.1')
+    expect(APP_VERSION).toBe('1.314.2')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.2')
   })
 
   it('PRD nosi zapis QA-vala v1.219.0 (doc-truth)', () => {
