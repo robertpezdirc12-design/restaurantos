@@ -19,7 +19,9 @@ Task ID: v1.314.4-lang-toggle-w5
 - doc §8 EN števec 856 → **1004**;
 - sweep `1.314.3` → **`1.314.4`** + Task ID `v1.314.4-lang-toggle-w5` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.4, val 5):** PR **#178** zlit → merge commit **`e15898f`** (2026-11-30T20:33:13Z) → main CI **`46507353203` SUCCESS** → **Vercel production `dpl_9Y17vbhDUjK1kGLAucPVvJRFxyXs` = `e15898f`, READY, PROMOTED** (webhook samodejen, ~75 s — **Git integration spet deluje**; #176/#177 zamuda končana).
 
 ---
 
