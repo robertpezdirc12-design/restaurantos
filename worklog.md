@@ -19,7 +19,11 @@ Task ID: v1.314.5-lang-toggle-w6
 - doc §8 EN števec 1004 → **1134**;
 - sweep `1.314.4` → **`1.314.5`** + Task ID `v1.314.5-lang-toggle-w6` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.5, val 6):** PR **#179** zlit → merge commit **`8119554`** (2026-11-30T20:57:06Z) → main CI **`46511523360` SUCCESS**.
+
+**Vercel (webhook zamuda):** production = še `e15898f` (#178, val 5) ~5 min po mergeu; ročni deploy onemogočen (kvota `api-deployments-free-per-day`, 402 — ne ponavljati danes). Val 6 pride v produkcijo, ko webhook končno pride.
 
 ---
 
