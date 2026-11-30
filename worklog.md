@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.6-lang-toggle-w7
+Task ID: v1.314.7-lang-toggle-w8
+
+## Jezikovni preklopec val 8: gostje in CRM crm.* (v1.314.7)
+
+**Nadaljevanje strategije A** (valovi 1–7 zlit s PR #174–#180). Osmeri val pokriva **vseh 115 preostalih `crm.*` ključev** — gostje in CRM: soglasja GDPR z dokazom izrecnega dejanja, segmenti (pogosti/novi/neaktivni/VIP/zvestoba), kampanje (odobritev/načrtovanje/testna pošiljka), duplikat profilov z združevanjem (MAX agregati), meritve pošiljk, kanali SMS/WhatsApp, statusi.
+
+**Števci:** EN/DE/IT 1263 → **1378/1378/1378**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po osmih valovih **1103 staff ključev** prevedenih; preostalih ~3280 (resv 108, trf 96, lcov 93, fc 77…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `crm.reload` → **`resv.upcoming`** (crm preveden; `crm.title`/`resv.title` ne obstajata — uporabljen obstoječ ključ);
+- SHARED/DE/IT seti +crm (formati `{n} {w}`/`{w}: {n}`, znamke SMS/WhatsApp, `Segment`/`Kanal`);
+- doc §8 EN števec 1263 → **1378**;
+- sweep `1.314.6` → **`1.314.7`** + Task ID `v1.314.7-lang-toggle-w8` (63 worklog testov + APP_VERSION).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 7: obračun plač payr.* (v1.314.6)
 
@@ -19,7 +35,11 @@ Task ID: v1.314.6-lang-toggle-w7
 - doc §8 EN števec 1134 → **1263**;
 - sweep `1.314.5` → **`1.314.6`** + Task ID `v1.314.6-lang-toggle-w7` (63 worklog testov + APP_VERSION).
 
-**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+**Verifikacija:** celoten `bun test` (6309/0) + tsc 0 + lint 0 + build 0 + secrets 0 + drift 0 + audit-doc-truth 14/0; repro EN → "Sign in", DE → "Anmelden".
+
+**MERGE (v1.314.6, val 7):** PR **#180** zlit → merge commit **`9dca38c`** (2026-11-30T21:19:56Z) → main CI **`46515609647` SUCCESS**.
+
+**Vercel (webhook zamuda — NADALJEVANJE):** production = še `e15898f` (#178, val 5) — webhook NI prišel za #179/#180; ročni deploy onemogočen (kvota 402, ne ponavljati danes). Val 6 in 7 sta v mainu (CI zelena), v produkciji ko webhook pride.
 
 ---
 

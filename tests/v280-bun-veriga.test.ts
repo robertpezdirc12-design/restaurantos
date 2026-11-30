@@ -119,16 +119,16 @@ describe('v280 Č2: pini verige bun po vseh nosilcih', () => {
 
 describe('v280 Ž: registri', () => {
   test('verzija 1.280.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.314.6')
+    expect(APP_VERSION).toBe('1.314.7')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.6')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.7')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.6-lang-toggle-w7')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.7-lang-toggle-w8')
   })
 
   test('i18n 4384/4384 nespremenjeno (val brez UI — 0 novih ključev)', () => {
