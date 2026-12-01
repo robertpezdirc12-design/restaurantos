@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.14-lang-toggle-w15
+Task ID: v1.314.15-lang-toggle-w16
+
+## Jezikovni preklopec val 16: inventura/zaloga inv.* (v1.314.15)
+
+**Nadaljevanje strategije A** (valovi 1–15 zlit s PR #174–#188). Šestnajsti val pokriva **vseh 71 preostalih `inv.*` ključev** — inventura/zaloga: artikli/sestavine/recepture, dobavitelji, EAN, samodejni 86 ob izpraznitvi, prilagoditve zaloge, filtri.
+
+**Števci:** EN/DE/IT 1973 → **2044/2044/2044**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po šestnajstih valovih **1769 staff ključev** prevedenih; preostalih ~2500 (callv 67, tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `inv.itemCount` → **`callv.new`** (inv preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN +`inv.minShort`/`inv.editEan`; DE +`inv.phone`/`inv.editEan`/`inv.minShort` (IT deduje DE);
+- doc §8 EN števec 1973 → **2044**;
+- sweep `1.314.14` → **`1.314.15`** + Task ID `v1.314.15-lang-toggle-w16` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val15 nazaj na 1.314.14).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 15: HACCP kontrole haccp.* (v1.314.14)
 
