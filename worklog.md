@@ -21,6 +21,9 @@ Task ID: v1.314.20-lang-toggle-w21
 
 **Verifikacija:** `bun test ./tests/ --timeout 30000` = **6309 pass / 0 fail** (301 datotek, 139564 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK; `check-secrets` OK; `check-schema-drift` **142/142**; jezikovni repro EN/DE/IT → `Sign in`/`Prijava`/`Anmelden`; mig pariteta **60/60** za vsak jezik, slovarji **2362/2362/2362**, 0 manjkajočih, 0 neprevedenih razen dokumentirane nevtralne predloge, 0 placeholder razlik.
 
+**MERGE (v1.314.20, val 21):** PR **#194** zlit v `main` — merge commit **`18dcc98`** (2026-12-01 10:11:55Z). CI PR `46621966731` SUCCESS; main CI `46624154121` SUCCESS (+ `46624154088` SUCCESS; schema-drift opozorilo `stroski-kategorije` je znano, brez nepričakovanih odstopanj).
+**🎉 VERCEL PRODUKCIJA = `18dcc98` (#194, val 21):** production deployment **`dpl_2tGF8udUg4YbHafRC4AQZzRV6wfA`**, state READY, `readySubstate: PROMOTED`; **vseh 21 valov (#174–#194) je v produkciji** — EN/DE/IT 2362 ključev.
+
 ---
 
 ## Jezikovni preklopec val 20: e-računi B2B ei.* (v1.314.19)
