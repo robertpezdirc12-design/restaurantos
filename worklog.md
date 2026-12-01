@@ -21,6 +21,11 @@ Task ID: v1.314.17-lang-toggle-w18
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
 
+**MERGE (v1.314.17, val 18):** PR **#191** zlit v `main` — merge commit **`8ae92d2`** (2026-12-01 08:58:08Z). CI prilagoditve `46610151998` SUCCESS; glavni main CI `46611867510` SUCCESS (+ `46611867584` SUCCESS).
+**🎉 VERCEL PRODUKCIJA = `8ae92d2` (#191, val 18):** webhook je sam sprožil deploy 3 s po mergeu (08:58:11Z) — production deployment **`dpl_De9gw5d1jndRS2bQeA52N3dA4PiY`**, state READY, `readySubstate: PROMOTED`. **Vseh 18 valov (#174–#191) je v produkciji** — jezikovni preklopec deluje v EN/DE/IT za vseh 2176 ključev. Prejšnja `a1f7ad1` (#190) zamenjana; kvota NI bila porabljena.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 18 valov zlitih in v produkciji (#174–#191); EN/DE/IT **2176/2176/2176** (skupaj 1901 prevedenih); preostali valovi: **hh 63** in manjše skupine (merilo: največje skupine).
+
 ---
 
 ## Jezikovni preklopec val 17: klic vodje callv.* (v1.314.16)
