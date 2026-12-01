@@ -107,9 +107,9 @@ describe('QA-val #10 B — ukazna paleta = stranski steber (en vir)', () => {
 
 describe('QA-val #10 Č — verzija + registri (doc-truth)', () => {
   test('Č1: verzija je dvignjena na 1.238.0 (version.ts + compose oznaka)', () => {
-    expect(APP_VERSION).toBe('1.314.13')
-    expect(read('src/lib/version.ts')).toContain("'1.314.13'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.13')
+    expect(APP_VERSION).toBe('1.314.14')
+    expect(read('src/lib/version.ts')).toContain("'1.314.14'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.14')
   })
 
   test('Č2: PRD nosi zapis QA-vala v1.228.0 (doc-truth)', () => {
@@ -118,7 +118,7 @@ describe('QA-val #10 Č — verzija + registri (doc-truth)', () => {
 
   test('Č3: worklog vnos na vrhu (Task ID: v1.228.0)', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.13-lang-toggle-w14')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.14-lang-toggle-w15')
     expect(wl.indexOf('Task ID: v1.230.0')).toBeLessThan(wl.indexOf('Task ID: v1.227.0'))
   })
 

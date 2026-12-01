@@ -609,11 +609,11 @@ describe('v1.249.0 E — pravice orders.priceOverride', () => {
 
 describe('v1.249.0 Ž — registri in pini', () => {
   test('Ž1: verzija 1.249.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.13')
+    expect(APP_VERSION).toBe('1.314.14')
     const versionFile = read('src/lib/version.ts')
-    expect(versionFile).toContain("'1.314.13'")
+    expect(versionFile).toContain("'1.314.14'")
     const compose = read('deploy/docker-compose.yml')
-    expect(compose).toContain('restaurantos:1.314.13')
+    expect(compose).toContain('restaurantos:1.314.14')
   })
 
   test('Ž2: i18n pariteta SL/HR 4002/4002 (+13: prc×12 + exc.report.kind.price_override)', () => {
@@ -640,7 +640,7 @@ describe('v1.249.0 Ž — registri in pini', () => {
 
   test('Ž5: worklog vrhnji vnos nosi Task ID v1.249.0', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.13-lang-toggle-w14')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.14-lang-toggle-w15')
   })
 
   test('Ž6: ruta pošilja dogodev + push (osvežitev plošč PO commitu)', () => {

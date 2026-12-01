@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.13-lang-toggle-w14
+Task ID: v1.314.14-lang-toggle-w15
+
+## Jezikovni preklopec val 15: HACCP kontrole haccp.* (v1.314.14)
+
+**Nadaljevanje strategije A** (valovi 1–14 zlit s PR #174–#187; produkcija na `fd516e3` = val 14). Petnajsti val pokriva **vseh 72 preostalih `haccp.*` ključev** — HACCP kontrole: termini/načrt, meritve (temperatura/čiščenje/hlajenje/prevzem/usposabljanje), korektivni ukrepi, verifikacija odstopanj, revizijska zgodovina.
+
+**Števci:** EN/DE/IT 1901 → **1973/1973/1973**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po petnajstih valovih **1698 staff ključev** prevedenih; preostalih ~2600 (inv 71, callv 67, tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `haccp.type.TEMPERATURE` → **`inv.itemCount`** (haccp preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED IT set +`haccp.type.TEMPERATURE` (IT == SL „Temperatura"; EN „Temperature", DE „Temperatur");
+- doc §8 EN števec 1901 → **1973**;
+- sweep `1.314.13` → **`1.314.14`** + Task ID `v1.314.14-lang-toggle-w15` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val14 nazaj na 1.314.13).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 14: darilne kartice gc.* (v1.314.13)
 

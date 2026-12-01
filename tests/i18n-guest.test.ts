@@ -271,30 +271,30 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'header.demoBadge', 'header.offline', 'header.online',
     'menu.catCount', 'menu.stationBar', 'orders.moreItems',
     'tables.elapsedMin', 'tables.guestsShort', 'tables.seats',
-    // v1.314.13 val 3: formati/kratice plačila in čakalne vrste
+    // v1.314.14 val 3: formati/kratice plačila in čakalne vrste
     'payment.eor', 'payment.pointsOf', 'payment.seatShort',
     'wl.leftCount', 'wl.partyN',
-    // v1.314.13 val 4: kds formati/kratice identični v EN
+    // v1.314.14 val 4: kds formati/kratice identični v EN
     'kds.staleCount', 'kds.guestsShort', 'kds.cfg.inUse',
     'kds.stats.thMin', 'kds.stats.thMax',
     'kds.minutes', 'kds.staleHours',
-    // v1.314.13 val 6: proc formati/izposojenke
+    // v1.314.14 val 6: proc formati/izposojenke
     'proc.linesCount', 'proc.receiptMany', 'proc.iban',
-    // v1.314.13 val 7: payr izposojenke
+    // v1.314.14 val 7: payr izposojenke
     'payr.status', 'payr.hash', 'payr.format',
-    // v1.314.13 val 8: crm formati/izposojenke/znamke
+    // v1.314.14 val 8: crm formati/izposojenke/znamke
     'crm.guests.visits', 'crm.guests.sms', 'crm.guests.whatsapp', 'crm.dup.count',
     'crm.campaigns.statsEligible', 'crm.campaigns.statsSent', 'crm.campaigns.statsFailed', 'crm.campaigns.statsUnsub',
     'crm.detail.eligible', 'crm.detail.sent', 'crm.detail.failed', 'crm.detail.unsub',
     'crm.toast.previewEligible', 'crm.toast.previewUnsub',
     'crm.toast.dispatchSent', 'crm.toast.dispatchFailed', 'crm.toast.dispatchSkipped',
     'crm.new.segment',
-    // v1.314.13 val 10: trf formati
+    // v1.314.14 val 10: trf formati
     'trf.status', 'trf.fromTo',
-    // v1.314.13 val 11 (lcov): izposojenke/razponi ur
+    // v1.314.14 val 11 (lcov): izposojenke/razponi ur
     'lcov.csv', 'lcov.kpiLabor', 'lcov.kpiSph', 'lcov.colPct',
     'lcov.hoursRangeNight', 'lcov.hoursRangeMorning', 'lcov.hoursRangeAfternoon', 'lcov.hoursRangeEvening',
-    // v1.314.13 val 12 (fc): izposojenka
+    // v1.314.14 val 12 (fc): izposojenka
     'fc.csv',
   ])
 
@@ -338,9 +338,9 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–14) — fallback dokazujemo na haccp.*
-    // (HACCP še ni preveden) in na neobstoječem ključu.
-    expect(t('en', 'haccp.type.TEMPERATURE')).toBe(sl['haccp.type.TEMPERATURE'])
+    // v1.314.x: prevedene skupine (val 1–15) — fallback dokazujemo na inv.*
+    // (inventura še ni prevedena) in na neobstoječem ključu.
+    expect(t('en', 'inv.itemCount')).toBe(sl['inv.itemCount'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -370,46 +370,48 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'header.demoBadge', 'header.offline', 'header.online',
     'menu.catCount', 'menu.stationBar', 'orders.moreItems',
     'tables.guestsShort', 'tables.seats',
-    // v1.314.13 val 3 (DE ima 'T{n}' za checkShort, 'P{n}' za seatShort)
+    // v1.314.14 val 3 (DE ima 'T{n}' za checkShort, 'P{n}' za seatShort)
     'payment.checkShort', 'payment.eor', 'payment.pointsOf',
     'wl.leftCount', 'wl.partyN',
-    // v1.314.13 val 4 (kds): DE==SL za formate/kratice + 'Artikel'
+    // v1.314.14 val 4 (kds): DE==SL za formate/kratice + 'Artikel'
     'kds.staleCount', 'kds.guestsShort', 'kds.cfg.inUse',
     'kds.stats.thMin', 'kds.stats.thMax', 'kds.stats.thItem',
-    // v1.314.13 val 6 (proc): DE==SL za 'Kontakt'/'Artikel' + formati
+    // v1.314.14 val 6 (proc): DE==SL za 'Kontakt'/'Artikel' + formati
     'proc.contact', 'proc.article', 'proc.linesCount', 'proc.receiptMany', 'proc.iban',
-    // v1.314.13 val 7 (payr): DE==SL za izposojenke + 'Datum'
+    // v1.314.14 val 7 (payr): DE==SL za izposojenke + 'Datum'
     'payr.status', 'payr.day', 'payr.hash', 'payr.format',
-    // v1.314.13 val 8 (crm): DE==SL za formate/znamke + 'Kanal'/'Segment'
+    // v1.314.14 val 8 (crm): DE==SL za formate/znamke + 'Kanal'/'Segment'
     'crm.guests.visits', 'crm.guests.sms', 'crm.guests.whatsapp', 'crm.dup.count',
     'crm.campaigns.statsEligible', 'crm.campaigns.statsSent', 'crm.campaigns.statsFailed', 'crm.campaigns.statsUnsub',
     'crm.detail.eligible', 'crm.detail.sent', 'crm.detail.failed', 'crm.detail.unsub',
     'crm.toast.previewEligible', 'crm.toast.previewUnsub',
     'crm.toast.dispatchSent', 'crm.toast.dispatchFailed', 'crm.toast.dispatchSkipped',
     'crm.new.segment', 'crm.consent.channel', 'crm.new.channel',
-    // v1.314.13 val 9 (resv): DE==SL za 'Telefon'
+    // v1.314.14 val 9 (resv): DE==SL za 'Telefon'
     'resv.sourcePhone',
-    // v1.314.13 val 10 (trf): DE==SL za 'Status'
+    // v1.314.14 val 10 (trf): DE==SL za 'Status'
     'trf.status', 'trf.fromTo',
-    // v1.314.13 val 11 (lcov): DE==SL za izposojenke + 'Datum'
+    // v1.314.14 val 11 (lcov): DE==SL za izposojenke + 'Datum'
     'lcov.csv', 'lcov.kpiLabor', 'lcov.kpiSph', 'lcov.colPct',
     'lcov.hoursRangeNight', 'lcov.hoursRangeMorning', 'lcov.hoursRangeAfternoon', 'lcov.hoursRangeEvening',
     'lcov.colDate', 'lcov.fcDate',
-    // v1.314.13 val 12 (fc): DE==SL za 'CSV' + 'Artikel'
+    // v1.314.14 val 12 (fc): DE==SL za 'CSV' + 'Artikel'
     'fc.csv', 'fc.th.item',
-    // v1.314.13 val 13 (bat): DE==SL za 'Artikel' + 'Datum' + 'Dokument'
+    // v1.314.14 val 13 (bat): DE==SL za 'Artikel' + 'Datum' + 'Dokument'
     'bat.colItem', 'bat.tr.date', 'bat.tr.doc',
-    // v1.314.13 val 14 (gc): DE==SL za 'Saldo' (IT prek dedovanja iz DE seta)
+    // v1.314.14 val 14 (gc): DE==SL za 'Saldo' (IT prek dedovanja iz DE seta)
     'gc.thSaldo',
+    // v1.314.14 val 15 (haccp): IT==SL za 'Temperatura' (EN 'Temperature', DE 'Temperatur')
+    'haccp.type.TEMPERATURE',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
   const IT_SHARED_WITH_SL = new Set([...DE_SHARED_WITH_SL, 'common.saldo', 'tables.elapsedMin', 'payment.seatShort',
-    // v1.314.13 val 4: IT==SL tudi za '{m} min' / '{h} h'
+    // v1.314.14 val 4: IT==SL tudi za '{m} min' / '{h} h'
     'kds.minutes', 'kds.staleHours',
-    // v1.314.13 val 7 (payr): IT==SL za 'Tipi'
+    // v1.314.14 val 7 (payr): IT==SL za 'Tipi'
     'payr.byType',
-    // v1.314.13 val 11 (lcov): IT==SL za 'Valuta: {list}'
+    // v1.314.14 val 11 (lcov): IT==SL za 'Valuta: {list}'
     'lcov.footCurrencies',
   ])
 
@@ -519,10 +521,10 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–14) — fallback na haccp.* (HACCP
-    // še ni preveden) in na neobstoječi ključ.
-    expect(t('de', 'haccp.type.TEMPERATURE')).toBe(sl['haccp.type.TEMPERATURE'])
-    expect(t('it', 'haccp.type.TEMPERATURE')).toBe(sl['haccp.type.TEMPERATURE'])
+    // v1.314.x: prevedene skupine (val 1–15) — fallback na inv.* (inventura
+    // še ni prevedena) in na neobstoječi ključ.
+    expect(t('de', 'inv.itemCount')).toBe(sl['inv.itemCount'])
+    expect(t('it', 'inv.itemCount')).toBe(sl['inv.itemCount'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
