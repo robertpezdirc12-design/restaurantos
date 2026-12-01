@@ -21,6 +21,11 @@ Task ID: v1.314.14-lang-toggle-w15
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
 
+**MERGE (v1.314.14, val 15):** PR **#188** zlit v `main` — merge commit **`dc32dfb`** (2026-12-01 00:18:23Z). CI prilagoditve `46542621996` SUCCESS; glavni main CI `46544102367` SUCCESS (+ `46544102231` SUCCESS).
+**Vercel stanje po mergeu:** produkcija **`fd516e3`** (#187, val 14) — webhook za #188 še ni prišel (čakanje 60 s + ponovni `list_deployments`); `create_deployment` poskušen ob 00:20Z 1.12. → **402 `api-deployments-free-per-day` še vedno porabljen** (reset ni ob polnoči UTC) → **NE ponavljati danes**; webhook lahko pride sam (kot za #187). 14 valov je v produkciji; val 15 pride, ko webhook sprosti deploy.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 15 valov zlitih (#174–#188), 14 v produkciji; EN/DE/IT **1973/1973/1973** (skupaj 1698 prevedenih); preostali valovi: **inv 71**, callv 67, tc 65, hh 63… (merilo: največje skupine).
+
 ---
 
 ## Jezikovni preklopec val 14: darilne kartice gc.* (v1.314.13)
