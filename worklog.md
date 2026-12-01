@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.15-lang-toggle-w16
+Task ID: v1.314.16-lang-toggle-w17
+
+## Jezikovni preklopec val 17: klic vodje callv.* (v1.314.16)
+
+**Nadaljevanje strategije A** (valovi 1–16 zlit s PR #174–#189). Sedemnajsti val pokriva **vseh 67 preostalih `callv.*` ključev** — klic vodje: zahteve osebja, prevzem/razrešitev, eskalacije, push dostava, nastavitve, statistika.
+
+**Števci:** EN/DE/IT 2044 → **2111/2111/2111**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po sedemnajstih valovih **1836 staff ključev** prevedenih; preostalih ~2450 (tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `callv.new` → **`tc.typeRegular`** (callv preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN +`callv.card.age`; DE +`callv.card.age` (IT deduje DE; DE `{n} Min.` različen od SL `{n} min`, EN/IT enaka);
+- doc §8 EN števec 2044 → **2111**;
+- sweep `1.314.15` → **`1.314.16`** + Task ID `v1.314.16-lang-toggle-w17` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val16 nazaj na 1.314.15).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 16: inventura/zaloga inv.* (v1.314.15)
 

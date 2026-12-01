@@ -600,9 +600,9 @@ describe('v1.250.0 Č3 — UI montaža (Analitika/Pregled + i18n)', () => {
 
 describe('v1.250.0 Ž — registri in pini', () => {
   test('Ž1: verzija 1.250.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.15')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.15'")
-    expect(compose).toContain('restaurantos:1.314.15')
+    expect(APP_VERSION).toBe('1.314.16')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.16'")
+    expect(compose).toContain('restaurantos:1.314.16')
   })
 
   test('Ž2: i18n pariteta SL/HR 4093/4093 (+26 tempo.*)', () => {
@@ -637,6 +637,6 @@ describe('v1.250.0 Ž — registri in pini', () => {
   })
 
   test('Ž5: worklog vrhnji vnos nosi Task ID v1.250.0', () => {
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.15-lang-toggle-w16')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.16-lang-toggle-w17')
   })
 })
