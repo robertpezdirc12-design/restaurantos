@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.19-lang-toggle-w20
+Task ID: v1.314.20-lang-toggle-w21
+
+## Jezikovni preklopec val 21: shema migracij mig.* (v1.314.20)
+
+**Nadaljevanje strategije A** (valovi 1–20 zlit s PR #174–#193; produkcija na `ff93ef9` = val 20). Enaindvajseti val pokriva **vseh 60 preostalih `mig.*` ključev** — DDL shema, stanje/čakalna vrsta migracij ter opisi sprememb podatkovne sheme.
+
+**Števci:** EN/DE/IT 2302 → **2362/2362/2362**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po enaindvajsetih valovih **2087 staff ključev** prevedenih; preostalih **2022 ključev do polne paritete**. Naslednja največja skupina: **lbl 60** (preostalih staff etiket), nato emp 57, haccpPlan 53…
+
+**Testi:**
+- fallback `mig.title` → **`lbl.title`** (mig preveden; `lbl` preverjen z `bun -e`: 60 še neprevedenih ključev);
+- SHARED EN+DE `mig.appliedToast` (`{w}: {n}`; nevtralna predloga, `{w}` se lokalizira prek `noun.*`; IT deduje DE);
+- doc §8 števec 2302 → **2362**;
+- sweep `1.314.19` → **`1.314.20`** + Task ID `v1.314.20-lang-toggle-w21` + 3 zgodovinski popravki (val20 nazaj na 1.314.19).
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6309 pass / 0 fail** (301 datotek, 139564 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK; `check-secrets` OK; `check-schema-drift` **142/142**; jezikovni repro EN/DE/IT → `Sign in`/`Prijava`/`Anmelden`; mig pariteta **60/60** za vsak jezik, slovarji **2362/2362/2362**, 0 manjkajočih, 0 neprevedenih razen dokumentirane nevtralne predloge, 0 placeholder razlik.
+
+---
 
 ## Jezikovni preklopec val 20: e-računi B2B ei.* (v1.314.19)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.19-lang-toggle-w20
 - sweep `1.314.18` → **`1.314.19`** + Task ID `v1.314.19-lang-toggle-w20` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val19 nazaj na 1.314.18).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.19, val 20):** PR **#193** zlit v `main` — merge commit **`ff93ef9`** (2026-12-01 09:53:17Z). CI prilagoditve `46618872581` SUCCESS; glavni main CI `46621024839` SUCCESS (+ `46621024803` SUCCESS).
+**🎉 VERCEL PRODUKCIJA = `ff93ef9` (#193, val 20):** webhook je sam sprožil deploy 4 s po mergeu (09:53:21Z) — production deployment **`dpl_88fzydhQVWAiDiebqj6NosQmt3Sr`**, state READY, `readySubstate: PROMOTED`. **Vseh 20 valov (#174–#193) je v produkciji** — jezikovni preklopec deluje v EN/DE/IT za vseh 2302 ključev. Prejšnja `43e386e` (#192) zamenjana; kvota NI bila porabljena.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 20 valov zlitih in v produkciji (#174–#193); EN/DE/IT **2302/2302/2302** (skupaj 2027 prevedenih); preostali valovi: **mig 60**, lbl 60, emp 57, haccpPlan 53… (merilo: največje skupine).
 
 ---
 

@@ -264,13 +264,13 @@ describe('v1.262.0 Ž — montaža + registri', () => {
     const auditDoc = read('docs/RESTAURANTOS-AUDIT.md')
     expect(auditDoc).toContain('POSODOBITEV (v1.262.0, PRIMERJAVA-VMESNIKOV-2026 §36)')
     expect(auditDoc).toContain('števci nespremenjeni (4121)')
-    expect(APP_VERSION).toBe('1.314.19')
-    expect(read('src/lib/version.ts')).toContain("'1.314.19'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.19')
+    expect(APP_VERSION).toBe('1.314.20')
+    expect(read('src/lib/version.ts')).toContain("'1.314.20'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.20')
   })
 
   test('Ž8: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.19-lang-toggle-w20')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.20-lang-toggle-w21')
   })
 })

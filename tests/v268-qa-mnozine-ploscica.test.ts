@@ -209,9 +209,9 @@ describe('v1.268.0 Č3 — ploščica mize: višina + dedup noge', () => {
 
 describe('v1.268.0 Ž — registri', () => {
   test('Ž1: verzija 1.268.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.314.19')
-    expect(read('src/lib/version.ts')).toContain("'1.314.19'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.19')
+    expect(APP_VERSION).toBe('1.314.20')
+    expect(read('src/lib/version.ts')).toContain("'1.314.20'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.20')
   })
 
   test('Ž2: i18n pariteta SL/HR 4320/4320 (+20 ključev vala)', () => {
@@ -231,6 +231,6 @@ describe('v1.268.0 Ž — registri', () => {
 
   test('Ž4: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.19-lang-toggle-w20')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.20-lang-toggle-w21')
   })
 })
