@@ -9,7 +9,7 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (`acct.*`, `tips.*`, `cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
+ *    pokritost in placeholderje (`acct.*`, `tips.*`, `waste.*`, `cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -318,6 +318,8 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'dost.itemsCount', 'dost.phonePlaceholder',
     // v1.314.25 val 26 (disc): tN predloga ostane skupna; noun.uporaba.* lokalizira samostalnik.
     'disc.uses',
+    // v1.314.29 (val 30): skupna tN predloga; samostalnik se lokalizira prek noun.*
+    'waste.recordsCount',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -360,11 +362,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–29); waste.* je naslednja staff predpona.
-    expect(en['waste.title']).toBeUndefined()
-    expect(de['waste.title']).toBeUndefined()
-    expect(it['waste.title']).toBeUndefined()
-    expect(t('en', 'waste.title')).toBe(sl['waste.title'])
+    // v1.314.x: prevedene skupine (val 1–30); oh.* je naslednja staff predpona.
+    expect(en['oh.weekTitle']).toBeUndefined()
+    expect(de['oh.weekTitle']).toBeUndefined()
+    expect(it['oh.weekTitle']).toBeUndefined()
+    expect(t('en', 'oh.weekTitle')).toBe(sl['oh.weekTitle'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -449,6 +451,8 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'dost.itemsCount', 'dost.phonePlaceholder',
     // v1.314.25 val 26 (disc): tN predloga ostane skupna; noun.uporaba.* lokalizira samostalnik.
     'disc.uses',
+    // v1.314.29 (val 30, waste): skupna tN predloga; noun.zapis.* nosi prevod samostalnika.
+    'waste.recordsCount',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
@@ -567,11 +571,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–29) — naslednja skupina waste.* ostaja na SL fallbacku.
-    expect(de['waste.title']).toBeUndefined()
-    expect(it['waste.title']).toBeUndefined()
-    expect(t('de', 'waste.title')).toBe(sl['waste.title'])
-    expect(t('it', 'waste.title')).toBe(sl['waste.title'])
+    // v1.314.x: prevedene skupine (val 1–30) — naslednja skupina oh.* ostaja na SL fallbacku.
+    expect(de['oh.weekTitle']).toBeUndefined()
+    expect(it['oh.weekTitle']).toBeUndefined()
+    expect(t('de', 'oh.weekTitle')).toBe(sl['oh.weekTitle'])
+    expect(t('it', 'oh.weekTitle')).toBe(sl['oh.weekTitle'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -907,6 +911,55 @@ describe('i18n staff — val 29 tips.*', () => {
     for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
       const dict = localeDictionaries[locale]
       for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('tips.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 30 waste.*', () => {
+  test('vseh 45 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const wasteKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('waste.')).sort()
+    const slKeys = wasteKeys(sl)
+    expect(slKeys).toHaveLength(45)
+    expect(wasteKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(wasteKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('zapisovanje odpada uporablja prevode; štetje in vse interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'waste.title')).toBe('Waste records')
+    expect(t('de', 'waste.title')).toBe('Warenverlustprotokoll')
+    expect(t('it', 'waste.title')).toBe('Registro degli scarti')
+    expect(t('en', 'waste.rHlajenje')).toBe('Cold-chain failure')
+    expect(t('de', 'waste.rHlajenje')).toBe('Kühlkettenausfall')
+    expect(t('it', 'waste.rHlajenje')).toBe('Interruzione della catena del freddo')
+
+    const recordsCount = (locale: 'sl' | 'hr' | 'en' | 'de' | 'it') =>
+      t(locale, 'waste.recordsCount', { n: 2, w: t(locale, nounKey('zapis', 2)) })
+    expect(recordsCount('sl')).toBe('2 zapisa')
+    expect(recordsCount('hr')).toBe('2 zapisa')
+    expect(recordsCount('en')).toBe('2 records')
+    expect(recordsCount('de')).toBe('2 Einträge')
+    expect(recordsCount('it')).toBe('2 registri')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('waste.'))) {
         const vars: Record<string, string> = {}
         for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
         if (Object.keys(vars).length === 0) continue

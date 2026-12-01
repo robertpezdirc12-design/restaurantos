@@ -13,7 +13,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    image: restaurantos:1.314.28
+    image: restaurantos:1.314.29
     container_name: restaurantos
     restart: unless-stopped
     ports:

@@ -5,6 +5,24 @@
 
 ---
 
+Task ID: v1.314.29-lang-toggle-w30
+
+## Jezikovni preklop val 30: evidenca odpada waste.* (v1.314.29)
+
+**Nadaljevanje strategije A** (valovi 1–29). Val 30 prevaja **vseh 45 staff ključev `waste.*`** v EN/DE/IT — razlogi za odpis, količine in zaloga, evidenca stroškov, razveljavitev vnosa ter povrnitev zaloge. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2780 → **2825/2825/2825**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 30 valovih je prevedenih **2550 staff ključev**, do polne paritete ostane **1559**. Naslednja predpona: `oh.*` (40 ključev; preverjeni fallback `oh.weekTitle`).
+
+**Testi in varovala:**
+- izvorni set `waste.*`: **45/45** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `waste.*` ključev je pokrita za vseh pet jezikov; števec zapisov uporablja lokalizirano množinsko obliko `noun.zapis.*`;
+- fallback se premakne z `waste.title` na preverjeni naslednji neprevedeni ključ **`oh.weekTitle`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.29` / `v1.314.29-lang-toggle-w30`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **162/0** (3218 pričakovanj); `bun test ./tests/ --timeout 30000` **6329/0** (301 datotek, 141581 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za slovarje EN/DE/IT in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2825**, SL/HR **4384** nespremenjena; `waste.*` 45/45, placeholderji/interpolacija in `oh.weekTitle` fallback pokriti.
+
+---
+
 Task ID: v1.314.28-lang-toggle-w29
 
 ## Jezikovni preklop val 29: napitninski bazen tips.* (v1.314.28)

@@ -160,9 +160,9 @@ describe('v1.258.0 A4 — izločitve + deljeni predikat (en vir resnice)', () =>
 
 describe('v1.258.0 Ž — registri', () => {
   test('Ž1: verzija 1.258.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.28')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.28'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.28')
+    expect(APP_VERSION).toBe('1.314.29')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.29'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.29')
   })
 
   test('Ž2: i18n pariteta SL/HR 4099/4099 (+6 kds.draft*)', () => {
@@ -209,6 +209,6 @@ describe('v1.258.0 Ž — registri', () => {
 
   test('Ž5: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.28-lang-toggle-w29')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.29-lang-toggle-w30')
   })
 })
