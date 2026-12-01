@@ -9,7 +9,7 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (`acct.*`, `tips.*`, `waste.*`, `cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
+ *    pokritost in placeholderje (`acct.*`, `tips.*`, `waste.*`, `oh.*`, `cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -362,11 +362,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–30); oh.* je naslednja staff predpona.
-    expect(en['oh.weekTitle']).toBeUndefined()
-    expect(de['oh.weekTitle']).toBeUndefined()
-    expect(it['oh.weekTitle']).toBeUndefined()
-    expect(t('en', 'oh.weekTitle')).toBe(sl['oh.weekTitle'])
+    // v1.314.x: prevedene skupine (val 1–31); settings.* je naslednja staff predpona.
+    expect(en['settings.secGeneral']).toBeUndefined()
+    expect(de['settings.secGeneral']).toBeUndefined()
+    expect(it['settings.secGeneral']).toBeUndefined()
+    expect(t('en', 'settings.secGeneral')).toBe(sl['settings.secGeneral'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -571,11 +571,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–30) — naslednja skupina oh.* ostaja na SL fallbacku.
-    expect(de['oh.weekTitle']).toBeUndefined()
-    expect(it['oh.weekTitle']).toBeUndefined()
-    expect(t('de', 'oh.weekTitle')).toBe(sl['oh.weekTitle'])
-    expect(t('it', 'oh.weekTitle')).toBe(sl['oh.weekTitle'])
+    // v1.314.x: prevedene skupine (val 1–31) — naslednja skupina settings.* ostaja na SL fallbacku.
+    expect(de['settings.secGeneral']).toBeUndefined()
+    expect(it['settings.secGeneral']).toBeUndefined()
+    expect(t('de', 'settings.secGeneral')).toBe(sl['settings.secGeneral'])
+    expect(t('it', 'settings.secGeneral')).toBe(sl['settings.secGeneral'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -960,6 +960,58 @@ describe('i18n staff — val 30 waste.*', () => {
     for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
       const dict = localeDictionaries[locale]
       for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('waste.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 31 oh.*', () => {
+  test('vseh 40 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const openingHoursKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('oh.')).sort()
+    const slKeys = openingHoursKeys(sl)
+    expect(slKeys).toHaveLength(40)
+    expect(openingHoursKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(openingHoursKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('tedenski urnik in prazniki uporabljajo prevode; lokalizirane množine in interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'oh.weekTitle')).toBe('Weekly schedule')
+    expect(t('de', 'oh.weekTitle')).toBe('Wöchentlicher Zeitplan')
+    expect(t('it', 'oh.weekTitle')).toBe('Orario settimanale')
+    expect(t('en', 'oh.day0')).toBe('Sunday')
+    expect(t('de', 'oh.day0')).toBe('Sonntag')
+    expect(t('it', 'oh.day0')).toBe('Domenica')
+    expect(t('en', 'oh.holidaysBtn', { year: 2027 })).toBe('Slovenian holidays 2027')
+    expect(t('de', 'oh.holidaysBtn', { year: 2027 })).toBe('Slowenische Feiertage 2027')
+    expect(t('it', 'oh.holidaysBtn', { year: 2027 })).toBe('Festività slovene 2027')
+
+    const holidayPrompt = (locale: 'sl' | 'hr' | 'en' | 'de' | 'it') =>
+      t(locale, 'oh.confirmHolidays', { n: 5, w: t(locale, nounKey('praznikSL', 5)), year: 2027 })
+    expect(holidayPrompt('sl')).toBe('Dodam 5 slovenskih praznikov za 2027 (zaprti dnevi)? Obstoječi datumi se preskočijo.')
+    expect(holidayPrompt('hr')).toBe('Dodam 5 slovenskih praznika za 2027 (zatvoreni dani)? Postojeći datumi se preskoče.')
+    expect(holidayPrompt('en')).toBe('Add 5 Slovenian holidays for 2027 (closed days)? Existing dates will be skipped.')
+    expect(holidayPrompt('de')).toBe('Fügen Sie 5 slowenische Feiertage für 2027 hinzu (geschlossene Tage)? Bereits vorhandene Daten werden übersprungen.')
+    expect(holidayPrompt('it')).toBe('Aggiungere 5 feste slovene per il 2027 (giorni di chiusura)? Le date già presenti verranno ignorate.')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('oh.'))) {
         const vars: Record<string, string> = {}
         for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
         if (Object.keys(vars).length === 0) continue

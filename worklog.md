@@ -5,6 +5,24 @@
 
 ---
 
+Task ID: v1.314.30-lang-toggle-w31
+
+## Jezikovni preklop val 31: odpiralni čas in posebni dnevi oh.* (v1.314.30)
+
+**Nadaljevanje strategije A** (valovi 1–30). Val 31 prevaja **vseh 40 staff ključev `oh.*`** v EN/DE/IT — dnevi tedna, tedenski odpiralni urnik, odmori, posebni dnevi in slovenski prazniki. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2825 → **2865/2865/2865**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 31 valovih je prevedenih **2590 staff ključev**, do polne paritete ostane **1519**. Naslednja predpona: `settings.*` (8 ključev; preverjeni fallback `settings.secGeneral`).
+
+**Testi in varovala:**
+- izvorni set `oh.*`: **40/40** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `oh.*` ključev je pokrita za vseh pet jezikov; poziv za praznike uporablja lokalizirano množinsko obliko `noun.praznikSL.*`;
+- fallback se premakne z `oh.weekTitle` na preverjeni naslednji neprevedeni ključ **`settings.secGeneral`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.30` / `v1.314.30-lang-toggle-w31`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **164/0** (3447 pričakovanj); `bun test ./tests/ --timeout 30000` **6331/0** (301 datotek, 141810 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za slovarje EN/DE/IT in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts:38` ter Nodeovo eksperimentalno opozorilo za SQLite. Slovarji EN/DE/IT **2865**, SL/HR **4384** nespremenjena; `oh.*` 40/40, placeholderji/interpolacija ter `settings.secGeneral` fallback pokriti.
+
+---
+
 Task ID: v1.314.29-lang-toggle-w30
 
 ## Jezikovni preklop val 30: evidenca odpada waste.* (v1.314.29)
