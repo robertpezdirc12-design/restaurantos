@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.17-lang-toggle-w18
+Task ID: v1.314.18-lang-toggle-w19
+
+## Jezikovni preklopec val 19: ročna hiša hh.* (v1.314.18)
+
+**Nadaljevanje strategije A** (valovi 1–18 zlit s PR #174–#191; produkcija na `8ae92d2` = val 18). Devetnajsti val pokriva **vseh 63 preostalih `hh.*` ključev** — ročna hiša: natakarjev tok (naročilo → kuhinja → plačilo → plačilna povezava/QR), filtri miz (proste/zasedene/za pospravit), opozorila o neposlanih postavkah, napitnine.
+
+**Števci:** EN/DE/IT 2176 → **2239/2239/2239**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po devetnajstih valovih **1964 staff ključev** prevedenih; preostalih ~2300 (ei 63, mig 60, lbl 60, emp 57…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `hh.title` → **`ei.card`** (hh preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN+DE `hh.title`/`hh.unfired`/`hh.orderBarReady`/`hh.eor` ("Handheld"/"{n} {w}"/"EOR: {code}");
+- doc §8 EN števec 2176 → **2239**;
+- sweep `1.314.17` → **`1.314.18`** + Task ID `v1.314.18-lang-toggle-w19` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val18 nazaj na 1.314.17).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 18: delovni čas tc.* (v1.314.17)
 

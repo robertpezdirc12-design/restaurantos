@@ -153,16 +153,16 @@ describe('v294 Ç3: merilne pogodbe', () => {
 
 describe('v294 Ž: registri', () => {
   test('verzija 1.311.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.314.17')
+    expect(APP_VERSION).toBe('1.314.18')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.17')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.18')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.17-lang-toggle-w18')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.18-lang-toggle-w19')
   })
 
   test('TEST_PREFIXES: 142 NESPREMJENJENO (v294 je testni cleanup obstoječe fiksture plnk-, 0 novih predpon)', () => {
