@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.18-lang-toggle-w19
+Task ID: v1.314.19-lang-toggle-w20
+
+## Jezikovni preklopec val 20: e-računi B2B ei.* (v1.314.19)
+
+**Nadaljevanje strategije A** (valovi 1–19 zlit s PR #174–#192; produkcija na `43e386e` = val 19). Dvajseti val pokriva **vseh 63 preostalih `ei.*` ključev** — e-računi B2B: izdaja/pošiljanje (eSLOG 2.0 SI / UBL 2.1 HR), statusi izmenjave, webhook, filtri, napake, KPD oznaka (HR).
+
+**Števci:** EN/DE/IT 2239 → **2302/2302/2302**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po dvajsetih valovih **2027 staff ključev** prevedenih; preostalih ~2250 (mig 60, lbl 60, emp 57, haccpPlan 53…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `ei.card` → **`mig.title`** (ei preveden; ključ preverjen z `bun -e` PRED zamenjavo — `mig.schema.desc` NE obstaja, uporabljen obstoječ `mig.title`);
+- SHARED EN+DE `ei.filter.status`/`ei.detail.status` ("Status" ×2; IT "Stato");
+- doc §8 EN števec 2239 → **2302**;
+- sweep `1.314.18` → **`1.314.19`** + Task ID `v1.314.19-lang-toggle-w20` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val19 nazaj na 1.314.18).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 19: ročna hiša hh.* (v1.314.18)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.18-lang-toggle-w19
 - sweep `1.314.17` → **`1.314.18`** + Task ID `v1.314.18-lang-toggle-w19` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val18 nazaj na 1.314.17).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.18, val 19):** PR **#192** zlit v `main` — merge commit **`43e386e`** (2026-12-01 09:24:51Z). CI prilagoditve `46614660782` SUCCESS; glavni main CI `46616203005` SUCCESS (+ `46616203345` SUCCESS).
+**🎉 VERCEL PRODUKCIJA = `43e386e` (#192, val 19):** webhook je sam sprožil deploy 3 s po mergeu (09:24:54Z) — production deployment **`dpl_5XboHc17APUo7JfvNwMs5prHPPzh`**, state READY, `readySubstate: PROMOTED`. **Vseh 19 valov (#174–#192) je v produkciji** — jezikovni preklopec deluje v EN/DE/IT za vseh 2239 ključev. Prejšnja `8ae92d2` (#191) zamenjana; kvota NI bila porabljena.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 19 valov zlitih in v produkciji (#174–#192); EN/DE/IT **2239/2239/2239** (skupaj 1964 prevedenih); preostali valovi: **ei 63**, mig 60, lbl 60, emp 57, haccpPlan 53… (merilo: največje skupine).
 
 ---
 

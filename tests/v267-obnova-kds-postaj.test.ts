@@ -302,9 +302,9 @@ describe('v1.267.0 Č2 — API + UI montaža', () => {
 
 describe('v1.267.0 Ž — registri', () => {
   test('Ž1: verzija 1.267.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.314.18')
-    expect(read('src/lib/version.ts')).toContain("'1.314.18'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.18')
+    expect(APP_VERSION).toBe('1.314.19')
+    expect(read('src/lib/version.ts')).toContain("'1.314.19'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.19')
   })
 
   test('Ž2: i18n pariteta SL/HR 4320/4320 (+11 klju\u010dev vala)', () => {
@@ -330,6 +330,6 @@ describe('v1.267.0 Ž — registri', () => {
 
   test('Ž4: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.18-lang-toggle-w19')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.19-lang-toggle-w20')
   })
 })
