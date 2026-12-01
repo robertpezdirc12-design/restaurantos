@@ -101,10 +101,10 @@ describe('i18n — t() in normalizacija', () => {
     expect(t('en', 'dash.h1')).toBe('Dashboard — RestaurantOS')
     expect(t('de', 'login.title')).toBe('Anmelden')
     expect(t('it', 'login.title')).toBe('Accedi')
-    // ključ izven prevedenih skupin (val 1–17: login/tabs/common/dash/nav +
-    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv) še vedno pade na SL
-    expect(t('en', 'tc.typeRegular')).toBe(t('sl', 'tc.typeRegular'))
-    expect(t('de', 'tc.typeRegular')).toBe(t('sl', 'tc.typeRegular'))
+    // ključ izven prevedenih skupin (val 1–18: login/tabs/common/dash/nav +
+    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv + tc) še vedno pade na SL
+    expect(t('en', 'hh.title')).toBe(t('sl', 'hh.title'))
+    expect(t('de', 'hh.title')).toBe(t('sl', 'hh.title'))
     // gostovski ključ je v EN resnično preveden
     expect(t('en', 'pay.title')).toBe('Bill payment')
     expect(t('en', 'guest.menu.selfOrder')).toBe('Self-service ordering')

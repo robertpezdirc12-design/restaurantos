@@ -271,14 +271,14 @@ describe('v1.274.0 Č3 — formatiranje: 3 gola toLocale* pripeta na sl-SI', () 
 // ── Ž) REGISTRI ──
 describe('v1.274.0 Ž — registri', () => {
   test('verzija 1.274.0 (version.ts + compose + APP_VERSION vsebina)', () => {
-    expect(APP_VERSION).toBe('1.314.16')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.16'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.16')
+    expect(APP_VERSION).toBe('1.314.17')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.17'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.17')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.16-lang-toggle-w17')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.17-lang-toggle-w18')
   })
 
   test('AUDIT doc-truth: POSODOBITEV (v1.274.0, lokalni determinizem)', () => {
