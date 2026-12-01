@@ -121,6 +121,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         varianceValue += value
         lineProofs.push({ inventoryItemId: inv.id, expectedQty: num(line.expectedQuantity), netMovements: nm, theoreticalQty, countedQty: counted, varianceQty })
         if (counted !== previousQty) {
+          // Lock order across stock writers is aggregate item first, then lot(s).
+          // Claim the exact item version before FEFO to avoid deadlocks against
+          // PATCH/waste/sales transactions that acquire locks in the same order.
+          const stockCas = await tx.inventoryItem.updateMany({
+            where: { id: inv.id, quantity: inv.quantity, locationId: st.locationId },
+            data: { quantity: counted },
+          })
+          if (stockCas.count !== 1) throw new StocktakeInventoryChangedError()
+
           const txId = nid()
           // v1.242.0 (2): rebalanca serij — manjko se odstrani iz uporabnih lot-ov
           // (FEFO), da serijski ledger ne obljublja zaloge, ki je fizično ni več.
@@ -153,11 +162,6 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
           })
           // FK-varni vrstni red: alokacije rebalance ŠELE PO StockTransaction
           await writeBatchAllocations(tx, txId, inv.id, batchRes.allocations)
-          const stockCas = await tx.inventoryItem.updateMany({
-            where: { id: inv.id, quantity: inv.quantity, locationId: st.locationId },
-            data: { quantity: counted },
-          })
-          if (stockCas.count !== 1) throw new StocktakeInventoryChangedError()
           await tx.stocktakeItem.update({ where: { id: line.id }, data: { varianceQuantity: varianceQty, varianceValue: value, stockTransactionId: txId, countedAt: line.countedAt ?? new Date() } })
         } else {
           await tx.stocktakeItem.update({ where: { id: line.id }, data: { varianceQuantity: varianceQty, varianceValue: value } })

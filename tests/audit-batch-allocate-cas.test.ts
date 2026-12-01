@@ -1,5 +1,7 @@
 /** Regression coverage for allocation-time lot governance CAS. */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { allocateBatchesTx, ExplicitBatchError } from '../src/lib/batch-allocate'
 import { __resetLotGovernanceCacheForTests, __setLotGovernanceCacheForTests } from '../src/lib/lot-governance'
 
@@ -104,5 +106,14 @@ describe('audit — serijska alokacija ponovno CAS-preveri governance stanje', (
     expect(result).toEqual({ allocations: [], untracked: 2 })
     expect(state.calls).toBe(3)
     expect(state.batch.quantityRemaining).toBe(5)
+  })
+
+  test('stocktake claims aggregate quantity before acquiring FEFO lot locks', () => {
+    const route = readFileSync(resolve(import.meta.dir, '../src/app/api/stocktakes/[id]/approve/route.ts'), 'utf8')
+    const itemCas = route.indexOf('const stockCas = await tx.inventoryItem.updateMany')
+    const lotCas = route.indexOf('await allocateBatchesTx(tx, inv.id')
+
+    expect(itemCas).toBeGreaterThanOrEqual(0)
+    expect(lotCas).toBeGreaterThan(itemCas)
   })
 })
