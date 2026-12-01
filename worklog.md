@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.17-lang-toggle-w18
+Task ID: v1.314.18-lang-toggle-w19
+
+## Jezikovni preklopec val 19: ročna hiša hh.* (v1.314.18)
+
+**Nadaljevanje strategije A** (valovi 1–18 zlit s PR #174–#191; produkcija na `8ae92d2` = val 18). Devetnajsti val pokriva **vseh 63 preostalih `hh.*` ključev** — ročna hiša: natakarjev tok (naročilo → kuhinja → plačilo → plačilna povezava/QR), filtri miz (proste/zasedene/za pospravit), opozorila o neposlanih postavkah, napitnine.
+
+**Števci:** EN/DE/IT 2176 → **2239/2239/2239**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po devetnajstih valovih **1964 staff ključev** prevedenih; preostalih ~2300 (ei 63, mig 60, lbl 60, emp 57…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `hh.title` → **`ei.card`** (hh preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN+DE `hh.title`/`hh.unfired`/`hh.orderBarReady`/`hh.eor` ("Handheld"/"{n} {w}"/"EOR: {code}");
+- doc §8 EN števec 2176 → **2239**;
+- sweep `1.314.17` → **`1.314.18`** + Task ID `v1.314.18-lang-toggle-w19` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val18 nazaj na 1.314.17).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 18: delovni čas tc.* (v1.314.17)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.17-lang-toggle-w18
 - sweep `1.314.16` → **`1.314.17`** + Task ID `v1.314.17-lang-toggle-w18` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val17 nazaj na 1.314.16).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.17, val 18):** PR **#191** zlit v `main` — merge commit **`8ae92d2`** (2026-12-01 08:58:08Z). CI prilagoditve `46610151998` SUCCESS; glavni main CI `46611867510` SUCCESS (+ `46611867584` SUCCESS).
+**🎉 VERCEL PRODUKCIJA = `8ae92d2` (#191, val 18):** webhook je sam sprožil deploy 3 s po mergeu (08:58:11Z) — production deployment **`dpl_De9gw5d1jndRS2bQeA52N3dA4PiY`**, state READY, `readySubstate: PROMOTED`. **Vseh 18 valov (#174–#191) je v produkciji** — jezikovni preklopec deluje v EN/DE/IT za vseh 2176 ključev. Prejšnja `a1f7ad1` (#190) zamenjana; kvota NI bila porabljena.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 18 valov zlitih in v produkciji (#174–#191); EN/DE/IT **2176/2176/2176** (skupaj 1901 prevedenih); preostali valovi: **hh 63** in manjše skupine (merilo: največje skupine).
 
 ---
 
