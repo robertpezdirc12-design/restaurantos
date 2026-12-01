@@ -265,6 +265,6 @@ describe('v1.313.1 — Prisma 7 pin pogodba', () => {
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md')
-    expect(wl.slice(0, 20000)).toContain('Task ID: v1.314.25-lang-toggle-w26')
+    expect(wl.slice(0, 20000)).toContain('Task ID: v1.314.26-lang-toggle-w27')
   })
 })

@@ -244,12 +244,12 @@ describe('v224 C2 · loyalty — isti telefon na isti lokaciji = en račun', () 
 
 describe('v224 Č · verzija + dokumentacija', () => {
   test('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.25')
-    expect(read('src/lib/version.ts')).toContain("'1.314.25'")
+    expect(APP_VERSION).toBe('1.314.26')
+    expect(read('src/lib/version.ts')).toContain("'1.314.26'")
   })
 
   test('compose oznaka slike sledi verziji (selfhost pogodba)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.25')
+    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.26')
   })
 
   test('PRD nosi zapis QA-vala v1.227.0 (doc-truth)', () => {
@@ -258,7 +258,7 @@ describe('v224 Č · verzija + dokumentacija', () => {
 
   test('worklog vsebuje Task ID vala in ohranja vrstni red zgodovine', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.25-lang-toggle-w26')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.26-lang-toggle-w27')
     const v227Index = wl.indexOf('Task ID: v1.227.0')
     const v224Index = wl.indexOf('Task ID: v1.224.0')
     expect(v227Index).toBeGreaterThanOrEqual(0) // -1 would otherwise pass the less-than check

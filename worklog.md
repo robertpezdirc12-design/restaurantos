@@ -5,6 +5,24 @@
 
 ---
 
+Task ID: v1.314.26-lang-toggle-w27
+
+## Jezikovni preklop val 27: blagajniški premiki cmv.* (v1.314.26)
+
+**Nadaljevanje strategije A** (valovi 1–26). Val 27 prevaja **vseh 51 staff ključev `cmv.*`** v EN/DE/IT — denarne premike predala, slepi popis, razloge, razveljavitve in kompenzacijske zapise. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2637 → **2688/2688/2688**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 27 valovih je prevedenih **2413 staff ključev**, do polne paritete ostane **1696**. Naslednja predpona: `acct.*` (50).
+
+**Testi in varovala:**
+- izvorni set `cmv.*`: **51/51** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `cmv.*` ključev je pokrita za vseh pet jezikov; števec razveljavljenih premikov uporabi lokalizirani samostalnik `noun.razveljavitvenPremik.*`;
+- fallback se premakne z `cmv.title` na preverjeni naslednji neprevedeni ključ **`acct.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.26` / `v1.314.26-lang-toggle-w27`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **156/0** (2549 pričakovanj); `bun test ./tests/ --timeout 30000` **6323/0** (301 datotek, 140912 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2688**, SL/HR **4384** nespremenjena; `cmv.*` 51/51, placeholderji/interpolacija in `acct.title` fallback pokriti.
+
+---
+
 Task ID: v1.314.25-lang-toggle-w26
 
 ## Jezikovni preklop val 26: popusti disc.* (v1.314.25)
