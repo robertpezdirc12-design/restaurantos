@@ -5,6 +5,25 @@
 
 ---
 
+Task ID: v1.314.24-lang-toggle-w25
+
+## Jezikovni preklop val 25: dostava dost.* (v1.314.24)
+
+**Nadaljevanje strategije A** (valovi 1–24). Val 25 prevaja **vseh 53 staff ključev `dost.*`** — dostavna naročila, statuse, platforme Glovo/Wolt, voznike in dostavne cone. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2532 → **2585/2585/2585**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 25 valovih je prevedenih **2310 staff ključev**, do polne paritete ostane **1799**. Naslednja skupina: `disc.*` (52).
+
+**Testi in varovala:**
+- izvorni set `dost.*`: **53/53** enak v SL/HR in prej odsoten v EN/DE/IT; placeholderji so paritetni;
+- fallback se premakne z `dost.autoAccept.title` na preverjeni neprevedeni ključ **`disc.active`**;
+- SHARED `dost.itemsCount` ostane nevtralna `{n} {w}` predloga; samostalnik se lokalizira prek `noun.artikel.*`;
+- SHARED `dost.phonePlaceholder` ostane `+386 …` kot primer slovenske telefonske predpone, enako kot obstoječi CRM primeri;
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.24` / `v1.314.24-lang-toggle-w25`.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` **6319/0** (301 datotek, 140427 pričakovanj); fokusni i18n/audit testi **140/0** (1993 pričakovanj); `npm run typecheck` in `npm run build` uspešna (znano Turbopack opozorilo za dinamični filesystem tracing v `prisma-adapter.ts`); secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint 0 napak v spremenjeni aplikacijski TS; `git diff --check` OK. Slovarji EN/DE/IT **2585**; SL/HR **4384** nespremenjena; `dost.*` 53/53 ter placeholderji, interpolacija, shared izjeme in `disc.active` fallback pokriti.
+
+---
+
 Task ID: v1.314.23-lang-toggle-w24
 
 ## Jezikovni preklop val 24: HACCP kontrolni načrti haccpPlan.* (v1.314.23)

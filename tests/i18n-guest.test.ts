@@ -9,7 +9,7 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (`haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
+ *    pokritost in placeholderje (`dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -314,6 +314,8 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'haccpPlan.rangeMin',
     // v1.314.23 val 24 (haccpPlan): skupna tN predloga; samostalnik se lokalizira prek noun.*
     'haccpPlan.stepsCount',
+    // v1.314.24 val 25 (dost): tN predloga ostane skupna; +386 je primer SI telefonske predpone.
+    'dost.itemsCount', 'dost.phonePlaceholder',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -356,11 +358,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–24); dost.autoAccept.title je naslednji staff ključ.
-    expect(en['dost.autoAccept.title']).toBeUndefined()
-    expect(de['dost.autoAccept.title']).toBeUndefined()
-    expect(it['dost.autoAccept.title']).toBeUndefined()
-    expect(t('en', 'dost.autoAccept.title')).toBe(sl['dost.autoAccept.title'])
+    // v1.314.x: prevedene skupine (val 1–25); disc.active je naslednja staff predpona.
+    expect(en['disc.active']).toBeUndefined()
+    expect(de['disc.active']).toBeUndefined()
+    expect(it['disc.active']).toBeUndefined()
+    expect(t('en', 'disc.active')).toBe(sl['disc.active'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -441,6 +443,8 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'emp.bootPinPlaceholder', 'emp.permsCount',
     // v1.314.23 val 24 (haccpPlan): skupna tN predloga; samostalnik se lokalizira prek noun.*
     'haccpPlan.stepsCount',
+    // v1.314.24 val 25 (dost): tN predloga ostane skupna; +386 je primer SI telefonske predpone.
+    'dost.itemsCount', 'dost.phonePlaceholder',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
@@ -559,9 +563,9 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–24) — naslednja skupina dost.* ostaja na SL fallbacku.
-    expect(t('de', 'dost.autoAccept.title')).toBe(sl['dost.autoAccept.title'])
-    expect(t('it', 'dost.autoAccept.title')).toBe(sl['dost.autoAccept.title'])
+    // v1.314.x: prevedene skupine (val 1–25) — naslednja skupina disc.* ostaja na SL fallbacku.
+    expect(t('de', 'disc.active')).toBe(sl['disc.active'])
+    expect(t('it', 'disc.active')).toBe(sl['disc.active'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -645,6 +649,68 @@ describe('i18n staff — val 24 haccpPlan.*', () => {
     expect(count('en')).toBe('2 steps')
     expect(count('de')).toBe('2 Schritte')
     expect(count('it')).toBe('2 passi')
+  })
+})
+
+describe('i18n staff — val 25 dost.*', () => {
+  test('vseh 53 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((k) => k.startsWith('dost.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(53)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('prevodi dostave se uporabljajo; tN predloga uporabi lokaliziran samostalnik', () => {
+    expect(t('en', 'dost.autoAccept.title')).toBe('Automatic order confirmation')
+    expect(t('de', 'dost.autoAccept.title')).toBe('Automatische Bestellbestätigung')
+    expect(t('it', 'dost.autoAccept.title')).toBe('Conferma automatica degli ordini')
+
+    for (const dict of [en, de, it]) {
+      expect(dict['dost.itemsCount']).toBe(sl['dost.itemsCount'])
+      expect(dict['dost.phonePlaceholder']).toBe('+386 …')
+    }
+    expect(hr['dost.itemsCount']).toBe(sl['dost.itemsCount'])
+    expect(hr['dost.phonePlaceholder']).toBe('+385 …')
+    const itemCount = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'dost.itemsCount', { n: 2, w: t(locale, nounKey('artikel', 2)) })
+    expect(itemCount('en')).toBe('2 items')
+    expect(itemCount('de')).toBe('2 Artikel')
+    expect(itemCount('it')).toBe('2 articoli')
+
+    expect(t('en', 'dost.assignDriverTitle', { n: 42 })).toBe('Assign driver — order #42')
+    expect(t('de', 'dost.assignDriverTitle', { n: 42 })).toBe('Fahrer zuweisen — Bestellung #42')
+    expect(t('it', 'dost.assignDriverTitle', { n: 42 })).toBe('Assegna autista — ordine #42')
+
+    const integrationNotice = (locale: 'en' | 'de' | 'it') =>
+      `${t(locale, 'dost.noIntegrationA')} glovo${t(locale, 'dost.or')} wolt ${t(locale, 'dost.noIntegrationB')}`
+    expect(integrationNotice('en')).toBe('The Glovo/Wolt integration is not registered. In Settings → Integrations, add a provider entry for glovo or wolt and set apiSecret (webhook signature). Endpoints:')
+    expect(integrationNotice('de')).toBe('Die Glovo/Wolt-Integration ist nicht registriert. Fügen Sie unter Einstellungen → Integrationen einen Eintrag für den Anbieter glovo oder wolt hinzu und konfigurieren Sie apiSecret (Webhook-Signatur). Endpunkte:')
+    expect(integrationNotice('it')).toBe("L'integrazione Glovo/Wolt non è registrata. In Impostazioni → Integrazioni, aggiungi una voce per il provider glovo o wolt e imposta apiSecret (firma webhook). Endpoint:")
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('dost.'))) {
+        const vars: Record<string, string> = {}
+        for (const name of [...dict[key].matchAll(/\{([^}]+)\}/g)].map((match) => match[1])) {
+          vars[name] = `<${name}>`
+        }
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
   })
 })
 
