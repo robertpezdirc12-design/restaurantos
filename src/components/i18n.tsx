@@ -7,7 +7,7 @@
  *   le re-render, stanje podatkov ostane — triage zahteva »brez izgube trenutnega dela«);
  * - persistenca: localStorage `restaurantos.locale` (preživi ponovno odprtje + prijavo),
  *   privzeto 'sl' (izvorni jezik aplikacije — §18);
- * - `LanguageToggle` — SL | HR preklopnik (deluje na prijavi in v glavi dashboarda).
+ * - `LanguageToggle` — preklopnik SL | HR | EN | DE | IT (prijava + glava dashboarda).
  *
  * Higiena: `useSyncExternalStore` — SSR/hidracija uporabita strežniški snapshot ('sl'),
  * po hidraciji se preklopi na shranjeno vrednost (brez setState-v-effect in brez
@@ -23,10 +23,11 @@ let initialized = false
 const listeners = new Set<() => void>()
 
 /**
- * Jezik, ki ga dashboard DEJANSKO izriše. EN (P1-5) je z osebja namenno izvzet
- * (preklopnik ima samo SL | HR), P3-21 (v1.191.0) tudi DE in IT (delna
- * gostovska slovarja), zato se locale 'en'/'de'/'it' prevede iz SL slovarja —
- * in dokument sme trditi samo tisto, kar je na zaslonu (WCAG 3.1.1).
+ * Oznaka za `html lang` na osebnih površinah. Slovarji EN/DE/IT so delni in se
+ * osebje prevaja postopno: zajeti ključi uporabljajo izbrani jezik, manjkajoči
+ * ključi pa varno padejo na SL. Dokler osebni slovar ni popoln, ne označimo
+ * celotnega (mešanega) dokumenta kot enega ciljnega jezika (WCAG 3.1.1).
+ * `I18nProvider.t` še vedno uporablja dejanski izbrani locale za vsak ključ.
  */
 export function staffUiLocale(l: Locale): Locale {
   return l === 'en' || l === 'de' || l === 'it' ? 'sl' : l
@@ -124,19 +125,17 @@ export function useI18n(): I18nContextValue {
 }
 
 /**
- * Jezikovni preklopnik — VSI jeziki slovarja (SL HR EN DE IT), deluje na prijavi
- * in v glavi. Jezik je po NAPRAVI (skupni LOCALE_STORAGE_KEY — vsaka tablica
- * svoj, POSitive-slog): ena naprava = en jezik, brez reloada.
+ * Jezikovni preklopnik — vseh pet jezikov (SL/HR/EN/DE/IT), na prijavi in v
+ * glavi dashboarda. Locale se shrani po napravi; sprememba takoj rerenderira
+ * UI brez reloada.
  *
- * EN/DE/IT (P1-5 / P3-21) so namerno DELNI slovarji: pokrivajo gostovske
- * površine (QR meni, kiosk, plačila, rezervacije), osebne površine dashboarda
- * pa padejo na SL prek t() fallbacka — zato je pri 'en' še vedno poudarjen 'sl'
- * kot dejanska vsebina osebja; klik na EN/DE/IT preklopi GOSTUJOČE površine
- * te naprave.
+ * EN/DE/IT imajo polno pokritost gostujočih površin, osebje pa je vključeno v
+ * postopnih prevajalskih valovih (glej docs §8/worklog). `t()` za prevedene
+ * ključe uporabi izbrani locale; neprevedeni staff ključi varno padejo na SL.
  */
 export function LanguageToggle({ className }: { className?: string }) {
   const { locale, setLocale, t } = useI18n()
-  const pressed = (l: Locale): boolean => locale === l || (l === 'sl' && locale === 'en')
+  const pressed = (l: Locale): boolean => locale === l
   return (
     <div
       className={`os-language-toggle inline-flex items-center rounded-lg border border-stone-200 bg-white p-0.5 text-xs font-semibold ${className || ''}`}

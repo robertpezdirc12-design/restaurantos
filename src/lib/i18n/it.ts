@@ -11,9 +11,10 @@
  * Register: neformalna oblika (tu) — naraven ton italijanskih gostovskih
  * aplikacij, skladen s sproščenim tonom SL/HR (»Tvoja košarica«).
  *
- * Izven obsega (NAMERNO): dashboard/osebje ostaja SL/HR — staffUiLocale()
- * (src/components/i18n.tsx) preslika 'it' → 'sl', enako kot 'en'. Fiskalizacija
- * NI prevodna funkcija (fiskalni nizi ostanejo SI/HR — gl. index.ts).
+ * Osebni zasloni so dodani postopno v prevajalskih valovih (glej
+ * docs/RESTAURANTOS-AUDIT.md §8 in worklog); še neprevedeni ključi varno padejo
+ * nazaj na SL. staffUiLocale() ohranja `html lang` = `sl`, dokler osebni slovar
+ * ni v celoti preveden. Fiskalizacija ni prevodna funkcija (gl. index.ts).
  *
  * Vzdrževanje: pokritost uveljavljata tests/i18n-guest.test.ts (itGuestGaps) —
  * vsak nov gostovski ključ v SL/HR ZAHTEVAN tudi tukaj.
@@ -2467,4 +2468,66 @@ export const it: Record<string, string> = {
   'mig.stroskiKategorije.desc': "Spese: colonna categoria in AccountsPayable (categorizzazione delle spese)",
   'mig.title': "Schema delle migrazioni (DDL)",
   'mig.webPortal.desc': "Portale per gli ordini online — tabella WebOrderPortal (link /s/<token>, ritiro/consegna, costi, tracciamento HMAC) (#8)",
+
+  // ‖ Staff površine v1.314.21 (val 22) — etikete/rok uporabe (lbl.* IT) ‖
+  'lbl.area': "Area",
+  'lbl.button': "Etichetta",
+  'lbl.createAndPrint': "Crea e stampa",
+  'lbl.creating': "Creazione in corso…",
+  'lbl.lot': "Lotto",
+  'lbl.manualExpiry': "Data di scadenza manuale (solo data)",
+  'lbl.manualExpiryHint': "Solo se l'articolo non ha una regola di conservazione approvata — sull'etichetta comparirà «VERIFICA NECESSARIA».",
+  'lbl.needsReviewBanner': "Etichetta creata senza una regola di conservazione approvata — è necessaria una verifica.",
+  'lbl.note': "Nota",
+  'lbl.noteHint': "Testo libero per l'etichetta (massimo 200 caratteri).",
+  'lbl.print.allergens': "Allergeni",
+  'lbl.print.area': "Area",
+  'lbl.print.by': "Preparato da",
+  'lbl.print.expiry': "Da consumare entro",
+  'lbl.print.item': "Articolo",
+  'lbl.print.lot': "Lotto",
+  'lbl.print.needsReview': "VERIFICA NECESSARIA — DATA DI SCADENZA NON CONFERMATA",
+  'lbl.print.prepared': "Preparato",
+  'lbl.print.qty': "Quantità",
+  'lbl.print.scanNote': "Scansiona il codice QR per verificare lo stato del lotto",
+  'lbl.print.title': "ETICHETTA",
+  'lbl.printFailed': "Stampa non riuscita.",
+  'lbl.printed': "Etichetta stampata.",
+  'lbl.printedSimulated': "Etichetta stampata (simulazione — nessun dispositivo collegato).",
+  'lbl.qty': "Quantità",
+  'lbl.recent': "Etichette recenti",
+  'lbl.reprint': "Ristampa",
+  'lbl.ruleHint': "La durata di conservazione si calcola in base alla regola approvata (Impostazioni → Regole per le etichette). Senza una regola e una data manuale, sull'etichetta comparirà «VERIFICA NECESSARIA».",
+  'lbl.rules.confirmedBy': "Confermato da",
+  'lbl.rules.delete': "Elimina regola",
+  'lbl.rules.deleteConfirm': "Vuoi eliminare la regola di conservazione approvata?",
+  'lbl.rules.deleted': "Regola di conservazione eliminata.",
+  'lbl.rules.desc': "Durate di conservazione approvate per ciascun articolo preparato — senza una regola approvata, sull'etichetta comparirà «VERIFICA NECESSARIA».",
+  'lbl.rules.hours': "Durata di conservazione (h)",
+  'lbl.rules.hoursHint': "Numero intero da 0 a 8760; 0 significa esplicitamente «nessuna scadenza impostata».",
+  'lbl.rules.hoursRange': "Le ore di conservazione devono essere un numero intero compreso tra 0 e 8760.",
+  'lbl.rules.itemRequired': "Seleziona un articolo.",
+  'lbl.rules.noRules': "Nessuna regola approvata — seleziona un articolo e conferma la durata di conservazione.",
+  'lbl.rules.note': "Nota",
+  'lbl.rules.save': "Salva regola",
+  'lbl.rules.saved': "Regola di conservazione salvata.",
+  'lbl.rules.search': "Cerca articoli …",
+  'lbl.rules.title': "Regole per le etichette",
+  'lbl.scan.alert': "In scadenza",
+  'lbl.scan.exhausted': "Esaurita",
+  'lbl.scan.expired': "Scaduta",
+  'lbl.scan.ok': "Valida",
+  'lbl.scan.quarantined': "In quarantena",
+  'lbl.scan.recalled': "Ritirata",
+  'lbl.scan.review': "Da verificare",
+  'lbl.scan.void': "Annullata",
+  'lbl.subtitle': "Dettagli del record (sola lettura)",
+  'lbl.title': "Etichetta",
+  'lbl.void': "Annulla",
+  'lbl.voidConfirm': "Annullare questa etichetta?",
+  'lbl.voidConfirmAction': "Annulla etichetta",
+  'lbl.voidConfirmBody': "Un'etichetta annullata non può essere ristampata — se è errata, creane una nuova.",
+  'lbl.voidReason': "Motivo dell'annullamento",
+  'lbl.voidReasonHint': "È obbligatoria una motivazione (almeno 3 caratteri) — verrà registrata nella traccia di audit.",
+  'lbl.voided': "Etichetta annullata.",
 }

@@ -1,18 +1,16 @@
 /**
- * Dvojezičnost SL/HR (issue #1 triage) + DELNI EN za goste (P1-5) — CENTRALNI i18n SISTEM.
+ * Lokalizacija SL/HR ter gostujoče EN/DE/IT in postopno staff prevajanje —
+ * centralni i18n sistem.
  *
- * Zasnova (po triage odločitvi):
+ * Zasnova:
  *  - centralno prek `t()` — brez hardcodiranih besedil v kritičnih tokovih;
- *  - SL = izvorni jezik (vrednosti = prvotna besedila, §18); HR = polni paritetni slovar;
- *  - preklop iz aplikacije brez reload-a (React context — src/components/i18n.tsx);
- *  - persistenca: localStorage (preživi ponovno odprtje + prijavo), privzeto 'sl';
+ *  - SL = izvorni jezik (§18), HR = polni paritetni slovar;
+ *  - gostujoče površine so polno prevedene v EN/DE/IT; staff moduli se prevajajo
+ *    postopno po valovih, manjkajoči ključi pa varno padejo na SL;
+ *  - preklop brez reloada (React context — src/components/i18n.tsx);
+ *  - jezik se shrani v localStorage, privzeto 'sl';
  *  - fiskalizacija NI prevodna funkcija: SI (FURS) in HR (Fiskalizacija 2.0) tokova
  *    se ločita po državi lokacije — glej src/lib/fiscal/.
- *
- * Ta inkrement (postopno, po triage): infrastruktura + POS/kritični tokovi
- * (prijava, glava, zavihki, mize, naročila, KDS, plačilo, natisnjen račun).
- * Preostali moduli sledijo v naslednjem inkrementu — nekritična besedila ostanejo
- * SL (izvorno) dokler niso prenesena v slovar.
  */
 
 import { sl } from './sl'
@@ -33,26 +31,24 @@ export const LOCALE_STORAGE_KEY = 'restaurantos.locale'
 const DICTS: Record<Locale, Record<string, string>> = { sl, hr, en, de, it }
 
 /**
- * EN je NAMERNO DELNI slovar (P1-5): pokriva SAMO gostujoče površine
- * ('guest.*' + 'pay.*' + 'resv.public.' + 'lbl.public.' — QR meni, kiosk,
- * display, javna plačilna/rezervacijska povezava in status etikete /label).
- * Dashboard/osebje ostaja SL/HR; manjkajoč ključ v EN → t() vrne SL vrednost
- * (fallback en → sl, isti varovalni vzorec kot manjkajoč HR ključ).
- * Pokritost teh dveh predpon uveljavlja tests/i18n-guest.test.ts.
+ * EN/DE/IT so namerno delni slovarji: gostujoče površine so pokrite v celoti;
+ * osebni/staff moduli se prevajajo postopno po valovih (obseg in napredek sta
+ * zabeležena v docs/RESTAURANTOS-AUDIT.md §8 in worklogu). Neznan/nepreveden ključ
+ * varno pade na SL, nikoli na prazen niz ali del surovega ključa.
  *
- * P3-21 (v1.191.0): enako delna sta tudi DE ('de.ts') in IT ('it.ts') —
- * isti predponski seznam, isti varovalni vzorec, isti testni pokrov.
- * Ime konstante ostane EN_GUEST_PREFIXES (javni API, uvažajo testi) —
- * semantično je to seznam predpon gostovskih površin za VSE delne jezike.
+ * EN_GUEST_PREFIXES ostaja javno ime/API (uvažajo ga testi) za predpone, katerih
+ * 100-odstotno pokritost v EN/DE/IT uveljavlja tests/i18n-guest.test.ts. Staff
+ * valovi imajo dodatne parity, shared-value in fallback preglede.
  */
 export const EN_GUEST_PREFIXES = ['guest.', 'pay.', 'resv.public.', 'lbl.public.', 'web.store.'] as const
 
 /**
  * 'sl-SI' | 'sl' | 'hr-HR' | 'hr' | 'en' | 'en-US' | 'de' | 'de-DE' | 'de-AT'
  * | 'it' | 'it-IT' | nepoznano → normaliziran Locale (fallback sl).
- * EN je gostovski jezik (P1-5); DE/IT sta gostovska jezika (P3-21, v1.191.0):
- * nemški/italijanski brskalnik → javne strani se takoj izrišejo v DE/IT;
- * dashboard t() samodejno pade na SL vsebino (staffUiLocale).
+ * EN/DE/IT se samodejno izberejo iz brskalniške nastavitve; na vsaki površini
+ * `t()` uporabi izbrani slovar, manjkajoče ključe pa varno prebere iz SL.
+ * `staffUiLocale` za `html lang` ohrani oznako SL, dokler osebni prevodi niso
+ * popolni (tako ne trdimo, da je še vedno mešana stran v celoti v enem jeziku).
  */
 export function normalizeLocale(value: unknown): Locale {
   if (typeof value !== 'string') return DEFAULT_LOCALE
@@ -105,7 +101,7 @@ export function applyDocumentLang(
   return tag
 }
 
-/** Prevod ključa. Manjkajoč ključ (hr/en) → SL fallback → še vedno manjka → vrne ključ (vidljivost, test ga zazna). EN je delne — dashboard ključi se v EN izrišejo iz SL slovarja. */
+/** Prevod ključa: izbrani slovar → SL fallback → ključ, če manjka tudi v SL. EN/DE/IT so delni; staff pokritost se širi po valovih. */
 export function t(locale: Locale, key: string, vars?: Record<string, string | number>): string {
   const dict = DICTS[locale] ?? DICTS[DEFAULT_LOCALE]
   let out = dict[key]
@@ -119,7 +115,7 @@ export function t(locale: Locale, key: string, vars?: Record<string, string | nu
   return out
 }
 
-/** Pariteta slovarjev SL↔HR (za teste in diagnostiko): ključi, ki manjkajo v enem od obeh. EN je namerno delne — gl. enGuestGaps(). */
+/** Pariteta slovarjev SL↔HR (za teste in diagnostiko): ključi, ki manjkajo v enem od obeh. EN/DE/IT so delni — gl. enGuestGaps(), deGuestGaps() in itGuestGaps(). */
 export function dictionaryGaps(): { missingInHr: string[]; missingInSl: string[] } {
   const missingInHr: string[] = []
   const missingInSl: string[] = []

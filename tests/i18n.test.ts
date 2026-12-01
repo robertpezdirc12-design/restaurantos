@@ -63,6 +63,12 @@ describe('i18n — t() in normalizacija', () => {
     expect(LOCALES).toEqual(['sl', 'hr', 'en', 'de', 'it'])
   })
 
+  test('dashboard language toggle marks only the selected locale as pressed', () => {
+    const src = readFileSync(join(process.cwd(), 'src/components/i18n.tsx'), 'utf8')
+    expect(src).toContain('const pressed = (l: Locale): boolean => locale === l')
+    expect(src).not.toContain("(l === 'sl' && locale === 'en')")
+  })
+
   test('t(sl) vrne natanko prvotna besedila (§18)', () => {
     expect(t('sl', 'tabs.mize')).toBe('Mize')
     expect(t('sl', 'status.FREE')).toBe('Prosta')
@@ -90,21 +96,21 @@ describe('i18n — t() in normalizacija', () => {
     expect(t('en', 'nep obstojeci.kljuc')).toBe('nep obstojeci.kljuc')
   })
 
-  test('EN je DELNI slovar: prevedene staff skupine + SL fallback za ostalo (nikoli mešano)', () => {
+  test('EN/DE/IT so DELNI slovarji: prevedene staff skupine + SL fallback za ostalo', () => {
     // v1.314.0 (strategija »postopno prevesti«): prijava + navigacija + dashboard
     // KPI + gumbi so prevedeni v EN/DE/IT (klik jezika = vidna sprememba tudi na
-    // staff straneh). Preostali staff ključi (~4200) še vedno padajo na izvorno
-    // SL besedilo — delna pokritost je varna, nikoli mešana znotraj enega ključa.
+    // staff straneh). Po 22 valovih še 1962 ključev manjka do polne paritete in
+    // zato padejo na SL — delna pokritost je varna, nikoli mešana znotraj ključa.
     expect(t('en', 'common.save')).toBe('Save')
     expect(t('en', 'login.title')).toBe('Sign in')
     expect(t('en', 'tabs.mize')).toBe('Tables')
     expect(t('en', 'dash.h1')).toBe('Dashboard — RestaurantOS')
     expect(t('de', 'login.title')).toBe('Anmelden')
     expect(t('it', 'login.title')).toBe('Accedi')
-    // ključ izven prevedenih skupin (val 1–21: login/tabs/common/dash/nav +
-    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv + tc + hh + ei + mig) še vedno pade na SL
-    expect(t('en', 'lbl.title')).toBe(t('sl', 'lbl.title'))
-    expect(t('de', 'lbl.title')).toBe(t('sl', 'lbl.title'))
+    // ključ izven prevedenih skupin (val 1–22: login/tabs/common/dash/nav +
+    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv + tc + hh + ei + mig + lbl) še vedno pade na SL
+    expect(t('en', 'emp.bootstrapActive')).toBe(t('sl', 'emp.bootstrapActive'))
+    expect(t('de', 'emp.bootstrapActive')).toBe(t('sl', 'emp.bootstrapActive'))
     // gostovski ključ je v EN resnično preveden
     expect(t('en', 'pay.title')).toBe('Bill payment')
     expect(t('en', 'guest.menu.selfOrder')).toBe('Self-service ordering')

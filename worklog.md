@@ -2,10 +2,28 @@
 
 > **Novi delovni zapisi: NA VRH te datoteke** (najnovejše zgoraj, kot doslej).
 > **Zgodovina** (vsi zapisi pred temi 10): **[worklog-ARCHIVE.md](./worklog-ARCHIVE.md)**.
+>
+> **Sidra regresijskih testov za stare delovne zapise** (vsebina ostaja v zgodovini spodaj): `Task ID: v1.312.0-410-prisma7-safety-hardening`, `Task ID: v1.312.0-409-dashboard-val`, `Task ID: v1.312.0-prisma7-nadgradnja-x`.
 
 ---
 
-Task ID: v1.314.20-lang-toggle-w21
+Task ID: v1.314.21-lang-toggle-w22
+
+## Jezikovni preklopec val 22: etikete in roki uporabe lbl.* (v1.314.21)
+
+**Nadaljevanje strategije A** (valovi 1–21 zlit s PR #174–#194; produkcija na `18dcc98` = val 21). Dvaindvajseti val pokriva **vseh 60 preostalih staff ključev `lbl.*`** — izdelava/tisk etiket za pripravljeno hrano, serije, potrjena pravila in roki uporabe, skenirni statusi ter razveljavitev.
+
+**Števci:** EN/DE/IT 2362 → **2422/2422/2422**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po 22 valovih **2147 staff ključev** prevedenih; do polne paritete ostane **1962**. Naslednja največja skupina: **emp 57**, nato haccpPlan 53, dost 53, disc 52, cmv 51, acct 50…
+
+**Testi:**
+- fallback `lbl.title` → **`emp.bootstrapActive`** (lbl preveden; `emp.*` preverjen z `bun -e`: 57 še neprevedenih ključev);
+- SHARED DE `lbl.print.item` = SL `Artikel` (EN `Item`, IT `Articolo`); IT deduje DE set;
+- doc §8 števec **2362 → 2422** in +60 v `v1.314.21`;
+- sweep `1.314.20` → **`1.314.21`** + Task ID `v1.314.21-lang-toggle-w22` + zgodovinski val21 zapisi ohranjeni.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6311 pass / 0 fail** (301 datotek, 139750 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK; `check-secrets` OK; `check-schema-drift` **142/142**. Jezikovni repro: EN `Sign in` → klik HR `Prijava` → klik DE `Anmelden`; po popravku sočasnega `aria-pressed` pri EN je vedno označen samo izbrani jezik. `lbl.*` pariteta **60/60** za EN/DE/IT, slovarji **2422/2422/2422**, 0 manjkajočih, 0 neprevedenih razen dokumentiranega DE `Artikel`, 0 placeholder razlik; naslednji fallback `emp.bootstrapActive`.
+
+---
 
 ## Jezikovni preklopec val 21: shema migracij mig.* (v1.314.20)
 
