@@ -6,7 +6,9 @@ import { num, nid, jstr } from '@/lib/map'
 import { publishEvent } from '@/lib/events'
 import { restoreAuto86ForInventory } from '@/lib/auto-86'
 import { writeAudit } from '@/lib/audit-chain'
+import { allocateBatchesTx, writeBatchAllocations } from '@/lib/batch-allocate'
 import { parseInventoryField, sanitizeUnit, roundCost2 } from '@/lib/inventory-validate'
+import { applyInventoryAdjustment } from '@/lib/inventory-adjustment-cas'
 import { normalizeEan, validateEanFormat } from '@/lib/ean'
 
 /**
@@ -203,9 +205,9 @@ export async function POST(req: NextRequest) {
  *
  * Issue #58 (P1): ISTA validacija kot POST (parseInventoryField) — neveljavni
  * vhodi (NaN/Infinity/neštevilski) → 400 namesto tihe 0/ignoriranja; negativni
- * setQty/minQty/cost → 400; |delta| prevelika → 400. previousQty se prebere
- * FRESH znotraj transakcije (issue #52 duh — sledi dejanskemu stanju, ne
- * zastarelemu branju izven nje).
+ * setQty/minQty/cost → 400; |delta| prevelika → 400. Stock CAS veže ledger na
+ * točno spremenjeno količino/strošek/lokacijo; shrink FEFO zmanjša uporabne lot-e
+ * in zapiše alokacije, ročni prejem brez GRN pa je izrecno označen kot brez-serijski.
  */
 export async function PATCH(req: NextRequest) {
   const user = await requirePermission(req, 'inventory.manage')
@@ -241,66 +243,72 @@ export async function PATCH(req: NextRequest) {
   }
   if (delta === null && setQty === null && minQty === null && cost === null && ean === undefined) return ok({ error: 'Ni podatkov za posodobitev.' }, 400)
 
-  // R4 popravek (P0 audit): transakcija + atomarne spremembe količine (increment/decrement
-  // s pogojem) — brez lost update; StockTransaction + AuditLog v ISTI transakciji,
-  // da evidence gibanja ne odstopa od dejanskega stanja (prej: trije ločeni klici).
-  // #58: previousQty se prebere FRESH znotraj transakcije (ne zastareli item.quantity
-  // izven nje) — ledger snapshot ≡ dejansko DB stanje ob spremembi.
+  // CAS in isti transakciji: relativne prilagoditve se ponovijo proti svežemu
+  // stanju, absolutni setQty ostane last-writer-wins, vendar ledger vedno veže
+  // previousQty/newQty na točno tisto različico artikla, ki jo je zapis spremenil.
   const result = await db.$transaction(async (tx) => {
-    const cur = await tx.inventoryItem.findUnique({ where: { id }, select: { quantity: true } })
-    const prevQty = Math.max(0, num(cur?.quantity))
-    let newQty = prevQty
-    let variance = 0
-    if (delta !== null && delta > 0) {
-      await tx.inventoryItem.updateMany({ where: { id }, data: { quantity: { increment: delta }, lastRestocked: new Date() } })
-      const after = await tx.inventoryItem.findUnique({ where: { id }, select: { quantity: true } })
-      newQty = num(after?.quantity)
-      variance = Math.round((newQty - prevQty) * 1000) / 1000
-    } else if (delta !== null && delta < 0) {
-      const dec = -delta
-      const res = await tx.inventoryItem.updateMany({ where: { id, quantity: { gte: dec } }, data: { quantity: { decrement: dec } } })
-      if (res.count === 0) {
-        // talna omejitev na 0 (enako kot prejšnji max(0, qty + delta))
-        const cur = await tx.inventoryItem.findUnique({ where: { id }, select: { quantity: true } })
-        const avail = Math.max(0, num(cur?.quantity))
-        if (avail > 0) await tx.inventoryItem.updateMany({ where: { id, quantity: { gte: avail } }, data: { quantity: { decrement: avail } } })
+    const adjustment = await applyInventoryAdjustment(tx, {
+      inventoryItemId: id,
+      expectedLocationId: item.locationId,
+      delta,
+      setQuantity: setQty,
+      minQuantity: minQty,
+      costPerUnit: cost,
+      ean,
+    })
+    if (adjustment.kind !== 'applied') return adjustment
+
+    // Ročni shrink zmanjša tudi usable lot-e FEFO; presežek/popravki brez
+    // dobaviteljevega GRN ostanejo eksplicitno brez serijske sledljivosti.
+    const noteParts: string[] = []
+    let allocations: Awaited<ReturnType<typeof allocateBatchesTx>>['allocations'] = []
+    if (adjustment.variance < 0) {
+      const batchResult = await allocateBatchesTx(tx, id, -adjustment.variance, { locationId: item.locationId })
+      allocations = batchResult.allocations
+      if (allocations.length > 0) {
+        noteParts.push(`Serije: ${Math.round(allocations.reduce((sum, allocation) => sum + allocation.alloc, 0) * 1000) / 1000} ${item.unit} FEFO`)
       }
-      const after = await tx.inventoryItem.findUnique({ where: { id }, select: { quantity: true } })
-      newQty = num(after?.quantity)
-      variance = Math.round((newQty - prevQty) * 1000) / 1000
-    } else if (setQty !== null) {
-      // inventurni popravek (absolutna vrednost) — namenoma last-writer-wins
-      newQty = Math.max(0, setQty)
-      await tx.inventoryItem.updateMany({ where: { id }, data: { quantity: newQty } })
-      variance = Math.round((newQty - prevQty) * 1000) / 1000
+      if (batchResult.untracked > 0) noteParts.push(`Brez serije: ${batchResult.untracked} ${item.unit} (ročni popravek)`)
+    } else if (adjustment.variance > 0) {
+      noteParts.push(`Brez serije: ${adjustment.variance} ${item.unit} (ročni prejem brez GRN)`)
     }
-    if (minQty !== null) await tx.inventoryItem.updateMany({ where: { id }, data: { minQuantity: minQty } })
-    if (cost !== null) await tx.inventoryItem.updateMany({ where: { id }, data: { costPerUnit: cost } })
-    if (ean !== undefined) await tx.inventoryItem.updateMany({ where: { id }, data: { ean } })
 
     // Evidence gibanja zaloge (razvidnost za računovodski izvoz): prejem/odpis/popravek
-    if (variance !== 0) {
-      const unitCost = cost !== null ? cost : num(item.costPerUnit)
+    if (adjustment.variance !== 0) {
+      const stockTxId = nid()
       await tx.stockTransaction.create({
         data: {
-          id: nid(),
+          id: stockTxId,
           inventoryItemId: id,
-          type: variance > 0 ? 'RECEIVE' : 'ADJUST',
-          quantity: variance,
-          previousQty: prevQty,
-          newQty,
-          costPerUnit: unitCost,
-          totalCost: Math.round(Math.abs(variance) * unitCost * 100) / 100,
-          reason: variance > 0 ? 'Prejem blaga (ročni vnos)' : 'Popravek/odpis zaloge (ročni vnos)',
+          type: adjustment.variance > 0 ? 'RECEIVE' : 'ADJUST',
+          quantity: adjustment.variance,
+          previousQty: adjustment.previousQty,
+          newQty: adjustment.newQty,
+          costPerUnit: adjustment.costPerUnit,
+          totalCost: Math.round(Math.abs(adjustment.variance) * adjustment.costPerUnit * 100) / 100,
+          reason: adjustment.variance > 0 ? 'Prejem blaga (ročni vnos)' : 'Popravek/odpis zaloge (ročni vnos)',
+          note: noteParts.join(' · '),
           employeeId: user.sub,
           employeeName: user.name,
         },
       })
+      await writeBatchAllocations(tx, stockTxId, id, allocations)
     }
 
-    await writeAudit(tx, { userId: user.sub, action: 'INVENTORY_ADJUST', entityType: 'InventoryItem', entityId: id, details: jstr({ name: item.name, previousQty: prevQty, newQty, delta, setQty, minQuantity: minQty, costPerUnit: cost, ean: ean ?? undefined }) })
-    return { newQty, variance, name: item.name }
+    await writeAudit(tx, {
+      userId: user.sub,
+      action: 'INVENTORY_ADJUST',
+      entityType: 'InventoryItem',
+      entityId: id,
+      details: jstr({ name: item.name, previousQty: adjustment.previousQty, newQty: adjustment.newQty, delta, setQty, minQuantity: minQty, costPerUnit: cost, ean: ean ?? undefined }),
+      locationId: item.locationId || undefined,
+    })
+    return { ...adjustment, name: item.name }
   })
+  if (result.kind === 'missing') return ok({ error: 'Artikel ne obstaja več.' }, 404)
+  if (result.kind !== 'applied') {
+    return fail('Zaloga ali lokacija se je med prilagoditvijo spremenila — osveži in poskusi znova.', 409)
+  }
 
   // Issue #11 §3 — dogodek spremembe zaloge (variance != 0 pomeni dejanski premik)
   if (result.variance !== 0) {

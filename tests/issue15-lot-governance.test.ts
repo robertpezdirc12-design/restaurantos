@@ -38,7 +38,7 @@ import { NextRequest } from 'next/server'
 import { db } from '../src/lib/db'
 import { sweepTestFixtures } from './helpers/fixture-sweep'
 import { createToken, employeePinFields } from '../src/lib/auth'
-import { nid, num } from '../src/lib/map'
+import { nid, num, jparse, jstr } from '../src/lib/map'
 import type { Prisma } from '@prisma/client'
 import {
   batchBucket,
@@ -48,7 +48,8 @@ import {
   __setLotGovernanceCacheForTests,
   __resetLotGovernanceCacheForTests,
 } from '../src/lib/lot-governance'
-import { shouldSendLotAlert, lotAlertBody } from '../src/lib/lot-alert'
+import { shouldSendLotAlert, lotAlertBody, lotAlertLocationId } from '../src/lib/lot-alert'
+import { maybeNotifyLowStock, LOW_STOCK_STATE_MARKER } from '../src/lib/low-stock'
 import { deductStockForOrderTx } from '../src/lib/inventory'
 import { GET as batchesGET, PATCH as batchesPATCH } from '../src/app/api/inventory/batches/route'
 import { POST as holdPOST } from '../src/app/api/inventory/batches/[id]/hold/route'
@@ -98,6 +99,27 @@ async function body(r: Response): Promise<Record<string, unknown>> {
   return (await r.json()) as Record<string, unknown>
 }
 
+/** Inject a competing write after the route's read but before its CAS transaction. */
+async function withBatchChangeAfterRead<T>(id: string, change: () => Promise<void>, run: () => Promise<T>): Promise<T> {
+  const delegate = db.inventoryBatch as unknown as { findUnique: (args: unknown) => Promise<unknown> }
+  const originalFindUnique = delegate.findUnique.bind(db.inventoryBatch)
+  let injected = false
+  try {
+    delegate.findUnique = async (args: unknown) => {
+      const row = await originalFindUnique(args)
+      const whereId = (args as { where?: { id?: string } } | null)?.where?.id
+      if (!injected && whereId === id && row) {
+        injected = true
+        await change()
+      }
+      return row
+    }
+    return await run()
+  } finally {
+    delegate.findUnique = originalFindUnique
+  }
+}
+
 async function seedEmployee(name: string, role: string, loc: string | null, seq: number): Promise<string> {
   const id = `${P}${name}-${RUN}`
   const pin = `${PIN_BASE}${seq}`
@@ -116,8 +138,27 @@ function params(id: string): { params: Promise<{ id: string }> } {
   return { params: Promise.resolve({ id }) }
 }
 
+async function clearLowStockStateForTest(itemIds: string[]): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await db.integration.findFirst({
+      where: { name: LOW_STOCK_STATE_MARKER, type: 'other' },
+      select: { id: true, config: true },
+    })
+    if (!row) return
+    const parsed = jparse<Record<string, string>>(row.config, {})
+    const state = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed } : {}
+    for (const id of itemIds) delete state[id]
+    const updated = await db.integration.updateMany({
+      where: { id: row.id, name: LOW_STOCK_STATE_MARKER, type: 'other', config: row.config } as never,
+      data: { config: jstr(state) },
+    })
+    if (updated.count === 1) return
+  }
+}
+
 interface MkBatchOpts {
   qty: number
+  locationId?: string | null
   expiryInDays?: number | null
   alertInDays?: number | null
   removalInDays?: number | null
@@ -133,7 +174,7 @@ async function mkBatch(opts: MkBatchOpts) {
     data: {
       id,
       inventoryItemId: invItem,
-      locationId: locA,
+      locationId: opts.locationId === undefined ? locA : opts.locationId,
       lotNumber: opts.lot || `${P}lot-${id.slice(0, 8)}`,
       receivedAt: new Date(TS - (opts.receivedOffsetMin ?? 60) * 60_000),
       expiryDate: opts.expiryInDays === null || opts.expiryInDays === undefined ? null : new Date(TS + opts.expiryInDays * 86_400_000),
@@ -186,18 +227,35 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  const testItems = await db.inventoryItem.findMany({ where: { name: { startsWith: P } }, select: { id: true } })
+  const itemIds = testItems.map((item) => item.id)
+  const testBatches = await db.inventoryBatch.findMany({
+    where: {
+      OR: [
+        ...(createdBatches.length > 0 ? [{ id: { in: createdBatches } }] : []),
+        { lotNumber: { startsWith: P } },
+        ...(itemIds.length > 0 ? [{ inventoryItemId: { in: itemIds } }] : []),
+      ],
+    },
+    select: { id: true },
+  })
+  const batchIds = testBatches.map((batch) => batch.id)
+
+  // Remove transaction children before orders/items; deleting transactions cascades their batch allocations.
+  const transactionFilters = [
+    ...(itemIds.length > 0 ? [{ inventoryItemId: { in: itemIds } }] : []),
+    ...(createdOrders.length > 0 ? [{ orderId: { in: createdOrders } }] : []),
+  ]
+  if (transactionFilters.length > 0) {
+    await db.stockTransaction.deleteMany({ where: { OR: transactionFilters } }).catch(() => null)
+  }
+  if (batchIds.length > 0) {
+    await db.stockBatchAllocation.deleteMany({ where: { batchId: { in: batchIds } } }).catch(() => null)
+    await db.inventoryBatch.deleteMany({ where: { id: { in: batchIds } } }).catch(() => null)
+  }
   for (const oid of createdOrders) {
     await db.orderItem.deleteMany({ where: { orderId: oid } }).catch(() => null)
     await db.order.deleteMany({ where: { id: oid } }).catch(() => null)
-  }
-  // alokacije čez i15 serije (FK na StockTransaction — zbriši prek TX)
-  for (const bid of createdBatches) {
-    const allocs = await db.stockBatchAllocation.findMany({ where: { batchId: bid }, select: { stockTransactionId: true } })
-    const txIds = [...new Set(allocs.map((a) => a.stockTransactionId))]
-    if (txIds.length > 0) {
-      await db.stockTransaction.deleteMany({ where: { id: { in: txIds } } }).catch(() => null)
-    }
-    await db.stockBatchAllocation.deleteMany({ where: { batchId: bid } }).catch(() => null)
   }
   await sweepTestFixtures(db, [P])
 })
@@ -379,6 +437,26 @@ describe('C. hold / recall / release rute', () => {
     expect(ev).toBeTruthy()
   })
 
+  it('hold ne spremeni izčrpane serije v karanteno; sprostitev prazne karantene vrne EXHAUSTED', async () => {
+    const exhausted = await mkBatch({ qty: 0, status: 'EXHAUSTED' })
+    const held = await holdPOST(req('POST', `/api/inventory/batches/${exhausted.id}/hold`, tokA, { reason: 'Pregled izčrpane serije brez preostanka' }), params(exhausted.id))
+    expect(held.status).toBe(200)
+    expect((await body(held)).status).toBe('EXHAUSTED')
+    const heldRow = await db.inventoryBatch.findUnique({ where: { id: exhausted.id } })
+    expect(heldRow?.status).toBe('EXHAUSTED')
+    expect(heldRow?.holdAt).toBeTruthy() // evidenca blokade se vseeno ohrani
+
+    const emptyQuarantine = await mkBatch({ qty: 0, status: 'QUARANTINE' })
+    const reHeld = await holdPOST(req('POST', `/api/inventory/batches/${emptyQuarantine.id}/hold`, tokA, { reason: 'Ponovni pregled prazne karantenske serije' }), params(emptyQuarantine.id))
+    expect(reHeld.status).toBe(200)
+    expect((await body(reHeld)).status).toBe('QUARANTINE')
+    const released = await releasePOST(req('POST', `/api/inventory/batches/${emptyQuarantine.id}/release`, tokA, { note: 'Pregled zaključen, lot je prazen' }), params(emptyQuarantine.id))
+    expect(released.status).toBe(200)
+    expect((await body(released)).status).toBe('EXHAUSTED')
+    const releasedRow = await db.inventoryBatch.findUnique({ where: { id: emptyQuarantine.id } })
+    expect(releasedRow?.status).toBe('EXHAUSTED')
+  })
+
   it('hold: kratek razlog → 400; neavtoriziran (waiter) → 403', async () => {
     const b = await mkBatch({ qty: 2, expiryInDays: 40 })
     const r1 = await holdPOST(req('POST', `/api/inventory/batches/${b.id}/hold`, tokA, { reason: 'kratko' }), params(b.id))
@@ -394,6 +472,113 @@ describe('C. hold / recall / release rute', () => {
     const rc = await mkBatch({ qty: 2, expiryInDays: 40, status: 'RECALLED' })
     const r2 = await holdPOST(req('POST', `/api/inventory/batches/${rc.id}/hold`, tokA, { reason: 'Karantena po odpoklicu ni mogoča' }), params(rc.id))
     expect(r2.status).toBe(409)
+  })
+
+  it('legacy lot brez locationId podeduje lokacijo artikla za vse governance poti', async () => {
+    const b = await mkBatch({ qty: 2, locationId: null })
+    const hold = await holdPOST(req('POST', `/api/inventory/batches/${b.id}/hold`, tokB, { reason: 'Tuji upravljalec poskuša legacy blokado' }), params(b.id))
+    const recall = await recallPOST(req('POST', `/api/inventory/batches/${b.id}/recall`, tokB, { reason: 'Tuji upravljalec odpoklica legacy lot', supplierNotified: true }), params(b.id))
+    const trace = await traceGET(req('GET', `/api/inventory/batches/${b.id}/trace`, tokB), params(b.id))
+    const dates = await batchesPATCH(req('PATCH', '/api/inventory/batches', tokB, { id: b.id }))
+    expect([hold.status, recall.status, trace.status, dates.status]).toEqual([403, 403, 403, 403])
+    const after = await db.inventoryBatch.findUnique({ where: { id: b.id } })
+    expect(after?.status).toBe('ACTIVE')
+    expect(after?.holdAt).toBeNull()
+
+    const quarantined = await mkBatch({ qty: 2, locationId: null, status: 'QUARANTINE' })
+    const release = await releasePOST(req('POST', `/api/inventory/batches/${quarantined.id}/release`, tokB, { note: 'Tuji upravljalec sprošča legacy lot' }), params(quarantined.id))
+    expect(release.status).toBe(403)
+    const stillQuarantined = await db.inventoryBatch.findUnique({ where: { id: quarantined.id }, select: { status: true } })
+    expect(stillQuarantined?.status).toBe('QUARANTINE')
+  })
+
+  it('hold, release in recall zavrnejo zastarele CAS-prehode in ne prepišejo sočasnega statusa', async () => {
+    const holdTarget = await mkBatch({ qty: 4 })
+    let holdRaceInjected = false
+    const holdRace = await withBatchChangeAfterRead(
+      holdTarget.id,
+      async () => {
+        holdRaceInjected = true
+        await db.inventoryBatch.update({
+          where: { id: holdTarget.id },
+          data: { status: 'RECALLED', holdReason: 'ODPOKlic: sočasni upravljalec', holdAt: new Date(), holdById: mgrB, holdRef: 'RACE-HOLD' },
+        })
+      },
+      () => holdPOST(req('POST', `/api/inventory/batches/${holdTarget.id}/hold`, tokA, { reason: 'Zastarela blokada ne sme prepisati odpoklica' }), params(holdTarget.id)),
+    )
+    expect(holdRaceInjected).toBe(true)
+    expect(holdRace.status).toBe(409)
+    const heldRaceRow = await db.inventoryBatch.findUnique({ where: { id: holdTarget.id } })
+    expect(heldRaceRow?.status).toBe('RECALLED')
+    expect(heldRaceRow?.holdRef).toBe('RACE-HOLD')
+    expect(await db.auditLog.count({ where: { action: 'BATCH_QUARANTINED', entityId: holdTarget.id } })).toBe(0)
+
+    const releaseTarget = await mkBatch({ qty: 4, status: 'QUARANTINE' })
+    await db.inventoryBatch.update({ where: { id: releaseTarget.id }, data: { holdReason: 'Prvotni razlog karantene', holdAt: new Date(), holdById: mgrA } })
+    const releaseRace = await withBatchChangeAfterRead(
+      releaseTarget.id,
+      async () => {
+        await db.inventoryBatch.update({
+          where: { id: releaseTarget.id },
+          data: { status: 'RECALLED', holdReason: 'ODPOKlic: prevlada nad sprostitvijo', holdAt: new Date(), holdById: mgrB, holdRef: 'RACE-RELEASE' },
+        })
+      },
+      () => releasePOST(req('POST', `/api/inventory/batches/${releaseTarget.id}/release`, tokA, { note: 'Zastarela sprostitev ne sme odstraniti odpoklica' }), params(releaseTarget.id)),
+    )
+    expect(releaseRace.status).toBe(409)
+    const releasedRaceRow = await db.inventoryBatch.findUnique({ where: { id: releaseTarget.id } })
+    expect(releasedRaceRow?.status).toBe('RECALLED')
+    expect(releasedRaceRow?.releaseAt).toBeNull()
+    expect(await db.auditLog.count({ where: { action: 'BATCH_RELEASED', entityId: releaseTarget.id } })).toBe(0)
+
+    const recallTarget = await mkBatch({ qty: 4 })
+    const recallRace = await withBatchChangeAfterRead(
+      recallTarget.id,
+      async () => {
+        await db.inventoryBatch.update({
+          where: { id: recallTarget.id },
+          data: { status: 'QUARANTINE', holdReason: 'Sočasna karantena', holdAt: new Date(), holdById: mgrB, holdRef: 'RACE-RECALL' },
+        })
+      },
+      () => recallPOST(req('POST', `/api/inventory/batches/${recallTarget.id}/recall`, tokA, { reason: 'Zastarel odpoklic ne sme prepisati karantene', supplierNotified: true }), params(recallTarget.id)),
+    )
+    expect(recallRace.status).toBe(409)
+    const recalledRaceRow = await db.inventoryBatch.findUnique({ where: { id: recallTarget.id } })
+    expect(recalledRaceRow?.status).toBe('QUARANTINE')
+    expect(recalledRaceRow?.holdRef).toBe('RACE-RECALL')
+    expect(await db.auditLog.count({ where: { action: 'BATCH_RECALLED', entityId: recallTarget.id } })).toBe(0)
+  })
+
+  it('lokacijsko neskladje zavrne prehod; CAS ujame premik artikla po branju', async () => {
+    const mismatch = await mkBatch({ qty: 3 })
+    await db.inventoryItem.update({ where: { id: invItem }, data: { locationId: locB } })
+    try {
+      const denied = await holdPOST(req('POST', `/api/inventory/batches/${mismatch.id}/hold`, tokA, { reason: 'Serija in artikel kažeta različni lokaciji' }), params(mismatch.id))
+      expect(denied.status).toBe(409)
+      const unchanged = await db.inventoryBatch.findUnique({ where: { id: mismatch.id }, select: { status: true } })
+      expect(unchanged?.status).toBe('ACTIVE')
+    } finally {
+      await db.inventoryItem.update({ where: { id: invItem }, data: { locationId: locA } })
+    }
+
+    const moved = await mkBatch({ qty: 3 })
+    let locationRaceInjected = false
+    const movedRace = await withBatchChangeAfterRead(
+      moved.id,
+      async () => {
+        locationRaceInjected = true
+        await db.inventoryItem.update({ where: { id: invItem }, data: { locationId: locB } })
+      },
+      () => holdPOST(req('POST', `/api/inventory/batches/${moved.id}/hold`, tokA, { reason: 'Artikli premik po branju mora ustaviti prehod' }), params(moved.id)),
+    )
+    try {
+      expect(locationRaceInjected).toBe(true)
+      expect(movedRace.status).toBe(409)
+      const unchanged = await db.inventoryBatch.findUnique({ where: { id: moved.id }, select: { status: true } })
+      expect(unchanged?.status).toBe('ACTIVE')
+    } finally {
+      await db.inventoryItem.update({ where: { id: invItem }, data: { locationId: locA } })
+    }
   })
 
   it('recall: veljaven → RECALLED (terminalen) + audit + supplierNotified', async () => {
@@ -598,10 +783,19 @@ describe('G. lot alert — čista pravila', () => {
     expect(shouldSendLotAlert(future, now, undefined)).toBe(false)
   })
 
+  it('lot-alert location podeduje lokacijo artikla in zavrne neskladne/nevezane serije', () => {
+    expect(lotAlertLocationId(null, 'loc-A')).toBe('loc-A')
+    expect(lotAlertLocationId('', 'loc-A')).toBe('loc-A')
+    expect(lotAlertLocationId('loc-A', null)).toBe('loc-A')
+    expect(lotAlertLocationId('loc-A', 'loc-A')).toBe('loc-A')
+    expect(lotAlertLocationId('loc-A', 'loc-B')).toBeNull()
+    expect(lotAlertLocationId(null, null)).toBeNull()
+  })
+
   it('lotAlertBody: max 5 +števec', () => {
     const rows = [1, 2, 3, 4, 5, 6, 7].map((i) => ({
       id: `x${i}`, lotNumber: `L${i}`, itemName: `Artikel ${i}`, unit: 'kg',
-      alertDate: new Date(), expiryDate: null, quantityRemaining: 1, locationId: null, supplierName: '',
+      alertDate: new Date(), expiryDate: null, quantityRemaining: 1, locationId: 'loc-A', supplierName: '',
     }))
     expect(lotAlertBody(rows)).toContain('+2')
     expect(lotAlertBody(rows.slice(0, 3))).not.toContain('+')
@@ -611,19 +805,100 @@ describe('G. lot alert — čista pravila', () => {
     // očisti state marker za čist test
     await db.integration.deleteMany({ where: { name: 'lot-alert-state', type: 'other' } }).catch(() => null)
     const b1 = await mkBatch({ qty: 2, expiryInDays: 40, alertInDays: -1 })
+    const legacy = await mkBatch({ qty: 2, locationId: null, expiryInDays: 40, alertInDays: -1 })
     const b2 = await mkBatch({ qty: 2, expiryInDays: 40, alertInDays: 10 }) // bodoči — NE
     const b3 = await mkBatch({ qty: 2, expiryInDays: 40 }) // brez alertDate — NE
-    const n = await (await import('../src/lib/lot-alert')).runDailyLotAlerts(new Date())
-    expect(n).toBe(1)
+    const pushedLocations: string[] = []
+    const dispatch = async (_type: 'LOT_ALERT', _payload: unknown, target: { locationId?: string | null }) => {
+      pushedLocations.push(target.locationId || '')
+    }
+    const runDailyLotAlerts = (await import('../src/lib/lot-alert')).runDailyLotAlerts
+    const now = new Date()
+    const n = await runDailyLotAlerts(now, dispatch)
+    expect(n).toBe(2)
+    // Obe seriji A (tudi legacy locationId=null) sta združeni v EN push samo za A.
+    expect(pushedLocations).toEqual([locA])
     // state zapisan → drugi klic isti dan ne ponovi
-    const n2 = await (await import('../src/lib/lot-alert')).runDailyLotAlerts(new Date())
+    const n2 = await runDailyLotAlerts(new Date(now.getTime() + 1), dispatch)
     expect(n2).toBe(0)
+    expect(pushedLocations).toEqual([locA])
     const state = await db.integration.findFirst({ where: { name: 'lot-alert-state', type: 'other' } })
     expect(state).toBeTruthy()
     const cfg = JSON.parse(state?.config || '{}') as Record<string, string>
     expect(cfg[b1.id]).toBeTruthy()
+    expect(cfg[legacy.id]).toBeTruthy()
     expect(cfg[b2.id]).toBeUndefined()
     expect(cfg[b3.id]).toBeUndefined()
+
+    // Two overlapping daily invocations must not both dispatch the same lot.
+    const raceBatch = await mkBatch({ qty: 2, expiryInDays: 40, alertInDays: -1 })
+    const concurrentLocations: string[] = []
+    const concurrentDispatch = async (_type: 'LOT_ALERT', _payload: unknown, target: { locationId?: string | null }) => {
+      concurrentLocations.push(target.locationId || '')
+    }
+    const raceNow = new Date(Date.now() + 2_000)
+    const [race1, race2] = await Promise.all([
+      runDailyLotAlerts(raceNow, concurrentDispatch),
+      runDailyLotAlerts(raceNow, concurrentDispatch),
+    ])
+    expect(race1 + race2).toBe(1)
+    expect(concurrentLocations).toEqual([locA])
+    const finalState = await db.integration.findFirst({ where: { name: 'lot-alert-state', type: 'other' } })
+    const finalConfig = JSON.parse(finalState?.config || '{}') as Record<string, string>
+    expect(finalConfig[raceBatch.id]).toBeTruthy()
+  })
+})
+
+describe('LOW_STOCK location scope and concurrent claims', () => {
+  it('groups pushes by inventory location, scopes legacy items to the order, skips unknown scope, and claims once', async () => {
+    const ids = [
+      `${P}low-a-${RUN}`,
+      `${P}low-b-${RUN}`,
+      `${P}low-legacy-${RUN}`,
+      `${P}low-unmapped-${RUN}`,
+    ]
+    await db.inventoryItem.createMany({
+      data: [
+        { id: ids[0]!, name: `${P}Low A`, unit: 'kg', quantity: 0.5, minQuantity: 1, locationId: locA },
+        { id: ids[1]!, name: `${P}Low B`, unit: 'kg', quantity: 0.5, minQuantity: 1, locationId: locB },
+        { id: ids[2]!, name: `${P}Low legacy`, unit: 'kg', quantity: 0.5, minQuantity: 1, locationId: null },
+        { id: ids[3]!, name: `${P}Low unmapped`, unit: 'kg', quantity: 0.5, minQuantity: 1, locationId: null },
+      ],
+    })
+
+    const deductions = ids.slice(0, 3).map((inventoryItemId, i) => ({
+      inventoryItemId,
+      name: `fixture ${i}`,
+      newQty: 0.5,
+    }))
+    const dispatches: { locationId?: string | null; body: string }[] = []
+    const dispatch = async (_type: 'LOW_STOCK', payload: { body: string }, target: { locationId?: string | null }) => {
+      dispatches.push({ locationId: target.locationId, body: payload.body })
+    }
+
+    try {
+      await Promise.all([
+        maybeNotifyLowStock(deductions, { fallbackLocationId: locA, dispatch }),
+        maybeNotifyLowStock(deductions, { fallbackLocationId: locA, dispatch }),
+      ])
+      expect(dispatches).toHaveLength(2)
+      const pushA = dispatches.find((d) => d.locationId === locA)
+      const pushB = dispatches.find((d) => d.locationId === locB)
+      expect(pushA?.body).toContain(`${P}Low A`)
+      expect(pushA?.body).toContain(`${P}Low legacy`)
+      expect(pushA?.body).not.toContain(`${P}Low B`)
+      expect(pushB?.body).toContain(`${P}Low B`)
+      expect(pushB?.body).not.toContain(`${P}Low legacy`)
+
+      const beforeUnscoped = dispatches.length
+      await maybeNotifyLowStock(
+        [{ inventoryItemId: ids[3]!, name: 'unmapped', newQty: 0.5 }],
+        { dispatch },
+      )
+      expect(dispatches).toHaveLength(beforeUnscoped)
+    } finally {
+      await clearLowStockStateForTest(ids)
+    }
   })
 })
 

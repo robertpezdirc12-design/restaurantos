@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { requirePermission, isResponse, ok, fail, locationScope } from '@/lib/api'
+import { guardResource } from '@/lib/tenant'
 import { nid, num, jstr, r2 } from '@/lib/map'
 import { flattenDeduction, type RecipeNode } from '@/lib/recipe-cost'
 import { scaleBatchLines, forecastQty, type BatchLine } from '@/lib/batch'
@@ -104,9 +105,11 @@ export async function GET(req: NextRequest) {
   if (bomFor) {
     const item = await db.inventoryItem.findUnique({
       where: { id: bomFor },
-      select: { id: true, name: true, unit: true, menuItemId: true },
+      select: { id: true, name: true, unit: true, menuItemId: true, locationId: true },
     })
     if (!item) return fail('Artikel ne obstaja.', 404)
+    const itemGuard = await guardResource(user, item.locationId)
+    if (itemGuard) return itemGuard
     if (!item.menuItemId) return ok({ lines: [], hasBom: false })
     const recipes = await db.recipeItem.findMany({
       where: { menuItemId: item.menuItemId },
@@ -116,8 +119,16 @@ export async function GET(req: NextRequest) {
     const invIds = [...new Set(recipes.map((r) => r.inventoryItemId))]
     const invRows = await db.inventoryItem.findMany({
       where: { id: { in: invIds } },
-      select: { id: true, name: true, unit: true, costPerUnit: true },
+      select: { id: true, name: true, unit: true, costPerUnit: true, locationId: true },
     })
+    if (invRows.length !== invIds.length) return fail('Receptura vsebuje neobstoječo sestavino.', 409)
+    for (const inv of invRows) {
+      const ingredientGuard = await guardResource(user, inv.locationId)
+      if (ingredientGuard) return ingredientGuard
+      if (item.locationId && inv.locationId && item.locationId !== inv.locationId) {
+        return fail('Receptura vsebuje sestavino z druge lokacije.', 400)
+      }
+    }
     const nodes: RecipeNode[] = recipes.map((r) => {
       const inv = invRows.find((i) => i.id === r.inventoryItemId)
       return {
@@ -141,8 +152,9 @@ export async function GET(req: NextRequest) {
     return ok({ lines, hasBom: lines.length > 0 })
   }
 
+  const scope = await locationScope(user)
   const batches = await db.batchPreparation.findMany({
-    where: await locationScope(user),
+    where: scope,
     orderBy: { createdAt: 'desc' },
     take: 50,
     include: {
@@ -153,7 +165,7 @@ export async function GET(req: NextRequest) {
 
   // candidates: inventory items whose linked menu item carries a BOM (batch outputs)
   const candidatesRaw = await db.inventoryItem.findMany({
-    where: { menuItemId: { not: null } },
+    where: { menuItemId: { not: null }, ...scope },
     select: { id: true, name: true, unit: true, menuItemId: true },
     take: 200,
   })
@@ -173,7 +185,13 @@ export async function GET(req: NextRequest) {
     const perDay: { menuItemId: string; quantity: number }[][] = []
     for (const w of windows) {
       const items = await db.orderItem.findMany({
-        where: { voided: false, Order: { paidAt: { gte: w.start, lt: w.end } } },
+        where: {
+          voided: false,
+          Order: {
+            paidAt: { gte: w.start, lt: w.end },
+            ...(scope.locationId !== undefined ? { locationId: scope.locationId } : {}),
+          },
+        },
         select: { menuItemId: true, quantity: true },
         take: 5000,
       })
@@ -246,10 +264,15 @@ export async function POST(req: NextRequest) {
     select: { id: true, name: true, unit: true, menuItemId: true, locationId: true },
   })
   if (!item) return fail('Artikel ne obstaja.', 404)
+  const outputGuard = await guardResource(user, item.locationId)
+  if (outputGuard) return outputGuard
   if (!item.menuItemId) return fail('Artikel nima povezanega artikla menija (receptura/BOM ni na voljo).', 400)
 
-  // location: user's location, else the item's, else the default 'main'
-  const locationId = user.loc || item.locationId || 'main'
+  // Priprava je vezana na artikel, ne na trenutno izbrano lokacijo centralnega
+  // uporabnika; globalni/legacy artikel se veže na user.loc ali izrecni default.
+  const locationId = item.locationId || user.loc || 'main'
+  const location = await db.location.findUnique({ where: { id: locationId }, select: { id: true } })
+  if (!location) return fail('Lokacija priprave ne obstaja.', 404)
 
   // idempotency: (locationId, idempotencyKey) unique on BatchPreparation
   const idempotencyKey = body.idempotencyKey ? String(body.idempotencyKey).slice(0, 120) : null
@@ -269,8 +292,16 @@ export async function POST(req: NextRequest) {
   const invIds = [...new Set(recipes.map((r) => r.inventoryItemId))]
   const invRows = await db.inventoryItem.findMany({
     where: { id: { in: invIds } },
-    select: { id: true, name: true, unit: true, costPerUnit: true },
+    select: { id: true, name: true, unit: true, costPerUnit: true, locationId: true },
   })
+  if (invRows.length !== invIds.length) return fail('Receptura vsebuje neobstoječo sestavino.', 409)
+  for (const inv of invRows) {
+    const ingredientGuard = await guardResource(user, inv.locationId)
+    if (ingredientGuard) return ingredientGuard
+    if (inv.locationId && inv.locationId !== locationId) {
+      return fail('Receptura vsebuje sestavino z druge lokacije.', 400)
+    }
+  }
   const nodes: RecipeNode[] = recipes.map((r) => {
     const inv = invRows.find((i) => i.id === r.inventoryItemId)
     return {

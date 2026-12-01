@@ -132,6 +132,8 @@ export function validateWasteInput(
  * edina avtoriteta; ta konstanta se vrže, ko claim ne uspe (vrstica že povrnjena).
  */
 export const WASTE_REVERSAL_CLAIM_FAILED = 'WASTE_REVERSAL_CLAIM_FAILED'
+/** Item-location CAS failed during reversal; claim and all stock writes must roll back. */
+export const WASTE_REVERSAL_STOCK_CAS_FAILED = 'WASTE_REVERSAL_STOCK_CAS_FAILED'
 
 /** Ali je reverzija zapisa dovoljena? (samo še ne-povrnjen zapis) */
 export function canReverseWaste(record: {

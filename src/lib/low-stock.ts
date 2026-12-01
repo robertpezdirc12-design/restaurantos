@@ -2,10 +2,12 @@
  * OPS-8 val 2 (v1.72.0) — Nizka zaloga opozorila (RoxPos pattern).
  *
  * After stock deduction (deductStockForOrderTx in /api/furs) receives new item
- * quantities and sends ONE grouped push for all items that crossed the threshold
- * for the first time (newQty <= reorderPoint || minQuantity). State (last alert per
+ * quantities and sends one grouped push per verified inventory location for items
+ * that crossed the threshold (newQty <= reorderPoint || minQuantity). State (last alert per
  * item) lives in an Integration row (name='low-stock-state', type='other') config JSON:
  *   { "itemId": "2026-02-10T12:00:00.000Z", ... }
+ * State updates are claimed with config compare-and-swap before dispatch, so concurrent
+ * sales cannot duplicate the same alert or lose another item's state.
  *
  * RE-ARM rule: re-alert an item ONLY if an inflow arrived since the last alert —
  * a StockTransaction with POSITIVE quantity for that item (covers types 'purchase'
@@ -13,14 +15,54 @@
  * (positive correction), 'STORNO_RETURN' (return on receipt storno)).
  *
  * Sending goes through pushEvent('LOW_STOCK', ...) → the notification matrix applies
- * (base target: warehouse + management). Helper is fire-and-forget and NEVER throws —
- * the caller invokes it as `void maybeNotifyLowStock(...)` AFTER the tx commit.
+ * (base target: warehouse + management), scoped separately to each inventory location.
+ * Legacy null-location items inherit the verified order location; if no scope can
+ * be established, the item is skipped rather than broadcast globally. Helper is
+ * fire-and-forget and NEVER throws — callers invoke it AFTER the tx commit.
  */
 import { db } from '@/lib/db'
-import { num, jparse } from '@/lib/map'
-import { pushEvent } from '@/lib/push'
+import { num, jparse, jstr } from '@/lib/map'
+import { pushEvent, type PushPayload, type PushTarget } from '@/lib/push'
 
 export const LOW_STOCK_STATE_MARKER = 'low-stock-state'
+const LOW_STOCK_STATE_ROW_ID = 'low-stock-state-row'
+
+export type LowStockDispatcher = (eventType: 'LOW_STOCK', payload: PushPayload, target: PushTarget) => void | Promise<void>
+
+export interface LowStockAlertItem {
+  itemId: string
+  label: string
+  locationId: string | null
+}
+
+export interface LowStockNotifyOptions {
+  /** Verified order location for legacy inventory items without an explicit location. */
+  fallbackLocationId?: string | null
+  /** Injectable dispatcher keeps the location target observable in regressions. */
+  dispatch?: LowStockDispatcher
+}
+
+/** Item scope wins; a verified transaction scope supplies legacy null/empty item locations. */
+export function lowStockAlertLocationId(
+  itemLocationId: string | null | undefined,
+  fallbackLocationId: string | null | undefined,
+): string | null {
+  const itemLocation = typeof itemLocationId === 'string' ? itemLocationId.trim() : ''
+  const fallbackLocation = typeof fallbackLocationId === 'string' ? fallbackLocationId.trim() : ''
+  return itemLocation || fallbackLocation || null
+}
+
+/** Group only explicitly scoped items; null-scope entries are never broadcast globally. */
+export function groupLowStockByLocation(items: LowStockAlertItem[]): Map<string, LowStockAlertItem[]> {
+  const groups = new Map<string, LowStockAlertItem[]>()
+  for (const item of items) {
+    if (!item.locationId) continue
+    const group = groups.get(item.locationId) || []
+    group.push(item)
+    groups.set(item.locationId, group)
+  }
+  return groups
+}
 
 export interface LowStockDeduction {
   inventoryItemId: string
@@ -58,38 +100,83 @@ export function lowStockBody(names: string[]): string {
   return rest > 0 ? `${shown} … (+${rest})` : shown
 }
 
-async function readState(): Promise<LowStockStateConfig> {
-  const row = await db.integration.findFirst({ where: { name: LOW_STOCK_STATE_MARKER, type: 'other' } })
-  if (!row) return {}
-  const cfg = jparse<LowStockStateConfig>(row.config, {})
-  return cfg && typeof cfg === 'object' ? cfg : {}
+function parseState(raw: unknown): LowStockStateConfig {
+  const cfg = jparse<LowStockStateConfig>(raw || '{}', {})
+  return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {}
 }
 
-async function writeState(state: LowStockStateConfig): Promise<void> {
-  const config = JSON.stringify(state)
-  const row = await db.integration.findFirst({ where: { name: LOW_STOCK_STATE_MARKER, type: 'other' } })
-  if (row) {
-    await db.integration.update({ where: { id: row.id }, data: { config } })
-  } else {
-    await db.integration.create({
-      data: {
-        id: `low-stock-state-${Date.now().toString(36)}`,
+/** Claim low-stock items with a config CAS so overlapping sales cannot duplicate alerts or lose state. */
+async function claimLowStockAlerts(items: LowStockAlertItem[], now: Date): Promise<LowStockAlertItem[]> {
+  if (items.length === 0) return []
+  const nowIso = now.toISOString()
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const row = await db.integration.findFirst({
+      where: { name: LOW_STOCK_STATE_MARKER, type: 'other' },
+      select: { id: true, config: true },
+    })
+    const state = parseState(row?.config)
+    const claimedItems: LowStockAlertItem[] = []
+
+    for (const item of items) {
+      const lastAlertedAt = state[item.itemId]
+      let inflowSinceAlert = false
+      if (lastAlertedAt) {
+        const t = new Date(lastAlertedAt)
+        if (!isNaN(t.getTime())) {
+          const inflow = await db.stockTransaction.count({
+            where: { inventoryItemId: item.itemId, quantity: { gt: 0 }, createdAt: { gt: t } },
+          })
+          inflowSinceAlert = inflow > 0
+        }
+      }
+      if (shouldSendLowStockAlert(lastAlertedAt, inflowSinceAlert)) claimedItems.push(item)
+    }
+    if (claimedItems.length === 0) return []
+
+    const nextState: LowStockStateConfig = { ...state }
+    for (const item of claimedItems) nextState[item.itemId] = nowIso
+    const config = jstr(nextState)
+
+    if (row) {
+      const claimed = await db.integration.updateMany({
+        where: { id: row.id, name: LOW_STOCK_STATE_MARKER, type: 'other', config: row.config } as never,
+        data: { config },
+      })
+      if (claimed.count === 1) return claimedItems
+      continue
+    }
+
+    // Establish a deterministic marker row with an atomic upsert, then retry
+    // against its empty config; this avoids duplicate-create errors on first use.
+    await db.integration.upsert({
+      where: { id: LOW_STOCK_STATE_ROW_ID },
+      create: {
+        id: LOW_STOCK_STATE_ROW_ID,
         name: LOW_STOCK_STATE_MARKER,
         type: 'other',
         provider: 'internal',
-        config,
+        config: jstr({}),
         isActive: true,
         syncEnabled: false,
       },
+      update: {},
     })
   }
+
+  // Persistent contention fails closed; the next deduction can retry.
+  return []
 }
 
 /**
- * Check deducted items and send ONE grouped low-stock push when needed.
- * Call AFTER the tx commit (fire-and-forget: `void maybeNotifyLowStock(stock.deductions)`).
+ * Check deducted items and send one location-scoped push per group when needed.
+ * Call AFTER the tx commit, passing the verified order location for legacy items.
  */
-export async function maybeNotifyLowStock(deductions: LowStockDeduction[]): Promise<void> {
+export async function maybeNotifyLowStock(
+  deductions: LowStockDeduction[],
+  options: LowStockNotifyOptions = {},
+): Promise<void> {
+  const dispatch = options.dispatch ?? pushEvent
   try {
     if (!Array.isArray(deductions) || deductions.length === 0) return
 
@@ -98,13 +185,11 @@ export async function maybeNotifyLowStock(deductions: LowStockDeduction[]): Prom
 
     const items = await db.inventoryItem.findMany({
       where: { id: { in: ids } },
-      select: { id: true, name: true, unit: true, quantity: true, minQuantity: true, reorderPoint: true },
+      select: { id: true, name: true, unit: true, quantity: true, minQuantity: true, reorderPoint: true, locationId: true },
     })
     const itemById = new Map(items.map((i) => [i.id, i]))
 
-    const state = await readState()
-    const nowIso = new Date().toISOString()
-    const crossed: { itemId: string; label: string }[] = []
+    const candidates: LowStockAlertItem[] = []
 
     for (const d of deductions) {
       const item = itemById.get(d.inventoryItemId)
@@ -112,37 +197,29 @@ export async function maybeNotifyLowStock(deductions: LowStockDeduction[]): Prom
       const threshold = lowStockThreshold(item.reorderPoint, item.minQuantity)
       // r3 tolerance — float drift (22.000000005) must not trigger a false alarm
       if (!isBelowLowStock(Math.round(d.newQty * 1000) / 1000, threshold)) continue
-      const lastAlertedAt = state[d.inventoryItemId]
-      let inflowSinceAlert = false
-      if (lastAlertedAt) {
-        const t = new Date(lastAlertedAt)
-        if (isNaN(t.getTime())) {
-          inflowSinceAlert = false
-        } else {
-          const inflow = await db.stockTransaction.count({
-            where: { inventoryItemId: d.inventoryItemId, quantity: { gt: 0 }, createdAt: { gt: t } },
-          })
-          inflowSinceAlert = inflow > 0
-        }
+      const locationId = lowStockAlertLocationId(item.locationId, options.fallbackLocationId)
+      if (!locationId) {
+        console.warn(`[low-stock] skipped unscoped inventory item ${item.id}`)
+        continue
       }
-      if (!shouldSendLowStockAlert(lastAlertedAt, inflowSinceAlert)) continue
-      crossed.push({ itemId: d.inventoryItemId, label: `${item.name} (${Math.round(d.newQty * 1000) / 1000} ${item.unit})` })
+      candidates.push({
+        itemId: d.inventoryItemId,
+        label: `${item.name} (${Math.round(d.newQty * 1000) / 1000} ${item.unit})`,
+        locationId,
+      })
     }
 
-    if (crossed.length === 0) return
+    const claimed = await claimLowStockAlerts(candidates, new Date())
+    if (claimed.length === 0) return
 
-    await pushEvent('LOW_STOCK', {
-      title: 'Nizka zaloga',
-      body: lowStockBody(crossed.map((c) => c.label)),
-      url: '/dashboard?tab=zaloge',
-      tag: 'low-stock',
-    }, { roles: ['warehouse', 'manager'] })
-
-    // Update state for all crossed items (even when the matrix filters the push out —
-    // the event is "handled"; re-arm arrives with a new inflow).
-    const nextState: LowStockStateConfig = { ...state }
-    for (const c of crossed) nextState[c.itemId] = nowIso
-    await writeState(nextState)
+    for (const [locationId, group] of groupLowStockByLocation(claimed)) {
+      await dispatch('LOW_STOCK', {
+        title: 'Nizka zaloga',
+        body: lowStockBody(group.map((item) => item.label)),
+        url: '/dashboard?tab=zaloge',
+        tag: `low-stock-${locationId}`,
+      }, { roles: ['warehouse', 'manager'], locationId })
+    }
   } catch (e) {
     // low-stock alerting MUST NEVER affect the fiscal flow
     console.warn('[low-stock] maybeNotifyLowStock failed (ignored):', (e as Error).message)

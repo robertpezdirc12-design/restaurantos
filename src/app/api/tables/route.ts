@@ -5,6 +5,7 @@ import { requireAuth, requirePermission, requireUserLocation, isResponse, ok, fa
 import { assertOrgScope } from '@/lib/tenant'
 import { mapTable, tableStatusToDB, nid, jstr, ORDER_ACTIVE_DB } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
+import { parseTableCapacity, parseTableCoordinate, parseTableNumber } from '@/lib/table-input'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth(req)
@@ -52,8 +53,19 @@ export async function POST(req: NextRequest) {
   const user = await requirePermission(req, 'menu.manage')
   if (isResponse(user)) return user
   const body = await req.json().catch(() => null)
-  const number = Number(body?.number ?? body?.name)
-  if (!number || number < 1) return fail('Številka mize je obvezna.')
+  const number = parseTableNumber(body?.number ?? body?.name)
+  if (number === null) return fail('Številka mize mora biti celo število med 1 in 2147483647.', 400)
+
+  const rawCapacity = body?.seats ?? body?.capacity
+  const capacity = rawCapacity == null ? 4 : parseTableCapacity(rawCapacity)
+  if (capacity === null) return fail('Sedežev mora biti med 1 in 30.', 400)
+
+  const rawPosX = body?.posX
+  const rawPosY = body?.posY
+  const posX = rawPosX == null ? 40 : parseTableCoordinate(rawPosX)
+  const posY = rawPosY == null ? 40 : parseTableCoordinate(rawPosY)
+  if (posX === null || posY === null) return fail('Položaj mize mora biti veljavno število.', 400)
+
   const locationId = requireUserLocation(user, body?.locationId)
   if (isResponse(locationId)) return locationId
   const orgGuard = await assertOrgScope(user, locationId)
@@ -64,8 +76,8 @@ export async function POST(req: NextRequest) {
   try {
     table = await db.table.create({
       data: {
-        id: nid(), number, capacity: Number(body?.seats ?? body?.capacity) || 4,
-        area: String(body?.zone ?? body?.area ?? 'Glavna dvorana'), posX: Number(body?.posX) || 40, posY: Number(body?.posY) || 40,
+        id: nid(), number, capacity,
+        area: String(body?.zone ?? body?.area ?? 'Glavna dvorana'), posX, posY,
         status: tableStatusToDB('FREE') as TableStatus, locationId,
       },
     })

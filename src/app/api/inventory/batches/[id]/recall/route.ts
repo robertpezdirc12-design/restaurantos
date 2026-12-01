@@ -6,6 +6,7 @@ import { writeAudit } from '@/lib/audit-chain'
 import { lotGovernanceColumnsReady, BATCH_STATUS } from '@/lib/lot-governance'
 import { publishEvent } from '@/lib/events'
 import { pushEvent } from '@/lib/push'
+import { guardResource } from '@/lib/tenant'
 
 /**
  * Issue #15 (P1, v1.105.0) — ODKPOKIC serije (ročno sprožen, TERMINALEN).
@@ -40,56 +41,79 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const batch = await db.inventoryBatch.findUnique({
     where: { id },
-    select: { id: true, lotNumber: true, status: true, locationId: true, inventoryItemId: true, quantityRemaining: true, supplierId: true, supplierName: true, holdReason: true, holdAt: true, holdById: true, holdRef: true, InventoryItem: { select: { name: true, unit: true } } },
+    select: { id: true, lotNumber: true, status: true, locationId: true, inventoryItemId: true, quantityRemaining: true, supplierId: true, supplierName: true, holdReason: true, holdAt: true, holdById: true, holdRef: true, releaseAt: true, releaseById: true, releaseNote: true, note: true, InventoryItem: { select: { name: true, unit: true, locationId: true } } },
   })
   if (!batch) return fail('Serija ne obstaja.', 404)
-  if (batch.locationId && user.role !== 'ADMIN' && user.loc && batch.locationId !== user.loc) {
-    return fail('Serija pripada drugi lokaciji.', 403)
+  if (batch.locationId && batch.InventoryItem?.locationId && batch.locationId !== batch.InventoryItem.locationId) {
+    return fail('Lokacija serije in artikla se ne ujemata — najprej uskladi zalogo.', 409)
   }
+  const resourceLocationId = batch.locationId ?? batch.InventoryItem?.locationId ?? null
+  const scope = await guardResource(user, resourceLocationId)
+  if (scope) return scope
   if ((batch.status || '').toUpperCase() === BATCH_STATUS.RECALLED) {
     return fail('Serija je ŽE v odpoklicu (terminalen status).', 409)
   }
 
   const now = new Date()
-  await db.inventoryBatch.update({
-    where: { id },
-    data: {
-      status: BATCH_STATUS.RECALLED,
-      holdReason: `ODPOKlic: ${reason.slice(0, 480)}`,
-      holdAt: now,
-      holdById: user.sub,
-      holdRef: ref,
-      ...(note ? { note } : {}),
-      releaseAt: null,
-      releaseById: null,
-      releaseNote: '',
-    },
-  })
+  const changed = await db.$transaction(async (tx) => {
+    const updated = await tx.inventoryBatch.updateMany({
+      where: {
+        id,
+        inventoryItemId: batch.inventoryItemId,
+        InventoryItem: { is: { locationId: batch.InventoryItem?.locationId ?? null } },
+        locationId: batch.locationId,
+        status: batch.status,
+        quantityRemaining: batch.quantityRemaining,
+        holdReason: batch.holdReason,
+        holdAt: batch.holdAt,
+        holdById: batch.holdById,
+        holdRef: batch.holdRef,
+        releaseAt: batch.releaseAt,
+        releaseById: batch.releaseById,
+        releaseNote: batch.releaseNote,
+        note: batch.note,
+      },
+      data: {
+        status: BATCH_STATUS.RECALLED,
+        holdReason: `ODPOKlic: ${reason.slice(0, 480)}`,
+        holdAt: now,
+        holdById: user.sub,
+        holdRef: ref,
+        ...(note ? { note } : {}),
+        releaseAt: null,
+        releaseById: null,
+        releaseNote: '',
+      },
+    })
+    if (updated.count !== 1) return false
 
-  await writeAudit(db, {
-    userId: user.sub,
-    action: 'BATCH_RECALLED',
-    entityType: 'InventoryBatch',
-    entityId: id,
-    details: JSON.stringify({
-      lotNumber: batch.lotNumber,
-      itemName: batch.InventoryItem?.name,
-      quantityRemaining: num(batch.quantityRemaining),
-      supplierId: batch.supplierId,
-      supplierName: batch.supplierName,
-      reason: reason.slice(0, 480),
-      supplierNotified,
-      ref,
-      previousStatus: batch.status,
-    }),
-    locationId: batch.locationId,
+    await writeAudit(tx, {
+      userId: user.sub,
+      action: 'BATCH_RECALLED',
+      entityType: 'InventoryBatch',
+      entityId: id,
+      details: JSON.stringify({
+        lotNumber: batch.lotNumber,
+        itemName: batch.InventoryItem?.name,
+        quantityRemaining: num(batch.quantityRemaining),
+        supplierId: batch.supplierId,
+        supplierName: batch.supplierName,
+        reason: reason.slice(0, 480),
+        supplierNotified,
+        ref,
+        previousStatus: batch.status,
+      }),
+      locationId: resourceLocationId,
+    })
+    return true
   })
+  if (!changed) return fail('Serija se je med odpoklicem spremenila — osveži in poskusi znova.', 409)
 
   await publishEvent('LOT_BLOCKED', {
     entityType: 'InventoryBatch',
     entityId: id,
     payload: { lotNumber: batch.lotNumber, mode: 'recall', reason: reason.slice(0, 200), supplierNotified, by: user.name || user.sub },
-    locationId: batch.locationId,
+    locationId: resourceLocationId,
   })
 
   void pushEvent(
@@ -100,7 +124,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       url: `/dashboard?tab=zaloga&lot=${id}`,
       tag: `lot-recall-${id}`,
     },
-    { roles: ['manager', 'warehouse'], locationId: batch.locationId ?? undefined },
+    { roles: ['manager', 'warehouse'], locationId: resourceLocationId ?? undefined },
   )
 
   return ok({ id, status: BATCH_STATUS.RECALLED, holdAt: now, holdById: user.sub, supplierNotified })

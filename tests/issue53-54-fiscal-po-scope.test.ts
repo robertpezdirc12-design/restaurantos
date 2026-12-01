@@ -601,11 +601,25 @@ describe('#54 receive — obseg naročila in lokacije prevzema', () => {
     expect(again.body.receipt).toBeTruthy()
   })
 
-  it('legacy PO BREZ lokacije: MANAGER → 403 (fail-closed); ADMIN izrecno določi lokacijo → 201', async () => {
+  it('legacy PO BREZ lokacije: MANAGER → 403; platform ADMIN brez cilj-lokacije → 400 brez stranskih učinkov; ADMIN z lokacijo → 201', async () => {
     const { id, itemId } = await mkPoDirect({ loc: null, supplierId: supA, itemId: invA1 })
     const rMgr = await recv(mgrATok(), id, { lines: [{ purchaseOrderItemId: itemId, quantityAccepted: 1 }] })
     expect(rMgr.code).toBe(403)
     expect(String(rMgr.body.error)).toMatch(/lokacij/i)
+
+    // Platform admin ima lahko loc=null; brez izrecnega cilja mora biti prevzem
+    // zavrnjen, sicer se zaloga lokacijskega artikla spremeni, GRN/serija/AP pa
+    // ostanejo nepravilno nevezani na lokacijo.
+    const qtyBefore = Number((await db.inventoryItem.findUnique({ where: { id: invA1 } }))!.quantity)
+    const platformTok = tok(adminA, `${PREFIX}platform-admin`, 'ADMIN', null)
+    const rPlatform = await recv(platformTok, id, { lines: [{ purchaseOrderItemId: itemId, quantityAccepted: 1 }] })
+    expect(rPlatform.code).toBe(400)
+    expect(String(rPlatform.body.error)).toMatch(/lokacij/i)
+    expect(await db.goodsReceipt.count({ where: { purchaseOrderId: id } })).toBe(0)
+    expect(await db.accountsPayable.count({ where: { purchaseOrderId: id } })).toBe(0)
+    expect((await db.purchaseOrder.findUnique({ where: { id } }))?.status).toBe('approved')
+    expect(Number((await db.inventoryItem.findUnique({ where: { id: invA1 } }))!.quantity)).toBe(qtyBefore)
+
     const rAdm = await recv(adminATok(), id, {
       locationId: locA1,
       lines: [{ purchaseOrderItemId: itemId, quantityAccepted: 1 }],

@@ -122,23 +122,10 @@ async function seedItem(orderId: string, suffix: string) {
 }
 
 afterAll(async () => {
-  // obratna smer FK: dogodki/revizija → gibanja zaloge → postavke → naročila → popusti
-  // → mize → meni → izmene → Z-poročila → zaloge → zaposleni → lokacija
-  await db.eventLog.deleteMany({ where: { entityId: { startsWith: PREFIX } } }).catch(() => null)
-  await db.auditLog.deleteMany({ where: { entityId: { startsWith: PREFIX } } }).catch(() => null)
-  await db.stockTransaction.deleteMany({ where: { inventoryItemId: { startsWith: PREFIX } } }).catch(() => null)
-  await db.orderItem.deleteMany({ where: { id: { startsWith: `${PREFIX}itm-` } } }).catch(() => null)
-  await db.order.deleteMany({ where: { id: { startsWith: `${PREFIX}o` } } }).catch(() => null)
-  await db.discount.deleteMany({ where: { id: { startsWith: `${PREFIX}disc-` } } }).catch(() => null)
-  await db.table.deleteMany({ where: { id: { startsWith: `${PREFIX}tbl-` } } }).catch(() => null)
-  await db.menuItem.deleteMany({ where: { id: { startsWith: `${PREFIX}mi-` } } }).catch(() => null)
-  await db.category.deleteMany({ where: { id: { startsWith: `${PREFIX}cat-` } } }).catch(() => null)
-  await db.menu.deleteMany({ where: { id: { startsWith: `${PREFIX}menu-` } } }).catch(() => null)
-  await db.cashRegisterShift.deleteMany({ where: { id: { startsWith: `${PREFIX}sh-` } } }).catch(() => null)
-  await db.zReport.deleteMany({ where: { openedAt: OPEN_AT } }).catch(() => null)
-  await db.inventoryItem.deleteMany({ where: { id: { startsWith: `${PREFIX}inv-` } } }).catch(() => null)
-  await db.employee.deleteMany({ where: { email: { contains: PREFIX } } }).catch(() => null)
-  await db.location.deleteMany({ where: { id: locA || '__x__' } }).catch(() => null)
+  // createOrderCore writes nid()-identified orders/items and the inventory route
+  // creates transactions; a hand-ordered id-prefix cleanup missed those children
+  // and hit Restrict FKs. The shared sweep also scopes by this test location.
+  await sweepTestFixtures(db, [PREFIX])
 })
 
 async function setup() {

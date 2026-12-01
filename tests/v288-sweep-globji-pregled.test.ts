@@ -424,7 +424,7 @@ describe('v288 Ç2: pini popritja (9 FIELD_SWEEP vnosov + lokacijska vpisa + 0d 
   test('FIELD_SWEEP vsebuje vseh 9 novih vnosov s pravimi polji', () => {
     const src = read('tests/helpers/fixture-sweep.ts')
     expect(src).toContain("{ model: 'stockTransaction', fields: ['employeeName'] }")
-    expect(src).toContain("{ model: 'inventoryItem', fields: ['name'] }")
+    expect(src).toContain("{ model: 'inventoryItem', fields: ['name'], late: true }")
     expect(src).toContain("{ model: 'integration', fields: ['name'] }")
     expect(src).toContain("{ model: 'reservation', fields: ['customerName'] }")
     expect(src).toContain("{ model: 'guestFeedback', fields: ['guestName', 'comment', 'tableId'] }")
@@ -435,11 +435,10 @@ describe('v288 Ç2: pini popritja (9 FIELD_SWEEP vnosov + lokacijska vpisa + 0d 
   })
 
   test('FK vrstni red: stockTransaction PRED inventoryItem v FIELD_SWEEP (Restrict otrok prej)', () => {
-    // igli vključujeta polja — ID_SWEEP vsebuje goli "{ model: 'inventoryItem' }
-    // (zgornji del datoteke), ki bi s preprosto iglo lažno zmagal primerjavo
+    // Igli vključujeta polja; ID_SWEEP ima ločen, odloženi vnos inventoryItem.
     const src = read('tests/helpers/fixture-sweep.ts')
     const iStx = src.indexOf("{ model: 'stockTransaction', fields: ['employeeName'] }")
-    const iInv = src.indexOf("{ model: 'inventoryItem', fields: ['name'] }")
+    const iInv = src.indexOf("{ model: 'inventoryItem', fields: ['name'], late: true }")
     expect(iStx).toBeGreaterThan(-1)
     expect(iInv).toBeGreaterThan(iStx)
   })
@@ -636,16 +635,16 @@ describe('v288 Ç3: centralni sweep s 139 predponami (živi ostanki → 0 + varn
 
 describe('v288 Ž: registri', () => {
   test('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.31')
+    expect(APP_VERSION).toBe('1.314.32')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.31')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.32')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.31-lang-toggle-w32')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.32-systematic-audit-fixes-01')
   })
 
   test('i18n nedotaknjen: 4384/4384 (0 novih ključev — val brez UI)', () => {

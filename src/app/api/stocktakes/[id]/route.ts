@@ -126,7 +126,23 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const itemIds = [...new Set(st.StocktakeItem.map((i) => i.inventoryItemId))]
   const batchRows = itemIds.length
     ? await db.inventoryBatch.findMany({
-        where: { inventoryItemId: { in: itemIds }, status: { not: 'EXHAUSTED' } },
+        where: {
+          inventoryItemId: { in: itemIds },
+          status: { not: 'EXHAUSTED' },
+          // A stocktake line is a snapshot of one location's inventory. Include
+          // explicit lots only when the linked item agrees (or is legacy-null),
+          // and let a null-location legacy lot inherit its item's location.
+          OR: [
+            {
+              locationId: st.locationId,
+              InventoryItem: { is: { OR: [{ locationId: st.locationId }, { locationId: null }] } },
+            },
+            {
+              locationId: null,
+              InventoryItem: { is: { locationId: st.locationId } },
+            },
+          ],
+        },
         select: { id: true, inventoryItemId: true, lotNumber: true, expiryDate: true, quantityRemaining: true, status: true },
         orderBy: [{ expiryDate: 'asc' }, { receivedAt: 'asc' }],
         take: 500,

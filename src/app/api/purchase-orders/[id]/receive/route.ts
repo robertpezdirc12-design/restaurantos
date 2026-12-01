@@ -158,6 +158,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } else {
     locationId = user.loc || null
   }
+  // Platform-level centralni uporabnik nima user.loc; pri legacy PO brez
+  // lokacije mora zato izrecno podati body.locationId. Brez cilja bi se
+  // inventar lokacijskega artikla povečal, GRN/serija/AP pa bi ostali globalni.
+  if (!locationId) return fail('Lokacija prevzema je obvezna za naročilo brez lokacije.', 400)
 
   const receiptId = nid()
   const now = new Date()

@@ -12,7 +12,7 @@
 | Health | `/api/health` → `{"status","version","commit","database"}` |
 | Deploy | Vercel **Git integration** — push na `main` → samodejni produkcijski build (~30 s) |
 | CI | GitHub Actions quality gate: Neon Postgres drift-smoke + tsc/lint/cel testni suite |
-| Koda | 100 % zaprta (proprietary) — vse točke zunanjih revizij zaprte, P1–P4 (gl. `docs/RESTAURANTOS-AUDIT.md` + dodatek v1.82.x) |
+| Koda | Lastniška (proprietary). Zunanja revizija P1–P4 je zaključena; dodatni sistematični pregled integritete zalog in serij je v teku (gl. `docs/RESTAURANTOS-AUDIT.md` in `worklog.md`). |
 
 ## Prijava in obnova administratorskega dostopa
 
@@ -27,7 +27,7 @@
 - **QR gost** — jedilnik, naročanje, klic natakarja, feedback, položnica
 - **Dostava** — naročila, dostavljalec, zone, spremljanje statusov
 - **Fiskalizacija** — FURS SI (invoicing, BusinessPremise, ZOI/JIR) + FINA HR (pripravljeno na certifikat)
-- **Zaloge & nabava** — odšteti ob prodaji, inventura, odpadki, dobavitelji, naročila
+- **Zaloge & nabava** — FEFO poraba in sledljivost serij, inventura, odpadki, dobavitelji, naročila; lokacijsko omejene mutacije zaloge, CAS zaščita in evidenca sprememb
 - **Zaposleni** — urniki, terminske kartice (timeclock), MFA, RBAC s fino razdeljenimi dovoljenji (fail-closed: terminalni statusi naročil, prazna dovoljenja ne odprejo panelov, plačilo samo prek kanonične fiskalne poti)
 - **Analitika** — dnevni obračun, X/Z poročila, DDV po stopnjah, tipi, darilni kuponi, billing
 
@@ -36,7 +36,7 @@
 - **Next.js 16 (App Router) + TypeScript 5** — API routes (`/api/**`), strežniška validacija
 - **Tailwind CSS 4 + shadcn/ui (New York)** — odziven UI, svetla/temna tema
 - **Prisma ORM** — produkcijska baza **Neon Postgres**, razvoj/testi **SQLite** (dvema sinhroniziranima shemama)
-- **bun test** — 1000+ testov (enote, integracijski, race, E2E API)
+- **bun test** — 6.000+ testov (enote, integracijski, race in API regresije)
 - **GitHub Actions** — quality gate na vsak push na `main`
 
 ## Hitri začetek

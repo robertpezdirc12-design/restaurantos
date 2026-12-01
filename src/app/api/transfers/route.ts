@@ -83,7 +83,12 @@ export async function POST(req: NextRequest) {
   const items = await db.inventoryItem.findMany({ where: { id: { in: itemIds } } })
   const itemById = new Map(items.map((i) => [i.id, i]))
   const batchIds = input.lines.map((l) => l.batchId).filter((b): b is string => b != null)
-  const batches = batchIds.length ? await db.inventoryBatch.findMany({ where: { id: { in: batchIds } } }) : []
+  // Izrecen izbor osnovnih stolpcev ohrani PRE-DDL združljivost z lot-governance
+  // migracijo; route v nadaljevanju potrebuje le osnovno sled serije.
+  const batches = batchIds.length ? await db.inventoryBatch.findMany({
+    where: { id: { in: batchIds } },
+    select: { id: true, inventoryItemId: true, locationId: true, lotNumber: true, expiryDate: true, status: true },
+  }) : []
   const batchById = new Map(batches.map((b) => [b.id, b]))
 
   for (const l of input.lines) {

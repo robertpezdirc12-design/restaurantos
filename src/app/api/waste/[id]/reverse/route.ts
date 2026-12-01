@@ -4,7 +4,7 @@ import { requirePermission, isResponse, ok, fail } from '@/lib/api'
 import { guardResource } from '@/lib/tenant'
 import { nid, num, jstr } from '@/lib/map'
 import { publishEvent } from '@/lib/events'
-import { WASTE_REVERSAL_TX_TYPE, WASTE_REVERSAL_CLAIM_FAILED, canReverseWaste, wasteReversalReason } from '@/lib/waste'
+import { WASTE_REVERSAL_TX_TYPE, WASTE_REVERSAL_CLAIM_FAILED, WASTE_REVERSAL_STOCK_CAS_FAILED, canReverseWaste, wasteReversalReason } from '@/lib/waste'
 import { writeAudit } from '@/lib/audit-chain'
 import { restoreBatchAllocations } from '@/lib/batch-allocate'
 import { restoreAuto86ForInventory } from '@/lib/auto-86'
@@ -43,6 +43,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (locRes) return locRes
 
   const item = await db.inventoryItem.findUnique({ where: { id: rec.inventoryItemId }, select: { name: true, locationId: true } })
+  if (!item) return fail('Artikel zaloge za ta zapis ne obstaja več.', 409)
+  // Legacy items without a location are allowed (the waste record carries the
+  // user's explicit location); a located item must still belong to that record.
+  if (item.locationId !== null && item.locationId !== rec.locationId) {
+    return fail('Artikel zaloge je bil premaknjen na drugo lokacijo — odpada ni mogoče povrniti v tem obsegu.', 409)
+  }
   const qty = num(rec.quantity)
 
   let reversalStockTransactionId: string | null = null
@@ -61,11 +67,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       if (claim.count !== 1) {
         throw new Error(WASTE_REVERSAL_CLAIM_FAILED)
       }
-      // Povratek na zalogo: brez gornje meje (vračamo fizično količino odpada)
-      await tx.inventoryItem.updateMany({
-        where: { id: rec.inventoryItemId },
+      // Povratek na zalogo: brez gornje meje, a samo dokler artikel ostaja na
+      // lokaciji preverjenega zapisa (tudi null za podprte legacy artikle).
+      const stockRestore = await tx.inventoryItem.updateMany({
+        where: { id: rec.inventoryItemId, locationId: item.locationId },
         data: { quantity: { increment: qty } },
       })
+      if (stockRestore.count !== 1) throw new Error(WASTE_REVERSAL_STOCK_CAS_FAILED)
 
       // v1.242.0 (§16 I C): povratek tudi na SERIJE — odpad je bil razporejen po
       // lot-ih (FEFO/izrecno); reverzija vrne ISTIM serijam ISTE količine, da
@@ -116,6 +124,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // zahteva). Rollback je že počistil claim/zalogo/ledger → varen 409 replay.
     if (msg === WASTE_REVERSAL_CLAIM_FAILED) {
       return fail('Odpad je že povrnjen.', 409)
+    }
+    if (msg === WASTE_REVERSAL_STOCK_CAS_FAILED) {
+      return fail('Artikel zaloge se je med reverzijo spremenil ali premaknil — odpad ni bil povrnjen.', 409)
     }
     // enkratnost reverzije zagotavlja unique reversalStockTransactionId;
     // če je zapis vmes že povrnjen (sočasno), unique pada → preveri stanje

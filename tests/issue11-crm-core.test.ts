@@ -742,6 +742,6 @@ describe('H — Vsebina: [TEST] prefix, noga odjave, subject', () => {
   })
 
   it('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.31')
+    expect(APP_VERSION).toBe('1.314.32')
   })
 })

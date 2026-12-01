@@ -42,7 +42,20 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "scripts/**", "tests/**", ".superpowers/**"]
+  ignores: [
+    "node_modules/**",
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "examples/**",
+    "skills",
+    "scripts/**",
+    "tests/**",
+    ".superpowers/**",
+    // Untracked Playwright capture helpers; they are not application source.
+    ".shots/**",
+  ],
 }];
 
 export default eslintConfig;

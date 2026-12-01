@@ -1,18 +1,12 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { requirePermission, isResponse, ok, fail } from '@/lib/api'
+import { requirePermission, isResponse, ok, fail, isCentralRole } from '@/lib/api'
+import { guardResource } from '@/lib/tenant'
 import { nid, num, jstr, r2 } from '@/lib/map'
 import { batchCostPerUnit } from '@/lib/batch'
-import { weightedAvgCostCents } from '@/lib/procurement'
+import { applyWeightedStockIncrease } from '@/lib/procurement-stock'
 import { writeAudit } from '@/lib/audit-chain'
-import {
-  lotGovernanceColumnsReady,
-  usableBatchWhere,
-  usableBatchWhereLegacy,
-  sortUsableFefo,
-  BATCH_SELECT_FULL,
-  BATCH_SELECT_LEGACY,
-} from '@/lib/lot-governance'
+import { allocateBatchesTx, writeBatchAllocations } from '@/lib/batch-allocate'
 
 /**
  * OPS-10 val 3 (v1.79.0) — batch lifecycle transitions.
@@ -45,6 +39,12 @@ class BatchShortfallError extends Error {
   }
 }
 
+class BatchRouteError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission(req, 'inventory.manage')
   if (isResponse(user)) return user
@@ -59,17 +59,39 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     include: { BatchPreparationLine: true, InventoryItem: { select: { id: true, name: true } } },
   })
   if (!batch) return fail('Priprava ne obstaja.', 404)
+  const batchGuard = await guardResource(user, batch.locationId)
+  if (batchGuard) return batchGuard
   if (batch.status !== 'DRAFT') {
     return fail(`Samo osnutek (DRAFT) je mogoče ${action === 'complete' ? 'zaključiti' : 'preklicati'} — status je "${batch.status}".`, 409)
   }
 
   if (action === 'cancel') {
-    const updated = await db.batchPreparation.update({
-      where: { id },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), completedByName: user.name || '' },
-      include: { InventoryItem: { select: { name: true, unit: true } }, BatchPreparationLine: true },
-    })
-    await writeAudit(db, { userId: user.sub, action: 'BATCH_CANCELLED', entityType: 'BatchPreparation', entityId: id, details: jstr({ outputItemId: batch.outputItemId, outputQuantity: num(batch.outputQuantity) }) })
+    const cancelledAt = new Date()
+    let updated: { id: string; status: string; cancelledAt: Date | null } | null
+    try {
+      updated = await db.$transaction(async (tx) => {
+        const claim = await tx.batchPreparation.updateMany({
+          where: { id, locationId: batch.locationId, status: 'DRAFT' },
+          data: { status: 'CANCELLED', cancelledAt, completedByName: user.name || '' },
+        })
+        if (claim.count === 0) return null
+        const row = await tx.batchPreparation.findUnique({ where: { id }, select: { id: true, status: true, cancelledAt: true } })
+        if (!row) throw new BatchRouteError('Priprava ne obstaja.', 404)
+        await writeAudit(tx, {
+          userId: user.sub,
+          action: 'BATCH_CANCELLED',
+          entityType: 'BatchPreparation',
+          entityId: id,
+          details: jstr({ outputItemId: batch.outputItemId, outputQuantity: num(batch.outputQuantity) }),
+          locationId: batch.locationId,
+        })
+        return row
+      })
+    } catch (e) {
+      if (e instanceof BatchRouteError) return fail(e.message, e.status)
+      throw e
+    }
+    if (!updated) return fail('Priprava ni več v osnutku (že zaključena ali preklicana).', 409)
     return ok({ batch: { id: updated.id, status: updated.status, cancelledAt: updated.cancelledAt } })
   }
 
@@ -84,77 +106,72 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   let completed: { outputTxId: string; outNewQty: number }
   try {
     completed = await db.$transaction(async (tx) => {
+      // Claim pred vsakim stock write: dva vzporedna complete/cancel klica ne
+      // smeta dvakrat razknjižiti istega osnutka. Claim se ob napaki rollbacka.
+      const claim = await tx.batchPreparation.updateMany({
+        where: { id, locationId: batch.locationId, status: 'DRAFT' },
+        data: { status: 'COMPLETED', completedAt: now, completedByName: employeeName },
+      })
+      if (claim.count === 0) throw new BatchRouteError('Priprava je bila medtem že zaključena ali preklicana.', 409)
+
       // 1.–3. input lines: CAS decrement + FEFO series + StockTransaction
       for (const line of batch.BatchPreparationLine) {
         const qty = num(line.quantity)
         if (!(qty > 0)) continue
-        const inv = await tx.inventoryItem.findUnique({
-          where: { id: line.inventoryItemId },
-          select: { id: true, name: true, quantity: true, costPerUnit: true },
-        })
-        if (!inv) {
-          throw new BatchShortfallError([{ inventoryItemId: line.inventoryItemId, name: line.itemName || line.inventoryItemId, requested: qty, available: 0 }])
-        }
-        const prev = Math.max(0, num(inv.quantity))
-        const unitCost = num(line.costPerUnit) || num(inv.costPerUnit)
-
-        // inventory must NEVER go negative — CAS guard, shortfall aborts the batch
-        const cas = await tx.inventoryItem.updateMany({
-          where: { id: inv.id, quantity: { gte: qty } },
-          data: { quantity: { decrement: qty } },
-        })
-        if (cas.count !== 1) {
-          throw new BatchShortfallError([{ inventoryItemId: inv.id, name: inv.name || line.itemName, requested: qty, available: prev }])
-        }
-        const newQty = r3(prev - qty)
-
-        // FEFO series plan (issue #15: lot governance) — uporabne serije samo:
-        // blokirane (karantena/odpoklic), pretekle in odstranjene so IZKLJUČENE
-        // iz porabe pri pripravi; dialekt-determinističen vrstni red (nulls zadnji).
-        // tx namesto globalnega db: glej lotGovernanceColumnsReady (Prisma 7
-        // libsql — globalni query med transakcijo deadlocka do timeouta).
-        const lotReady = await lotGovernanceColumnsReady(tx)
-        const now = new Date()
-        const batchesRaw = await tx.inventoryBatch.findMany({
-          where: {
-            inventoryItemId: inv.id,
-            ...(lotReady ? usableBatchWhere(now) : usableBatchWhereLegacy(now)),
-          },
-          select: lotReady ? BATCH_SELECT_FULL : BATCH_SELECT_LEGACY,
-        })
-        const batches = sortUsableFefo(batchesRaw).slice(0, 50)
-        const batchStock = batches.reduce((s, b) => s + Math.max(0, num(b.quantityRemaining)), 0)
-        const useBatches = batches.length > 0 && batchStock > 0
-        let remaining = useBatches ? Math.min(qty, batchStock) : 0
-        const plannedAllocations: { batchId: string; alloc: number; status: string }[] = []
-        for (const b of batches) {
-          if (remaining <= 0.0005) break
-          let avail = Math.max(0, num(b.quantityRemaining))
-          let alloc = Math.min(avail, remaining)
-          let done = false
-          for (let attempt = 0; attempt < 3 && alloc > 0.0005; attempt++) {
-            const res = await tx.inventoryBatch.updateMany({
-              where: { id: b.id, quantityRemaining: { gte: alloc } },
-              data: { quantityRemaining: { decrement: alloc } },
-            })
-            done = res.count === 1
-            if (done) break
-            const fresh = await tx.inventoryBatch.findUnique({ where: { id: b.id }, select: { quantityRemaining: true } })
-            avail = Math.max(0, num(fresh?.quantityRemaining))
-            alloc = Math.min(avail, remaining)
+        let prev = 0
+        let newQty = 0
+        let unitCost = 0
+        let decremented = false
+        for (let attempt = 0; attempt < 5 && !decremented; attempt++) {
+          const inv = await tx.inventoryItem.findUnique({
+            where: { id: line.inventoryItemId },
+            select: { id: true, name: true, quantity: true, costPerUnit: true, locationId: true },
+          })
+          if (!inv) {
+            throw new BatchShortfallError([{ inventoryItemId: line.inventoryItemId, name: line.itemName || line.inventoryItemId, requested: qty, available: 0 }])
           }
-          if (!done || alloc <= 0.0005) continue
-          const bNew = r3(avail - alloc)
-          plannedAllocations.push({ batchId: b.id, alloc: r3(alloc), status: bNew <= 0.0005 ? 'EXHAUSTED' : b.status })
-          remaining = r3(remaining - alloc)
+          if (!isCentralRole(user) && !inv.locationId) {
+            throw new BatchRouteError('Sestavina nima dodeljene lokacije — dostop zavrnjen.', 403)
+          }
+          if (inv.locationId && inv.locationId !== batch.locationId) {
+            throw new BatchRouteError(`Sestavina "${inv.name || line.itemName}" pripada drugi lokaciji.`, 400)
+          }
+          prev = Math.max(0, num(inv.quantity))
+          if (prev + 0.0005 < qty) {
+            throw new BatchShortfallError([{ inventoryItemId: inv.id, name: inv.name || line.itemName, requested: qty, available: prev }])
+          }
+          unitCost = num(line.costPerUnit) || num(inv.costPerUnit)
+
+          // CAS na svežo količino + lokacijo; če se zaloga spremeni po branju,
+          // ponovi izračun/ledger iz novega stanja (ne zapisuj starega prevQty).
+          const cas = await tx.inventoryItem.updateMany({
+            where: { id: inv.id, quantity: inv.quantity, costPerUnit: inv.costPerUnit, locationId: inv.locationId },
+            data: { quantity: { decrement: qty } },
+          })
+          decremented = cas.count === 1
+          if (decremented) newQty = r3(prev - qty)
+        }
+        if (!decremented) {
+          throw new BatchRouteError(`Zaloga sestavine "${line.itemName}" se je sočasno spremenila — poskusite znova.`, 409)
         }
 
-        // FK order: StockTransaction FIRST, then allocations (P2003-safe, 32-c lesson)
+        // Shared FEFO allocator: location scope + status/date/location CAS are
+        // revalidated after every failed reservation, so a stale SELECT cannot
+        // consume a lot that moved, expired, or entered quarantine/recall.
+        const batchAllocation = await allocateBatchesTx(tx, line.inventoryItemId, qty, { locationId: batch.locationId })
+
+        // FK order: StockTransaction FIRST, then allocations (P2003-safe, 32-c lesson).
+        // Any quantity not covered by a valid in-scope lot remains explicitly
+        // visible in the ledger instead of silently appearing tracked.
         const txId = nid()
+        const inputNote = [batch.note || batch.id]
+        if (batchAllocation.untracked > 0.0005) {
+          inputNote.push(`Serijska alokacija: ${r3(batchAllocation.untracked)} ${line.unit} brez serije`)
+        }
         await tx.stockTransaction.create({
           data: {
             id: txId,
-            inventoryItemId: inv.id,
+            inventoryItemId: line.inventoryItemId,
             type: 'BATCH_INPUT',
             quantity: -qty,
             previousQty: prev,
@@ -162,36 +179,40 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
             costPerUnit: unitCost,
             totalCost: r2(unitCost * qty),
             reason: 'Priprava po serijah — odjem sestavin',
-            note: batch.note || batch.id,
+            note: inputNote.join('; '),
             employeeId,
             employeeName,
           },
         })
-        for (const p of plannedAllocations) {
-          if (p.status === 'EXHAUSTED') {
-            await tx.inventoryBatch.updateMany({ where: { id: p.batchId, quantityRemaining: { lte: 0.0005 } }, data: { status: 'EXHAUSTED' } })
-          }
-          await tx.stockBatchAllocation.create({
-            data: { id: nid(), batchId: p.batchId, stockTransactionId: txId, inventoryItemId: inv.id, quantity: p.alloc },
-          })
-        }
+        await writeBatchAllocations(tx, txId, line.inventoryItemId, batchAllocation.allocations)
         await tx.batchPreparationLine.update({ where: { id: line.id }, data: { inputStockTransactionId: txId } })
       }
 
-      // 4. output receipt: qty += outputQuantity, weighted-average cost
+      // 4. output receipt: quantity + weighted cost from one fresh CAS version.
+      if (!(outputQty > 0)) throw new BatchRouteError('Količina izhodnega artikla mora biti pozitivna.', 400)
       const output = await tx.inventoryItem.findUnique({
         where: { id: batch.outputItemId },
-        select: { id: true, name: true, quantity: true, costPerUnit: true },
+        select: { id: true, name: true, quantity: true, costPerUnit: true, locationId: true },
       })
-      if (!output) throw new Error('Izhodni artikel ne obstaja več.')
-      const outPrev = Math.max(0, num(output.quantity))
-      const outNewQty = r3(outPrev + outputQty)
-      const oldCostCents = Math.round(num(output.costPerUnit) * 100)
-      const newCostCents = weightedAvgCostCents(outPrev, oldCostCents, outputQty, Math.round(outUnitCost * 100))
-      await tx.inventoryItem.update({
-        where: { id: output.id },
-        data: { quantity: outNewQty, costPerUnit: newCostCents / 100, lastRestocked: now },
+      if (!output) throw new BatchRouteError('Izhodni artikel ne obstaja več.', 409)
+      if (!isCentralRole(user) && !output.locationId) {
+        throw new BatchRouteError('Izhodni artikel nima dodeljene lokacije — dostop zavrnjen.', 403)
+      }
+      if (output.locationId && output.locationId !== batch.locationId) {
+        throw new BatchRouteError('Izhodni artikel pripada drugi lokaciji kot priprava.', 400)
+      }
+      const outputStock = await applyWeightedStockIncrease(tx, {
+        inventoryItemId: output.id,
+        quantity: outputQty,
+        unitCost: outUnitCost,
+        locationId: output.locationId,
+        receivedAt: now,
       })
+      if (outputStock.kind === 'missing') throw new BatchRouteError('Izhodni artikel ne obstaja več.', 409)
+      if (outputStock.kind === 'foreign_location') throw new BatchRouteError('Izhodni artikel je bil med pripravo premaknjen z lokacije.', 409)
+      if (outputStock.kind === 'contended') throw new BatchRouteError('Zaloga izhodnega artikla se je sočasno spremenila — poskusite znova.', 409)
+      const outPrev = outputStock.previousQty
+      const outNewQty = outputStock.newQty
 
       const outputTxId = nid()
       await tx.stockTransaction.create({
@@ -231,10 +252,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         409,
         )
     }
+    if (e instanceof BatchRouteError) return fail(e.message, e.status)
     throw e
   }
 
-  await writeAudit(db, { userId: user.sub, action: 'BATCH_COMPLETED', entityType: 'BatchPreparation', entityId: batch.id, details: jstr({ outputItemId: batch.outputItemId, outputQuantity: outputQty, outputCostPerUnit: outUnitCost, totalInputCost, outputStockTransactionId: completed.outputTxId, lines: batch.BatchPreparationLine.length }) })
+  await writeAudit(db, {
+    userId: user.sub,
+    action: 'BATCH_COMPLETED',
+    entityType: 'BatchPreparation',
+    entityId: batch.id,
+    details: jstr({ outputItemId: batch.outputItemId, outputQuantity: outputQty, outputCostPerUnit: outUnitCost, totalInputCost, outputStockTransactionId: completed.outputTxId, lines: batch.BatchPreparationLine.length }),
+    locationId: batch.locationId,
+  })
 
   return ok({
     batch: {

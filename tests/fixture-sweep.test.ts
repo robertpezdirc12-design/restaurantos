@@ -79,6 +79,104 @@ describe('fixture-sweep — Task 58 (higiena testnih fiksur)', () => {
     expect(await db.deliveryZone.count({ where: { id: autoChildId } })).toBe(0)
   })
 
+  test('starši z nid() otroki se počistijo po lokacijskem prehodu brez FK šuma', async () => {
+    await sweepTestFixtures(db, [P])
+    const locId = `${P}loc-deferred-${RUN}`
+    await db.location.create({ data: { id: locId, name: `${P}Deferred`, code: `SW58D-${RUN.toUpperCase()}` } })
+
+    // Nid()-lot na nid()-artiklu: InventoryItem mora počakati, da lokacijski
+    // prehod izbriše lot. Drugi artikel pokriva odloženi ID-prehod (ID s predpono,
+    // a brez locationId), prvi pa pozni FIELD_SWEEP po name.
+    const nameOnlyItemId = `auto-sweep58-name-${RUN}`
+    const idOnlyItemId = `${P}item-id-${RUN}`
+    await db.inventoryItem.create({ data: { id: nameOnlyItemId, name: `${P}name-item-${RUN}`, unit: 'kg', locationId: null } })
+    await db.inventoryItem.create({ data: { id: idOnlyItemId, name: `id-item-${RUN}`, unit: 'kg', locationId: null } })
+    const batchIds = [`auto-sweep58-batch-name-${RUN}`, `auto-sweep58-batch-id-${RUN}`]
+    for (const [index, inventoryItemId] of [nameOnlyItemId, idOnlyItemId].entries()) {
+      await db.inventoryBatch.create({
+        data: {
+          id: batchIds[index]!, inventoryItemId, locationId: locId,
+          lotNumber: `SW58D-${RUN}-${index}`, receivedAt: new Date(),
+          quantityInitial: 5, quantityRemaining: 5, unit: 'kg',
+        },
+      })
+    }
+    const preparationId = `auto-sweep58-prep-${RUN}`
+    const preparationLineId = `auto-sweep58-prepline-${RUN}`
+    await db.batchPreparation.create({
+      data: {
+        id: preparationId, locationId: locId, outputItemId: nameOnlyItemId,
+        outputQuantity: 1, outputUnit: 'kg',
+      },
+    })
+    await db.batchPreparationLine.create({
+      data: { id: preparationLineId, preparationId, inventoryItemId: idOnlyItemId, quantity: 1, costPerUnit: 1 },
+    })
+    const wasteId = `auto-sweep58-waste-${RUN}`
+    await db.wasteRecord.create({
+      data: {
+        id: wasteId, locationId: locId, inventoryItemId: nameOnlyItemId, quantity: 1,
+        unit: 'kg', reason: 'sweep regression', costPerUnit: 1, totalCost: 1,
+      },
+    })
+
+    // PO/GRN z nid() ID-ji so locacijski otroci dobavitelja, ne pa ID kandidati.
+    const supplierId = `${P}supplier-deferred-${RUN}`
+    const poId = `auto-sweep58-po-${RUN}`
+    const grnId = `auto-sweep58-grn-${RUN}`
+    await db.supplier.create({ data: { id: supplierId, name: `SW58 Supplier ${RUN}`, code: `SW58-${RUN}` } })
+    await db.purchaseOrder.create({
+      data: {
+        id: poId, poNumber: `PO-SW58-${RUN}`, supplierId, status: 'draft', locationId: locId,
+        subtotal: 0, vatAmount: 0, totalAmount: 0,
+      },
+    })
+    await db.goodsReceipt.create({
+      data: { id: grnId, grnNumber: `GRN-SW58-${RUN}`, purchaseOrderId: poId, supplierId, locationId: locId },
+    })
+
+    // StaffShift z nid() ID-jem blokira Employee, dokler ga lokacijski prehod ne odstrani.
+    const employeeId = `${P}employee-deferred-${RUN}`
+    const shiftId = `auto-sweep58-shift-${RUN}`
+    await db.employee.create({
+      data: {
+        id: employeeId, name: `SW58 Employee ${RUN}`, email: `${employeeId}@test.local`,
+        role: 'staff', status: 'active', sessionVersion: 0, pin: `${P}pin-${RUN}`,
+      },
+    })
+    await db.staffShift.create({
+      data: { id: shiftId, employeeId, shiftDate: new Date(), startTime: '10:00', endTime: '16:00', locationId: locId },
+    })
+
+    // Organization je prepoznana samo po slug; Brand/Property samo po ID-ju.
+    const organizationId = `auto-sweep58-org-${RUN}`
+    const brandId = `${P}brand-deferred-${RUN}`
+    const propertyId = `${P}property-deferred-${RUN}`
+    await db.organization.create({
+      data: { id: organizationId, name: `SW58 Organization ${RUN}`, slug: `${P}org-slug-${RUN}` },
+    })
+    await db.brand.create({ data: { id: brandId, organizationId, name: `SW58 Brand ${RUN}` } })
+    await db.property.create({ data: { id: propertyId, brandId, name: `SW58 Property ${RUN}` } })
+
+    const res = await sweepTestFixtures(db, [P])
+
+    expect(res.errors).toEqual([])
+    expect(res.remainingLocations).toBe(0)
+    expect(await db.inventoryItem.count({ where: { id: { in: [nameOnlyItemId, idOnlyItemId] } } })).toBe(0)
+    expect(await db.inventoryBatch.count({ where: { id: { in: batchIds } } })).toBe(0)
+    expect(await db.batchPreparation.count({ where: { id: preparationId } })).toBe(0)
+    expect(await db.batchPreparationLine.count({ where: { id: preparationLineId } })).toBe(0)
+    expect(await db.wasteRecord.count({ where: { id: wasteId } })).toBe(0)
+    expect(await db.supplier.count({ where: { id: supplierId } })).toBe(0)
+    expect(await db.purchaseOrder.count({ where: { id: poId } })).toBe(0)
+    expect(await db.goodsReceipt.count({ where: { id: grnId } })).toBe(0)
+    expect(await db.employee.count({ where: { id: employeeId } })).toBe(0)
+    expect(await db.staffShift.count({ where: { id: shiftId } })).toBe(0)
+    expect(await db.property.count({ where: { id: propertyId } })).toBe(0)
+    expect(await db.brand.count({ where: { id: brandId } })).toBe(0)
+    expect(await db.organization.count({ where: { id: organizationId } })).toBe(0)
+  })
+
   test('faza 0b: API-račun (nid() id) na testnem naročilu NE povzroča P2003 šuma (Receipt.orderId Restrict)', async () => {
     // Natančno vzorec issue19 G1 (fiskalni storno): naročilo z id-predpono +
     // račun, ustvarjen prek API-ja — nid() id BREZ predpone (predpona živi v

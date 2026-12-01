@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'bun:test'
-import { resolveTargetsByRule, type NotificationRule, type PushTarget } from '@/lib/push'
+import { buildSubscriptionWhere, resolveTargetsByRule, type NotificationRule, type PushTarget } from '@/lib/push'
 import {
   lowStockThreshold,
   isBelowLowStock,
   shouldSendLowStockAlert,
   lowStockBody,
+  lowStockAlertLocationId,
+  groupLowStockByLocation,
 } from '@/lib/low-stock'
 import { normalizeDursInput, normalizeDursResponse, pickDursEntry } from '@/lib/durs'
 import {
@@ -73,6 +75,29 @@ describe('OPS-8 val 2 — low-stock rules', () => {
     expect(lowStockBody(['A', 'B'])).toBe('A, B')
     expect(lowStockBody(['1', '2', '3', '4', '5'])).toBe('1, 2, 3, 4, 5')
     expect(lowStockBody(['1', '2', '3', '4', '5', '6', '7'])).toBe('1, 2, 3, 4, 5 … (+2)')
+  })
+
+  it('low-stock notification scope: item location wins; verified order location scopes legacy items', () => {
+    expect(lowStockAlertLocationId('loc-item', 'loc-order')).toBe('loc-item')
+    expect(lowStockAlertLocationId(null, 'loc-order')).toBe('loc-order')
+    expect(lowStockAlertLocationId('', 'loc-order')).toBe('loc-order')
+    expect(lowStockAlertLocationId(null, null)).toBeNull()
+
+    const groups = groupLowStockByLocation([
+      { itemId: 'a1', label: 'A1', locationId: 'loc-A' },
+      { itemId: 'legacy', label: 'Legacy', locationId: lowStockAlertLocationId(null, 'loc-A') },
+      { itemId: 'b1', label: 'B1', locationId: 'loc-B' },
+      { itemId: 'unknown', label: 'Unknown', locationId: lowStockAlertLocationId(null, null) },
+    ])
+    expect([...groups.keys()]).toEqual(['loc-A', 'loc-B'])
+    expect(groups.get('loc-A')?.map((item) => item.itemId)).toEqual(['a1', 'legacy'])
+    expect(groups.get('loc-B')?.map((item) => item.itemId)).toEqual(['b1'])
+  })
+
+  it('low-stock dispatcher targets map to employees at exactly that location', () => {
+    const where = buildSubscriptionWhere({ roles: ['warehouse', 'manager'], locationId: 'loc-A' })
+    expect(where?.Employee.locationId).toBe('loc-A')
+    expect(where?.Employee.role?.in).toEqual(['warehouse', 'manager'])
   })
 })
 
