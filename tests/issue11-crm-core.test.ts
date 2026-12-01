@@ -741,7 +741,7 @@ describe('H — Vsebina: [TEST] prefix, noga odjave, subject', () => {
     expect(testBody).toContain('[TEST')
   })
 
-  it('verzija aplikacije je dvignjena na 1.141.0', () => {
+  it('APP_VERSION sledi različici iz osrednjega registra', () => {
     expect(APP_VERSION).toBe('1.314.21')
   })
 })

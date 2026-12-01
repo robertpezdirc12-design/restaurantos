@@ -635,7 +635,7 @@ describe('v288 Ç3: centralni sweep s 139 predponami (živi ostanki → 0 + varn
 // ── Ž) REGISTRI ──────────────────────────────────────────────────────────
 
 describe('v288 Ž: registri', () => {
-  test('verzija 1.311.0 (version.ts ena resnica)', () => {
+  test('APP_VERSION sledi različici iz osrednjega registra', () => {
     expect(APP_VERSION).toBe('1.314.21')
   })
 

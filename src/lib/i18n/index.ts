@@ -33,8 +33,9 @@ const DICTS: Record<Locale, Record<string, string>> = { sl, hr, en, de, it }
 /**
  * EN/DE/IT so namerno delni slovarji: gostujoče površine so pokrite v celoti;
  * osebni/staff moduli se prevajajo postopno po valovih (obseg in napredek sta
- * zabeležena v docs/RESTAURANTOS-AUDIT.md §8 in worklogu). Neznan/nepreveden ključ
- * varno pade na SL, nikoli na prazen niz ali del surovega ključa.
+ * zabeležena v docs/RESTAURANTOS-AUDIT.md §8 in worklogu). Nepreveden ključ, ki
+ * obstaja v SL, varno pade nanj; če manjka tudi v SL, `t()` vrne celoten ključ
+ * kot viden QA-signal, nikoli prazen niz ali njegov del.
  *
  * EN_GUEST_PREFIXES ostaja javno ime/API (uvažajo ga testi) za predpone, katerih
  * 100-odstotno pokritost v EN/DE/IT uveljavlja tests/i18n-guest.test.ts. Staff

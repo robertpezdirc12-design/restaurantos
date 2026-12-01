@@ -455,7 +455,7 @@ describe('v241 E · POST /api/orders/[id]/fire (refaktor na helper)', () => {
 // ─────────────────────────── Ž · registri ───────────────────────────
 
 describe('v241 Ž · registri in dokumentacija', () => {
-  it('Ž1: APP_VERSION je 1.243.0', () => {
+  it('Ž1: APP_VERSION sledi aktivni različici iz registra', () => {
     expect(APP_VERSION).toBe('1.314.21')
   })
 

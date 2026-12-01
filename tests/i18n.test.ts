@@ -1,5 +1,6 @@
 /**
- * Testi dvojezičnosti SL/HR (issue #1 triage — velik prečni sklop).
+ * Testi i18n SL/HR ter delnih gostujočih/staff slovarjev EN/DE/IT
+ * (issue #1 triage — velik prečni sklop).
  *
  * Acceptance po triage:
  *  - »v prevodih ne sme ostajati mešanica jezikov ali manjkajoči ključi« → pariteta slovarjev;
@@ -15,6 +16,7 @@ import {
 } from '../src/lib/i18n'
 import { sl } from '../src/lib/i18n/sl'
 import { hr } from '../src/lib/i18n/hr'
+import { getLanguageToggleAccessibleLabels, isLanguageTogglePressed } from '../src/components/i18n'
 
 describe('i18n — slovarji', () => {
   test('pariteta: vsak ključ iz SL obstaja v HR (in obratno)', () => {
@@ -63,10 +65,32 @@ describe('i18n — t() in normalizacija', () => {
     expect(LOCALES).toEqual(['sl', 'hr', 'en', 'de', 'it'])
   })
 
-  test('dashboard language toggle marks only the selected locale as pressed', () => {
-    const src = readFileSync(join(process.cwd(), 'src/components/i18n.tsx'), 'utf8')
-    expect(src).toContain('const pressed = (l: Locale): boolean => locale === l')
-    expect(src).not.toContain("(l === 'sl' && locale === 'en')")
+  test('dashboard language toggle marks exactly the selected locale as pressed', () => {
+    const pressedByLocale = LOCALES.map((selected) =>
+      LOCALES.filter((candidate) => isLanguageTogglePressed(selected, candidate)),
+    )
+    expect(pressedByLocale).toEqual(LOCALES.map((locale) => [locale]))
+  })
+
+  test('dashboard toggle accessible names are translated for EN/DE/IT', () => {
+    expect({
+      en: getLanguageToggleAccessibleLabels('en'),
+      de: getLanguageToggleAccessibleLabels('de'),
+      it: getLanguageToggleAccessibleLabels('it'),
+    }).toEqual({
+      en: {
+        group: 'Choose language',
+        buttons: { sl: 'Slovenian', hr: 'Croatian', en: 'English', de: 'German', it: 'Italian' },
+      },
+      de: {
+        group: 'Sprache wählen',
+        buttons: { sl: 'Slowenisch', hr: 'Kroatisch', en: 'Englisch', de: 'Deutsch', it: 'Italienisch' },
+      },
+      it: {
+        group: 'Scegli la lingua',
+        buttons: { sl: 'Sloveno', hr: 'Croato', en: 'Inglese', de: 'Tedesco', it: 'Italiano' },
+      },
+    })
   })
 
   test('t(sl) vrne natanko prvotna besedila (§18)', () => {

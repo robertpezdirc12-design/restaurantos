@@ -2,8 +2,6 @@
 
 > **Novi delovni zapisi: NA VRH te datoteke** (najnovejše zgoraj, kot doslej).
 > **Zgodovina** (vsi zapisi pred temi 10): **[worklog-ARCHIVE.md](./worklog-ARCHIVE.md)**.
->
-> **Sidra regresijskih testov za stare delovne zapise** (vsebina ostaja v zgodovini spodaj): `Task ID: v1.312.0-410-prisma7-safety-hardening`, `Task ID: v1.312.0-409-dashboard-val`, `Task ID: v1.312.0-prisma7-nadgradnja-x`.
 
 ---
 
@@ -19,9 +17,10 @@ Task ID: v1.314.21-lang-toggle-w22
 - fallback `lbl.title` → **`emp.bootstrapActive`** (lbl preveden; `emp.*` preverjen z `bun -e`: 57 še neprevedenih ključev);
 - SHARED DE `lbl.print.item` = SL `Artikel` (EN `Item`, IT `Articolo`); IT deduje DE set;
 - doc §8 števec **2362 → 2422** in +60 v `v1.314.21`;
-- sweep `1.314.20` → **`1.314.21`** + Task ID `v1.314.21-lang-toggle-w22` + zgodovinski val21 zapisi ohranjeni.
+- sweep `1.314.20` → **`1.314.21`** + Task ID `v1.314.21-lang-toggle-w22` + zgodovinski val21 zapisi ohranjeni;
+- code review popravki: dostopna imena preklopnika uporabijo prevedene `guest.lang.*`; test preverja selekcijsko logiko (ne izvornega niza); zgodovinski worklog testi iščejo dejanske zapise, ne 60-KB bližnjic; zastareli naslovi verzijskih testov so nevtralni.
 
-**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6311 pass / 0 fail** (301 datotek, 139750 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK; `check-secrets` OK; `check-schema-drift` **142/142**. Jezikovni repro: EN `Sign in` → klik HR `Prijava` → klik DE `Anmelden`; po popravku sočasnega `aria-pressed` pri EN je vedno označen samo izbrani jezik. `lbl.*` pariteta **60/60** za EN/DE/IT, slovarji **2422/2422/2422**, 0 manjkajočih, 0 neprevedenih razen dokumentiranega DE `Artikel`, 0 placeholder razlik; naslednji fallback `emp.bootstrapActive`.
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6312 pass / 0 fail** (301 datotek, 139750 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK; `check-secrets` OK; `check-schema-drift` **142/142**. Jezikovni repro: EN `Sign in` → klik HR `Prijava` → klik DE `Anmelden`; `aria-pressed` označi le izbrani locale, skupina in jezikovni gumbi pa imajo lokalizirana dostopna imena. `lbl.*` pariteta **60/60** za EN/DE/IT, slovarji **2422/2422/2422**, 0 manjkajočih, 0 neprevedenih razen dokumentiranega DE `Artikel`, 0 placeholder razlik; naslednji fallback `emp.bootstrapActive`.
 
 ---
 

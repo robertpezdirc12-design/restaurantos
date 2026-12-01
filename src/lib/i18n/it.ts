@@ -1,11 +1,12 @@
 /**
  * P3-21 (TRZNA-VRZELI-2026 §4) — ITALIJANSKI slovar, NAMERNO DELNI.
  *
- * Obseg: SAMO gostujoče strani — QR meni (/m), kiosk (/kiosk), customer display
- * (/display), javna plačilna povezava (/pay/<token>), rezervacijski widget
- * (/r/<token>), status etikete (/label/<token>) in spletni portal (/s/<token>)
- * → enak obseg kot EN (P1-5): predpone 'guest.', 'pay.', 'resv.public.',
- * 'lbl.public.', 'web.store.'. Italijansko govoreči gostje (Italija, primorska
+ * Gostujoče površine — QR meni (/m), kiosk (/kiosk), prikazovalnik (/display),
+ * plačilna povezava (/pay/<token>), rezervacije (/r/<token>), status etikete
+ * (/label/<token>) in spletni portal (/s/<token>) — so v celoti prevedene. Staff
+ * UI se prevaja postopno po valovih (obseg/napredek: audit §8 in worklog).
+ * Gostovski slovar pokriva predpone 'guest.', 'pay.', 'resv.public.',
+ * 'lbl.public.' in 'web.store.' po vzorcu EN (P1-5). Italijansko govoreči gostje (Italija, primorska
  * meja) so druga največja turistična skupina v SI.
  *
  * Register: neformalna oblika (tu) — naraven ton italijanskih gostovskih

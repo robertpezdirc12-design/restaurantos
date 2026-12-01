@@ -1,11 +1,12 @@
 /**
  * P3-21 (TRZNA-VRZELI-2026 §4) — NEMŠKI slovar, NAMERNO DELNI.
  *
- * Obseg: SAMO gostujoče strani — QR meni (/m), kiosk (/kiosk), customer display
- * (/display), javna plačilna povezava (/pay/<token>), rezervacijski widget
- * (/r/<token>), status etikete (/label/<token>) in spletni portal (/s/<token>)
- * → enak obseg kot EN (P1-5): predpone 'guest.', 'pay.', 'resv.public.',
- * 'lbl.public.', 'web.store.'. Nemško govoreči gostje (Avstrija/Nemčija/Švica)
+ * Gostujoče površine — QR meni (/m), kiosk (/kiosk), prikazovalnik (/display),
+ * plačilna povezava (/pay/<token>), rezervacije (/r/<token>), status etikete
+ * (/label/<token>) in spletni portal (/s/<token>) — so v celoti prevedene. Staff
+ * UI se prevaja postopno po valovih (obseg/napredek: audit §8 in worklog).
+ * Gostovski slovar pokriva predpone 'guest.', 'pay.', 'resv.public.',
+ * 'lbl.public.' in 'web.store.' po vzorcu EN (P1-5). Nemško govoreči gostje (Avstrija/Nemčija/Švica)
  * so največja turistična skupina v SI/HR za obalo in gore.
  *
  * Register: državna oblika (Sie) — konvencija gostinstva v nemško govorečem

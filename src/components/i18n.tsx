@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * Dvojezičnost SL/HR (issue #1 triage) — React wiring za centralni i18n.
+ * Lokalizacija SL/HR ter gostujoče EN/DE/IT in postopno staff prevajanje —
+ * React wiring za centralni i18n.
  *
  * - `I18nProvider` — context { locale, setLocale, t } (preklop BREZ reload-a:
  *   le re-render, stanje podatkov ostane — triage zahteva »brez izgube trenutnega dela«);
@@ -31,6 +32,21 @@ const listeners = new Set<() => void>()
  */
 export function staffUiLocale(l: Locale): Locale {
   return l === 'en' || l === 'de' || l === 'it' ? 'sl' : l
+}
+
+/** Pure predicate used by the toggle and its accessibility regression test. */
+export function isLanguageTogglePressed(selected: Locale, candidate: Locale): boolean {
+  return selected === candidate
+}
+
+/** Localized accessible names for the five-language staff toggle. */
+export function getLanguageToggleAccessibleLabels(locale: Locale): {
+  group: string
+  buttons: Record<Locale, string>
+} {
+  const buttons = {} as Record<Locale, string>
+  for (const candidate of LOCALES) buttons[candidate] = coreT(locale, `guest.lang.${candidate}`)
+  return { group: coreT(locale, 'guest.lang.aria'), buttons }
 }
 
 function loadStoredLocale(): void {
@@ -134,20 +150,21 @@ export function useI18n(): I18nContextValue {
  * ključe uporabi izbrani locale; neprevedeni staff ključi varno padejo na SL.
  */
 export function LanguageToggle({ className }: { className?: string }) {
-  const { locale, setLocale, t } = useI18n()
-  const pressed = (l: Locale): boolean => locale === l
+  const { locale, setLocale } = useI18n()
+  const accessibleLabels = getLanguageToggleAccessibleLabels(locale)
+  const pressed = (l: Locale): boolean => isLanguageTogglePressed(locale, l)
   return (
     <div
       className={`os-language-toggle inline-flex items-center rounded-lg border border-stone-200 bg-white p-0.5 text-xs font-semibold ${className || ''}`}
       role="group"
-      aria-label={t('lang.aria')}
+      aria-label={accessibleLabels.group}
     >
       {LOCALES.map((l) => (
         <button
           key={l}
           type="button"
           aria-pressed={pressed(l)}
-          aria-label={t(`lang.${l}`)}
+          aria-label={accessibleLabels.buttons[l]}
           onClick={() => setLocale(l)}
           className={`rounded-md px-1.5 sm:px-2 py-1 transition ${
             pressed(l)

@@ -268,7 +268,7 @@ describe('v283 Č3: centralni sweep z 135 predponami (proračun + varnost realni
 // ── Ž) REGISTRI ──────────────────────────────────────────────────────────
 
 describe('v283 Ž: registri', () => {
-  test('verzija 1.311.0 (version.ts ena resnica)', () => {
+  test('APP_VERSION sledi različici iz osrednjega registra', () => {
     expect(APP_VERSION).toBe('1.314.21')
   })
 

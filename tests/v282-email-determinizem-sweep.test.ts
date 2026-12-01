@@ -228,7 +228,7 @@ describe('v282 Č3: sweep pobira vse štiri oblike novih vrstic', () => {
 // ── Ž) REGISTRI ──────────────────────────────────────────────────────────
 
 describe('v282 Ž: registri', () => {
-  test('verzija 1.311.0 (version.ts ena resnica)', () => {
+  test('APP_VERSION sledi različici iz osrednjega registra', () => {
     expect(APP_VERSION).toBe('1.314.21')
   })
 

@@ -467,7 +467,7 @@ describe('v1.230.0 E — žičenje v plačilni tok in prilive', () => {
 /* ─────────────── Ž — verzija + registri (doc-truth) ─────────────── */
 
 describe('v1.230.0 Ž — verzija + registri', () => {
-  test('Ž1: verzija je dvignjena na 1.238.0 (version.ts + compose oznaka)', () => {
+  test('Ž1: APP_VERSION in compose oznaka sledita aktivnemu registru', () => {
     expect(APP_VERSION).toBe('1.314.21')
     expect(readFileSync('src/lib/version.ts', 'utf8')).toContain("'1.314.21'")
     expect(readFileSync('deploy/docker-compose.yml', 'utf8')).toContain('restaurantos:1.314.21')

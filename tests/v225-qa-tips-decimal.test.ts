@@ -186,7 +186,7 @@ describe('v225 Č2 · ure v distribucijah nosijo sl-SI vejico kot sosednji znesk
 /* ── verzija ───────────────────────────────────────────────────────────── */
 
 describe('v225 Č · verzija + dokumentacija', () => {
-  test('verzija je dvignjena na 1.238.0 (version.ts)', () => {
+  test('APP_VERSION sledi različici iz osrednjega registra', () => {
     expect(APP_VERSION).toBe('1.314.21')
     expect(read('src/lib/version.ts')).toContain("'1.314.21'")
   })
@@ -199,7 +199,7 @@ describe('v225 Č · verzija + dokumentacija', () => {
     expect(read('docs/PRD-LOKALNA-BAZA.md')).toContain('QA-val v1.227.0')
   })
 
-  test('worklog vnos na vrhu (Task ID: v1.228.0)', () => {
+  test('worklog vsebuje Task ID vala in ohranja vrstni red zgodovine', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
     expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
     expect(wl.indexOf('Task ID: v1.227.0')).toBeLessThan(wl.indexOf('Task ID: v1.224.0'))
