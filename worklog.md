@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.16-lang-toggle-w17
+Task ID: v1.314.17-lang-toggle-w18
+
+## Jezikovni preklopec val 18: delovni čas tc.* (v1.314.17)
+
+**Nadaljevanje strategije A** (valovi 1–17 zlit s PR #174–#190; produkcija na `a1f7ad1` = val 17). Osemnajsti val pokriva **vseh 65 preostalih `tc.*` ključev** — delovni čas: prijava/odjava izmene, odmori, ročni vnosi, potrditve ekipe, tipi odsotnosti (navadno/nadure/bolniška/dopust/praznik).
+
+**Števci:** EN/DE/IT 2111 → **2176/2176/2176**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po osemnajstih valovih **1901 staff ključev** prevedenih; preostalih ~2400 (hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `tc.typeRegular` → **`hh.title`** (tc preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN+DE `tc.okClockOutPay` (" ({pay})");
+- doc §8 EN števec 2111 → **2176**;
+- sweep `1.314.16` → **`1.314.17`** + Task ID `v1.314.17-lang-toggle-w18` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val17 nazaj na 1.314.16).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 17: klic vodje callv.* (v1.314.16)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.16-lang-toggle-w17
 - sweep `1.314.15` → **`1.314.16`** + Task ID `v1.314.16-lang-toggle-w17` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val16 nazaj na 1.314.15).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.16, val 17):** PR **#190** zlit v `main` — merge commit **`a1f7ad1`** (2026-12-01 08:30:51Z). CI prilagoditve `46551370464` SUCCESS; glavni main CI `46607639452` SUCCESS (+ `46607639485` SUCCESS).
+**🎉 VERCEL PRODUKCIJA = `a1f7ad1` (#190, val 17):** webhook je sam sprožil deploy 4 s po mergeu (08:30:55Z) — production deployment **`dpl_bavqDNKZ5c8qbBPEs4dojTyZooQq`**, state READY, `readySubstate: PROMOTED`. **Vseh 17 valov (#174–#190) je v produkciji** — jezikovni preklopec deluje v EN/DE/IT za vseh 2111 ključev. Prejšnja `fd516e3` (#187) zamenjana; kvota NI bila porabljena (webhook je zadel sam).
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 17 valov zlitih in v produkciji (#174–#190); EN/DE/IT **2111/2111/2111** (skupaj 1836 prevedenih); preostali valovi: **tc 65**, hh 63… (merilo: največje skupine).
 
 ---
 
