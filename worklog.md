@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.15-lang-toggle-w16
+Task ID: v1.314.16-lang-toggle-w17
+
+## Jezikovni preklopec val 17: klic vodje callv.* (v1.314.16)
+
+**Nadaljevanje strategije A** (valovi 1–16 zlit s PR #174–#189). Sedemnajsti val pokriva **vseh 67 preostalih `callv.*` ključev** — klic vodje: zahteve osebja, prevzem/razrešitev, eskalacije, push dostava, nastavitve, statistika.
+
+**Števci:** EN/DE/IT 2044 → **2111/2111/2111**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po sedemnajstih valovih **1836 staff ključev** prevedenih; preostalih ~2450 (tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `callv.new` → **`tc.typeRegular`** (callv preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN +`callv.card.age`; DE +`callv.card.age` (IT deduje DE; DE `{n} Min.` različen od SL `{n} min`, EN/IT enaka);
+- doc §8 EN števec 2044 → **2111**;
+- sweep `1.314.15` → **`1.314.16`** + Task ID `v1.314.16-lang-toggle-w17` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val16 nazaj na 1.314.15).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 16: inventura/zaloga inv.* (v1.314.15)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.15-lang-toggle-w16
 - sweep `1.314.14` → **`1.314.15`** + Task ID `v1.314.15-lang-toggle-w16` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val15 nazaj na 1.314.14).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.15, val 16):** PR **#189** zlit v `main` — merge commit **`80a1e41`** (2026-12-01 00:52:04Z). CI prilagoditve `46546247340` SUCCESS; glavni main CI `46548716458` SUCCESS (+ `46548716438` SUCCESS).
+**Vercel stanje po mergeu:** produkcija **`fd516e3`** (#187, val 14) — webhook za #188/#189 še ni prišel (2× čakanje + `list_deployments`); `create_deployment` ob 00:20Z → **402 še porabljen** (reset okoli 23:50Z 1.12., 24 h od zadnjega uspešnega). **NE ponavljati danes**; webhook lahko pride sam (kot za #187). 14 valov v produkciji; valovi 15–16 na `main`, čakajo deploy.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 16 valov zlitih (#174–#189), 14 v produkciji; EN/DE/IT **2044/2044/2044** (skupaj 1769 prevedenih); preostali valovi: **callv 67**, tc 65, hh 63… (merilo: največje skupine).
 
 ---
 

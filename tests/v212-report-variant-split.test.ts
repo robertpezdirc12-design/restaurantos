@@ -238,8 +238,8 @@ describe('v1.212.0 — Č2: disk kontrakt ožičenja', () => {
 /* ── Č3 — registri (verzija + oznaka slike) ───────────────────────────────── */
 describe('v1.212.0 — Č3: registri', () => {
   it('verzija 1.238.0 (toBe + ubežen regex)', () => {
-    expect(APP_VERSION).toBe('1.314.15')
-    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1.314.15'/)
+    expect(APP_VERSION).toBe('1.314.16')
+    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1.314.16'/)
   })
 
   it('oznaka slike ↔ APP_VERSION (docker-compose.yml)', () => {
