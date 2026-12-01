@@ -377,6 +377,6 @@ describe('vatBreakdownAfterDiscount — osnova za FURS TaxesPerSeller', () => {
 
 describe('REGISTRI — val v1.133.0 (issue #71 + hidracijski popravek useInViewOnce — React #418)', () => {
   test('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.22')
+    expect(APP_VERSION).toBe('1.314.23')
   })
 })

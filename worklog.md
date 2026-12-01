@@ -5,6 +5,25 @@
 
 ---
 
+Task ID: v1.314.23-lang-toggle-w24
+
+## Jezikovni preklop val 24: HACCP kontrolni načrti haccpPlan.* (v1.314.23)
+
+**Nadaljevanje strategije A** (valovi 1–23). Val 24 prevaja **vseh 53 staff ključev `haccpPlan.*`** — nastavitve kontrolnih načrtov, meritve, pragove, urnike in verifikacijo. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. W23 ostaja v odprtem PR #196; val 24 nadaljuje na isti aktivni veji.
+
+**Števci:** EN/DE/IT 2479 → **2532/2532/2532**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 24 valovih je prevedenih **2257 staff ključev**, do polne paritete ostane **1852**. Naslednja skupina: `dost.*` (53), nato `disc.*` (52).
+
+**Testi in varovala:**
+- izvorni set `haccpPlan.*`: **53/53** enak v SL/HR in prej odsoten v EN/DE/IT; placeholderji so paritetni;
+- fallback se premakne z `haccpPlan.title` na preverjeni neprevedeni ključ **`dost.autoAccept.title`**;
+- SHARED `haccpPlan.stepsCount` je nevtralna `{n} {w}` predloga v vseh jezikih; samostalnik se pravilno lokalizira prek `noun.korak.*`;
+- SHARED samo v EN: `haccpPlan.rangeMin` = `Minimum`, naraven tehnični izraz; DE/IT uporabljata prevedeni `Mindestwert`/`Minimo`;
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.23` / `v1.314.23-lang-toggle-w24`.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6317 pass / 0 fail** (301 datotek, 140135 expect); ciljna i18n testa = **124 pass / 0 fail** (1626 expect); `npm run typecheck` OK; `npm run build` OK (obstoječe Turbopack opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift.py` **142/142** brez drifta; ESLint za spremenjene TypeScript datoteke **0 napak** (111 opozoril, ker so testne datoteke ignorirane); `git diff --check` OK. Polni `npm run lint` za ta val ni bil ponovljen; W23 zabeleži znano omejitev `.shots/*.cjs`. Slovarji EN/DE/IT so **2532/2532/2532**, `haccpPlan.*` **53/53** v vsakem jeziku; SL/HR ostaneta **4384/4384**.
+
+---
+
 Task ID: v1.314.22-lang-toggle-w23
 
 ## Jezikovni preklopec val 23: zaposleni emp.* (v1.314.22)

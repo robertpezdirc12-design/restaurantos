@@ -292,8 +292,8 @@ describe('gapwave — i18n (sl+hr pariteta; dinamični ključi)', () => {
 
 describe('gapwave — val v1.311.0', () => {
   test('APP_VERSION in compose pin', () => {
-    expect(APP_VERSION).toBe('1.314.22')
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.22')
+    expect(APP_VERSION).toBe('1.314.23')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.23')
   })
 
   test('POROCILA-PRAVILA.md obstaja in dokumentira COGS basis + kaj NI prihodek', () => {

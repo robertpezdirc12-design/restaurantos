@@ -269,16 +269,16 @@ describe('v283 Č3: centralni sweep z 135 predponami (proračun + varnost realni
 
 describe('v283 Ž: registri', () => {
   test('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.22')
+    expect(APP_VERSION).toBe('1.314.23')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.22')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.23')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.22-lang-toggle-w23')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.23-lang-toggle-w24')
   })
 
   test('i18n nedotaknjen: 4384/4384 (0 novih ključev — val brez UI)', () => {

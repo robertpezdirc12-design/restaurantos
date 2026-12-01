@@ -9,12 +9,12 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (`emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
+ *    pokritost in placeholderje (`haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { t, enGuestGaps, deGuestGaps, itGuestGaps, normalizeLocale, isLocale, htmlLangTag } from '../src/lib/i18n'
+import { t, nounKey, enGuestGaps, deGuestGaps, itGuestGaps, normalizeLocale, isLocale, htmlLangTag } from '../src/lib/i18n'
 import { sl } from '../src/lib/i18n/sl'
 import { hr } from '../src/lib/i18n/hr'
 import { en } from '../src/lib/i18n/en'
@@ -310,6 +310,10 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'mig.appliedToast',
     // v1.314.22 val 23 (emp): nevtralni PIN označevalnik in tN predloga s prevedenim samostalnikom
     'emp.bootPinPlaceholder', 'emp.permsCount',
+    // v1.314.23 val 24 (haccpPlan): EN 'Minimum' je naraven tehnični izraz; DE/IT ga prevedeta.
+    'haccpPlan.rangeMin',
+    // v1.314.23 val 24 (haccpPlan): skupna tN predloga; samostalnik se lokalizira prek noun.*
+    'haccpPlan.stepsCount',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -352,12 +356,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–23) — fallback dokazujemo na haccpPlan.*
-    // (načrti HACCP še niso prevedeni) in na neobstoječem ključu.
-    expect(en['haccpPlan.title']).toBeUndefined()
-    expect(de['haccpPlan.title']).toBeUndefined()
-    expect(it['haccpPlan.title']).toBeUndefined()
-    expect(t('en', 'haccpPlan.title')).toBe(sl['haccpPlan.title'])
+    // v1.314.x: prevedene skupine (val 1–24); dost.autoAccept.title je naslednji staff ključ.
+    expect(en['dost.autoAccept.title']).toBeUndefined()
+    expect(de['dost.autoAccept.title']).toBeUndefined()
+    expect(it['dost.autoAccept.title']).toBeUndefined()
+    expect(t('en', 'dost.autoAccept.title')).toBe(sl['dost.autoAccept.title'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -436,6 +439,8 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'lbl.print.item',
     // v1.314.22 val 23 (emp): nevtralni PIN označevalnik in tN predloga s prevedenim samostalnikom
     'emp.bootPinPlaceholder', 'emp.permsCount',
+    // v1.314.23 val 24 (haccpPlan): skupna tN predloga; samostalnik se lokalizira prek noun.*
+    'haccpPlan.stepsCount',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
@@ -554,10 +559,9 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–23) — fallback na haccpPlan.* (načrti
-    // HACCP še niso prevedeni) in na neobstoječi ključ.
-    expect(t('de', 'haccpPlan.title')).toBe(sl['haccpPlan.title'])
-    expect(t('it', 'haccpPlan.title')).toBe(sl['haccpPlan.title'])
+    // v1.314.x: prevedene skupine (val 1–24) — naslednja skupina dost.* ostaja na SL fallbacku.
+    expect(t('de', 'dost.autoAccept.title')).toBe(sl['dost.autoAccept.title'])
+    expect(t('it', 'dost.autoAccept.title')).toBe(sl['dost.autoAccept.title'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -606,6 +610,41 @@ describe('i18n staff — val 23 emp.*', () => {
     expect(t('en', 'emp.confirmPinReset', { name: 'Ada' })).toBe('Reset the PIN for Ada?')
     expect(t('de', 'emp.confirmPinReset', { name: 'Ada' })).toBe('PIN für Ada zurücksetzen?')
     expect(t('it', 'emp.confirmPinReset', { name: 'Ada' })).toBe('Reimpostare il PIN di Ada?')
+  })
+})
+
+describe('i18n staff — val 24 haccpPlan.*', () => {
+  test('vseh 53 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((k) => k.startsWith('haccpPlan.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(53)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort()
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('HACCP prevodi se uporabljajo; skupna tN predloga interpolira lokaliziran samostalnik', () => {
+    expect(t('en', 'haccpPlan.title')).toBe('Inspection plans')
+    expect(t('de', 'haccpPlan.title')).toBe('Kontrollpläne')
+    expect(t('it', 'haccpPlan.title')).toBe('Piani di controllo')
+
+    for (const dict of [en, de, it]) {
+      expect(dict['haccpPlan.stepsCount']).toBe(sl['haccpPlan.stepsCount'])
+    }
+    expect(en['haccpPlan.rangeMin']).toBe(sl['haccpPlan.rangeMin'])
+    expect(de['haccpPlan.rangeMin']).not.toBe(sl['haccpPlan.rangeMin'])
+    expect(it['haccpPlan.rangeMin']).not.toBe(sl['haccpPlan.rangeMin'])
+    const count = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'haccpPlan.stepsCount', { n: 2, w: t(locale, nounKey('korak', 2)) })
+    expect(count('en')).toBe('2 steps')
+    expect(count('de')).toBe('2 Schritte')
+    expect(count('it')).toBe('2 passi')
   })
 })
 
