@@ -18,9 +18,9 @@ Task ID: v1.314.21-lang-toggle-w22
 - SHARED DE `lbl.print.item` = SL `Artikel` (EN `Item`, IT `Articolo`); IT deduje DE set;
 - doc §8 števec **2362 → 2422** in +60 v `v1.314.21`;
 - sweep `1.314.20` → **`1.314.21`** + Task ID `v1.314.21-lang-toggle-w22` + zgodovinski val21 zapisi ohranjeni;
-- code review popravki: imena jezikovnih gumbov združijo vidno kodo z lokaliziranim imenom; strežniško izrisani `LanguageToggle` test pokrije `aria-label`/`aria-pressed`, EN/DE/IT pa prevode; testi zgodovine izrecno preverijo obstoj obeh Task ID-jev pred vrstnim redom in berejo celoten worklog.
+- code review popravki: imena jezikovnih gumbov združijo vidno kodo z lokaliziranim imenom; strežniško izrisani `LanguageToggle` test pokrije `aria-label`/`aria-pressed`, EN/DE/IT pa prevode; aktivni W22 Task ID ostane pripet na vrh workloga, zgodovinski vrstni red pa se preverja nad celotnim worklogom in arhivom z varovalom prisotnosti.
 
-**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6313 pass / 0 fail** (301 datotek, 139775 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK (obstoječe opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift` **142/142**. `LanguageToggle` SSR-test preverja dejanski markup in `aria-pressed`; EN/DE/IT dostopna imena so lokalizirana in vključujejo vidno jezikovno kodo. Jezikovni repro: EN `Sign in` → klik HR `Prijava` → klik DE `Anmelden`. `lbl.*` pariteta **60/60** za EN/DE/IT, slovarji **2422/2422/2422**, 0 manjkajočih, 0 neprevedenih razen dokumentiranega DE `Artikel`, 0 placeholder razlik; naslednji fallback `emp.bootstrapActive`.
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6313 pass / 0 fail** (301 datotek, 139773 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK (obstoječe opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift` **142/142**. `LanguageToggle` SSR-test preverja dejanski markup in `aria-pressed`; EN/DE/IT dostopna imena so lokalizirana in vključujejo vidno jezikovno kodo. Jezikovni repro: EN `Sign in` → klik HR `Prijava` → klik DE `Anmelden`. `lbl.*` pariteta **60/60** za EN/DE/IT, slovarji **2422/2422/2422**, 0 manjkajočih, 0 neprevedenih razen dokumentiranega DE `Artikel`, 0 placeholder razlik; naslednji fallback `emp.bootstrapActive`.
 
 ---
 
