@@ -179,7 +179,6 @@ afterAll(async () => {
       const receipts = await db.receipt.findMany({ where: { orderId: oid }, select: { id: true } })
       const receiptIds = receipts.map((r) => r.id)
       const checks = await db.check.findMany({ where: { orderId: oid }, select: { id: true } })
-      await db.payment.deleteMany({ where: { orderId: oid } }).catch(() => null)
       await db.payment.deleteMany({ where: { checkId: { in: checks.map((c) => c.id) } } }).catch(() => null)
       await db.eventLog.deleteMany({ where: { OR: [{ entityId: { in: [...receiptIds, oid] } }, { payload: { contains: P } }] } }).catch(() => null)
       await db.auditLog.deleteMany({ where: { OR: [{ entityId: { in: [...receiptIds, oid] } }, { details: { contains: P } }] } }).catch(() => null)

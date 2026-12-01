@@ -806,6 +806,36 @@ describe('C. POST /api/transfers/[id]/dispatch', () => {
     expect(txCount).toBe(1)
   })
 
+  it('C6a. DRAFT ne odpremi serije, ki je bila blokirana, premaknjena ali je potekla/odstranjena', async () => {
+    const cases = [
+      { key: 'batch-now-quarantine', change: { status: 'QUARANTINE' } },
+      { key: 'batch-now-recalled', change: { status: 'RECALLED' } },
+      { key: 'batch-now-moved', change: { locationId: locA2 } },
+      { key: 'batch-now-expired', change: { expiryDate: new Date(Date.now() - DAY) } },
+      { key: 'batch-now-removed', change: { removalDate: new Date(Date.now() - DAY) } },
+    ]
+
+    for (const scenario of cases) {
+      const itemId = await mkItem(`${scenario.key}-item`, `${P} Governance ${scenario.key}`, 20, 5, locA1)
+      const batchId = await mkBatch(`${scenario.key}-batch`, itemId, locA1, 20)
+      const { id } = await mkTransfer(tokA1, locA1, locA2, [{ inventoryItemId: itemId, requestedQty: 2, batchId }])
+      await db.inventoryBatch.update({ where: { id: batchId }, data: scenario.change })
+
+      const r = await dispatch(tokA1, id)
+      expect(r.status).toBe(409)
+      expect(String((await body(r)).error)).toContain('Serija')
+
+      const transfer = await db.stockTransfer.findUnique({ where: { id } })
+      const item = await db.inventoryItem.findUnique({ where: { id: itemId } })
+      const batch = await db.inventoryBatch.findUnique({ where: { id: batchId } })
+      expect(transfer?.status).toBe('DRAFT')
+      expect(num(item?.quantity)).toBe(20)
+      expect(num(batch?.quantityRemaining)).toBe(20)
+      expect(await db.stockTransaction.count({ where: { inventoryItemId: itemId, type: TRF_TX_OUT } })).toBe(0)
+      expect(await db.stockBatchAllocation.count({ where: { batchId } })).toBe(0)
+    }
+  })
+
   it('C7. cancel DRAFT → CANCELLED + razlog + zaloga NEdotaknjena + audit', async () => {
     const { id } = await mkTransfer(tokA1, locA1, locA2, [{ inventoryItemId: itemLow, requestedQty: 1 }])
     const r = await cancel(tokA1, id, 'Napačen artikel naročen')

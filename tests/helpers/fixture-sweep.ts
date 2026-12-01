@@ -211,8 +211,10 @@ export interface SweepResult {
 /**
  * Tabele brisane po id-predponi (oziroma `alt` polju), urejene otroci → starši.
  * `alt`: znano alternativno polje, ki nosi testno predpono namesto id-ja.
+ * `defer`: odloži starša do ID-prehoda po lokacijskih otrocih (faza 3), da se
+ * aplikacijski nid() otroci najprej odstranijo v LOCATION_CHILD_SWEEP.
  */
-const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'loyaltyAccountId' | 'guestId' | 'employeeId' }> = [
+const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'loyaltyAccountId' | 'guestId' | 'employeeId'; defer?: boolean }> = [
   // — evidence/revizija najprej (referencirajo vse druge) —
   { model: 'eventLog', alt: 'entityId' },
   { model: 'auditLog', alt: 'entityId' },
@@ -244,6 +246,8 @@ const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'l
   { model: 'stockTransaction', alt: 'inventoryItemId' },
   { model: 'stocktakeItem' },
   { model: 'stocktake' },
+  { model: 'batchPreparationLine' },
+  { model: 'batchPreparation' },
   // Issue #8 (v1.116.0): medlokacijski prenosi — postavke pred glavo
   // (transferId FK Cascade: StockTransferItem MORA pasti pred StockTransfer).
   // StockTransfer NIMA locationId stolpca (from/to skalarna) → NI v
@@ -253,11 +257,14 @@ const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'l
   { model: 'stockTransferItem', alt: 'inventoryItemId' },
   { model: 'stockTransfer' },
   { model: 'inventoryBatch' },
-  { model: 'inventoryItem' },
+  { model: 'wasteRecord' },
   { model: 'recipeItem' },
+  // Aplikacijski loti/priprave imajo nid() ID-je in locationId; te zbriše faza 2.
+  // Artikle z id-predpono zato odložimo do ponovnega ID-prehoda, sicer prva
+  // deleteMany pade, še preden LOCATION_CHILD_SWEEP odstrani lotove/priprave.
+  { model: 'inventoryItem', defer: true },
   { model: 'goodsReceipt' },
   { model: 'purchaseOrder' },
-  { model: 'wasteRecord' },
   // — drevo naročil —
   { model: 'deliveryTracking' },
   { model: 'deliveryInfo' },
@@ -318,8 +325,11 @@ const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'l
   { model: 'cashMovement' },
   { model: 'cashRegisterShift' },
   // — organizacijsko drevo + preostali starši —
+  { model: 'accountsPayable' },
   { model: 'supplierPriceHistory' },
-  { model: 'supplier' },
+  // PO/GRN/AP, ki jih ustvarijo rute, imajo nid() ID + predponski locationId;
+  // faza 2 jih odstrani, zato dobavitelja brišemo šele v ponovnem ID-prehodu.
+  { model: 'supplier', defer: true },
   { model: 'integration' },
   // v1.282.0: izvedbe digitalnih checklistov (v1.246.0) — id-predponske fiksture
   // (vzorec v248 G1) so ostajale v dev bazi po ZELENIH tekih (ChecklistRun ni bil
@@ -334,8 +344,9 @@ const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'l
   { model: 'scheduledEmailLog' },
   { model: 'job' },
   { model: 'restaurantSettings' },
-  { model: 'accountsPayable' },
-  { model: 'employee' },
+  // Employee ima lahko nid() StaffShift/TimeEntry otroke z locationId predpono;
+  // LOCATION_CHILD_SWEEP jih odstrani pred ponovnim ID-prehodom.
+  { model: 'employee', defer: true },
   // v1.283.0: enterprise drevo — testi (i5/i38/i52) ustvarjajo org/brand/property
   // z id-predpono in imeni BREZ nje (»I38 Org A«, »PA«) → FIELD_SWEEP po name
   // jih ne vidi (izmerjeno v živi bazi: 18 osirotelih vrstic po zelenih tekih).
@@ -354,7 +365,6 @@ const ID_SWEEP: Array<{ model: string; alt?: 'entityId' | 'inventoryItemId' | 'l
  * (samodejni id-ji BREZ testne predpone) — brišejo se po locationId.
  */
 const LOCATION_CHILD_SWEEP = [
-  'employee',
   'menu',
   'table',
   'payLink',
@@ -384,9 +394,11 @@ const LOCATION_CHILD_SWEEP = [
   // otroke testnega bazena (otroci testnega bazena so testni odpadek).
   'tipPool',
   'zReport',
-  'inventoryItem',
   'inventoryBatch',
+  'batchPreparation',
   'stocktake',
+  'wasteRecord',
+  'inventoryItem',
   'deviceRegistry',
   // v1.145.0 (audit #10): DeviceSyncOperation ima OBAVEZEN locationId FK, vrstic pa
   // ustvarjajo rute z nid() id-jem BREZ testne predpone (claim/upsert v /api/sync).
@@ -476,6 +488,9 @@ const LOCATION_CHILD_SWEEP = [
   // — ta vpis je plastena varovalka za vrstice, ki bi nastopile kasneje v teku
   // (idempotenten deleteMany).
   'journalLine',
+  // Employee je starš več Restrict otrok (TimeEntry, StaffShift, StockTransaction,
+  // GoodsReceipt, ...), zato ga lokacijski prehod odstrani šele po teh modelih.
+  'employee',
 ] as const
 
 type Delegate = { deleteMany: (args: { where: Record<string, unknown> }) => Promise<{ count: number }> }
@@ -496,7 +511,9 @@ const FIELD_SWEEP: ReadonlyArray<{ model: string; fields: readonly string[]; con
   // lokacijskih prehodov (testne lokacije nosijo predpono v id).
   { model: 'property', fields: ['name'] },
   { model: 'brand', fields: ['name'] },
-  { model: 'organization', fields: ['name', 'slug'] },
+  // Slug je lahko edino predponsko polje organizacije, medtem ko Brand/Property
+  // nosita predpono samo v ID-jih; ID_SWEEP ju mora odstraniti pred Organization.
+  { model: 'organization', fields: ['name', 'slug'], late: true },
   // Task 64: HACCP načrti (POST /api/haccp/plans) — nid() id, predpona živi v
   // name (tudi target/responsible). Brez FK otrok; Location→plan je opciona
   // (SetNull s plan strani) → plan gre lahko v glavni prehod, tu je FIELD_SWEEP
@@ -554,7 +571,9 @@ const FIELD_SWEEP: ReadonlyArray<{ model: string; fields: readonly string[]; con
   // i52- (issue52-55-58-59-inventory): artikli ustvarjeni prek enterprise API
   // z nid() id-jem in predponskim IMENOM; po izbrisu drevesa locationId padne
   // na NULL (SetNull) → nevidni id- in lokacijskemu prehodu (izmerjeno 9/tek).
-  { model: 'inventoryItem', fields: ['name'] },
+  // Pozni prehod je nujen tudi za te artikle: loti/priprave s predponskim
+  // locationId se čistijo v fazi 2 in imajo FK Restrict nazaj na artikel.
+  { model: 'inventoryItem', fields: ['name'], late: true },
   // i30- (issue30-37-ssrf): integracije z nid() id-jem + predponskim imenom +
   // locationId NULL (izmerjeno 4/tek). IntegrationLog → Integration je CASCADE
   // → z integracijo pade tudi dnevnik (izmerjeno +1/tek, prav tako uide
@@ -646,6 +665,7 @@ export async function sweepTestFixtures(db: PrismaClient, prefixes: readonly str
     } catch (e) {
       const raw = e instanceof Error ? e.message : String(e)
       const msg = raw.trim().split('\n')[0] || String(e)
+      if (process.env.SWEEP_DEBUG_ERRORS) console.log(`[sweep-error] ${model}: ${msg}`)
       errors.push(`${model}: ${msg}`)
     }
   }
@@ -854,7 +874,9 @@ export async function sweepTestFixtures(db: PrismaClient, prefixes: readonly str
   //    prej, bi otrokom (npr. DeliveryZone z aplikacijskim id-jem) postavil
   //    locationId na NULL in jih prehod 2 ne bi več našel.
   for (const spec of ID_SWEEP) {
-    if (spec.model === 'location') continue
+    if (spec.model === 'location' || spec.defer) continue
+    // Parent modeli z nid() otroki po locationId (InventoryItem/Supplier/Employee)
+    // se namenoma preskočijo tu in poberejo v fazi 3, ko so otroci odstranjeni.
     // v1.286.0: tipPool dobi tudi IN-seznam zbranih nid()-id bazenov (0c) —
     // vzorec orphanLocIds iz faz 2/4/5 (v1.284.0).
     await dele(spec.model, {

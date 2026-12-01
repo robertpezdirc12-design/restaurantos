@@ -154,7 +154,7 @@ describe('i18n — t() in normalizacija', () => {
   test('EN/DE/IT so DELNI slovarji: prevedene staff skupine + SL fallback za ostalo', () => {
     // v1.314.0 (strategija »postopno prevesti«): prijava + navigacija + dashboard
     // KPI + gumbi so prevedeni v EN/DE/IT (klik jezika = vidna sprememba tudi na
-    // staff straneh). Po 22 valovih še 1962 ključev manjka do polne paritete in
+    // staff straneh). Po 32 valovih še 1511 ključev manjka do polne paritete in
     // zato padejo na SL — delna pokritost je varna, nikoli mešana znotraj ključa.
     expect(t('en', 'common.save')).toBe('Save')
     expect(t('en', 'login.title')).toBe('Sign in')
@@ -162,10 +162,11 @@ describe('i18n — t() in normalizacija', () => {
     expect(t('en', 'dash.h1')).toBe('Dashboard — RestaurantOS')
     expect(t('de', 'login.title')).toBe('Anmelden')
     expect(t('it', 'login.title')).toBe('Accedi')
-    // ključ izven prevedenih skupin (val 1–22: login/tabs/common/dash/nav +
-    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv + tc + hh + ei + mig + lbl) še vedno pade na SL
-    expect(t('en', 'emp.bootstrapActive')).toBe(t('sl', 'emp.bootstrapActive'))
-    expect(t('de', 'emp.bootstrapActive')).toBe(t('sl', 'emp.bootstrapActive'))
+    // ključ izven prevedenih skupin (val 1–32: login/tabs/common/dash/nav +
+    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + haccpPlan + dost + disc + cmv + acct + tips + waste + oh + settings + inv + callv + tc + hh + ei + mig + lbl + emp) še vedno pade na SL
+    expect(t('en', 'set.company')).toBe(t('sl', 'set.company'))
+    expect(t('de', 'set.company')).toBe(t('sl', 'set.company'))
+    expect(t('it', 'set.company')).toBe(t('sl', 'set.company'))
     // gostovski ključ je v EN resnično preveden
     expect(t('en', 'pay.title')).toBe('Bill payment')
     expect(t('en', 'guest.menu.selfOrder')).toBe('Self-service ordering')

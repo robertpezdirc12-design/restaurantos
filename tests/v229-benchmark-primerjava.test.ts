@@ -27,6 +27,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 const dash = read('src/app/dashboard/page.tsx')
 const menusRoute = read('src/app/api/menus/route.ts')
 const tablesIdRoute = read('src/app/api/tables/[id]/route.ts')
+const tableInput = read('src/lib/table-input.ts')
 const ordersIdRoute = read('src/app/api/orders/[id]/route.ts')
 const mapLib = read('src/lib/map.ts')
 const sl = read('src/lib/i18n/sl.ts')
@@ -127,8 +128,11 @@ describe('v1.229 D — urejevalnik miz (Toast/TouchBistro/Lightspeed)', () => {
     expect(tablesIdRoute).toContain("requirePermission(req, isFloorPlan ? 'menu.manage' : 'orders.create')")
   })
 
-  test('D2: strežnik — validacija (celo ≥ 1; sedeži 1–30) + konflikt številke 409', () => {
-    expect(tablesIdRoute).toContain('Številka mize mora biti celo število ≥ 1.')
+  test('D2: strežnik — skupna validacija (int32 ≥ 1; sedeži 1–30) + konflikt številke 409', () => {
+    expect(tablesIdRoute).toContain('parseTableNumber(body.number)')
+    expect(tablesIdRoute).toContain('parseTableCapacity(body.seats)')
+    expect(tableInput).toContain('POSTGRES_INT_MAX = 2_147_483_647')
+    expect(tableInput).toContain('TABLE_CAPACITY_MAX = 30')
     expect(tablesIdRoute).toContain('Sedežev mora biti med 1 in 30.')
     expect(tablesIdRoute).toContain('number_locationId')
     expect(tablesIdRoute).toContain('že obstaja.', 409)
@@ -200,9 +204,9 @@ describe('v1.229 E — prenos naročila na natakarja (Lightspeed transfer user)'
 
 describe('v1.229 Ž — verzija + dokument (doc-truth)', () => {
   test('Ž1: verzija je dvignjena na 1.238.0 (version.ts + compose oznaka)', () => {
-    expect(APP_VERSION).toBe('1.314.21')
-    expect(read('src/lib/version.ts')).toContain("'1.314.21'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.21')
+    expect(APP_VERSION).toBe('1.314.32')
+    expect(read('src/lib/version.ts')).toContain("'1.314.32'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.32')
   })
 
   test('Ž2: primerjalni dokument obstaja in pokriva VSEH 5 vmesnikov', () => {

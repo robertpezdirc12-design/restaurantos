@@ -427,7 +427,21 @@ describe('v242 D · Inventura — variansa proti neto gibanjem + rebalanca serij
     expect(Number(agg?.quantity)).toBe(8)
   })
 
-  it('D3: [id] GET — varianceVsSnapshotQty −2 + serijski kontekst vrstice', async () => {
+  it('D3: [id] GET — varianceVsSnapshotQty −2 + samo lokacijski serijski kontekst vrstice', async () => {
+    const foreignId = `${PREFIX}bD-foreign-${RUN}`
+    const legacyId = `${PREFIX}bD-legacy-${RUN}`
+    await db.inventoryBatch.createMany({
+      data: [
+        {
+          id: foreignId, inventoryItemId: itD, locationId: locB, lotNumber: 'LOT-D-FOREIGN',
+          quantityInitial: 4, quantityRemaining: 4, unit: 'kg', status: 'ACTIVE', expiryDate: day(3),
+        },
+        {
+          id: legacyId, inventoryItemId: itD, locationId: null, lotNumber: 'LOT-D-LEGACY',
+          quantityInitial: 2, quantityRemaining: 2, unit: 'kg', status: 'ACTIVE', expiryDate: day(12),
+        },
+      ],
+    })
     const r = await stDetailGET(req('GET', `/api/stocktakes/${st1}`, tokA), { params: Promise.resolve({ id: st1 }) })
     expect(r.status).toBe(200)
     const b = await r.json()
@@ -437,6 +451,8 @@ describe('v242 D · Inventura — variansa proti neto gibanjem + rebalanca serij
     expect(d!.varianceQty).toBe(0)
     expect(d!.varianceVsSnapshotQty).toBe(-2)
     expect(d!.batches.some((x) => x.lotNumber === 'LOT-D1' && x.quantityRemaining === 8)).toBe(true)
+    expect(d!.batches.some((x) => x.lotNumber === 'LOT-D-LEGACY')).toBe(true)
+    expect(d!.batches.some((x) => x.lotNumber === 'LOT-D-FOREIGN')).toBe(false)
   })
 
   it('D4: rebalanca — prešteto 7 (manjko 3) odstrani FEFO iz najstarejše serije', async () => {
@@ -510,6 +526,39 @@ describe('v242 D · Inventura — variansa proti neto gibanjem + rebalanca serij
     const other = await db.inventoryBatch.findUnique({ where: { id: bOther }, select: { quantityRemaining: true } })
     expect(Number(other?.quantityRemaining)).toBe(6)
   })
+
+  it('D6: popis ne odobri spremembe artikla, ki se je po odprtju preselil na drugo lokacijo', async () => {
+    const opened = await stOpenPOST(req('POST', '/api/stocktakes', tokA, { note: 'lokacijski CAS' }))
+    expect(opened.status).toBe(201)
+    const body = await opened.json()
+    const stocktakeId = body.stocktake.id as string
+    const line = (body.stocktake.items as { id: string; inventoryItemId: string }[]).find((item) => item.inventoryItemId === itA1)
+    expect(line).toBeTruthy()
+    const before = await db.inventoryItem.findUnique({ where: { id: itA1 }, select: { quantity: true } })
+    const beforeQty = Number(before?.quantity)
+    const batchBefore = await db.inventoryBatch.findUnique({ where: { id: bOther }, select: { quantityRemaining: true } })
+    const txCountBefore = await db.stockTransaction.count({ where: { inventoryItemId: itA1, type: 'STOCKTAKE' } })
+
+    const patch = await stItemsPATCH(req('PATCH', `/api/stocktakes/${stocktakeId}`, tokA, {
+      items: [{ id: line!.id, countedQuantity: beforeQty - 1 }],
+    }), { params: Promise.resolve({ id: stocktakeId }) })
+    expect(patch.status).toBe(200)
+    const submitted = await stSubmitPOST(req('POST', `/api/stocktakes/${stocktakeId}/submit`, tokA), { params: Promise.resolve({ id: stocktakeId }) })
+    expect(submitted.status).toBe(200)
+
+    await db.inventoryItem.update({ where: { id: itA1 }, data: { locationId: locB } })
+    const approved = await stApprovePOST(req('POST', `/api/stocktakes/${stocktakeId}/approve`, tokA), { params: Promise.resolve({ id: stocktakeId }) })
+    expect(approved.status).toBe(409)
+    const after = await db.inventoryItem.findUnique({ where: { id: itA1 }, select: { quantity: true, locationId: true } })
+    expect(Number(after?.quantity)).toBe(beforeQty)
+    expect(after?.locationId).toBe(locB)
+    const batchAfter = await db.inventoryBatch.findUnique({ where: { id: bOther }, select: { quantityRemaining: true } })
+    expect(Number(batchAfter?.quantityRemaining)).toBe(Number(batchBefore?.quantityRemaining))
+    expect(await db.stockTransaction.count({ where: { inventoryItemId: itA1, type: 'STOCKTAKE' } })).toBe(txCountBefore)
+    const stillSubmitted = await db.stocktake.findUnique({ where: { id: stocktakeId }, select: { status: true } })
+    expect(stillSubmitted?.status).toBe('SUBMITTED')
+    await db.inventoryItem.update({ where: { id: itA1 }, data: { locationId: locA } })
+  })
 })
 
 // ─────────────────────── E · Pour cost pokritost (čisti motor) ───────────────────────
@@ -573,11 +622,11 @@ describe('v242 E · Food-cost — pokritost receptur', () => {
 
 describe('v242 Ž · Registri in verzija', () => {
   it('Ž1: APP_VERSION je 1.243.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.314.21')
+    expect(APP_VERSION).toBe('1.314.32')
     const versionFile = readFileSync('src/lib/version.ts', 'utf8')
-    expect(versionFile).toContain("'1.314.21'")
+    expect(versionFile).toContain("'1.314.32'")
     const compose = readFileSync('deploy/docker-compose.yml', 'utf8')
-    expect(compose).toContain('restaurantos:1.314.21')
+    expect(compose).toContain('restaurantos:1.314.32')
   })
 
   it('Ž2: TEST_PREFIXES vsebuje v242-; lib batch-allocate na disku', () => {
@@ -591,7 +640,7 @@ describe('v242 Ž · Registri in verzija', () => {
     const doc = readFileSync('docs/PRIMERJAVA-VMESNIKOV-2026.md', 'utf8')
     expect(doc).toContain('ZALOŽNI VAL v1.242.0')
     const wl = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.32-systematic-audit-fixes-01')
     // v1.311.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
     // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
   })

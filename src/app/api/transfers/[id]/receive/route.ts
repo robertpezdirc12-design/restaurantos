@@ -7,7 +7,7 @@ import { slCount } from '@/lib/fmt'
 import { publishEvent } from '@/lib/events'
 import { pushEvent } from '@/lib/push'
 import { writeAudit } from '@/lib/audit-chain'
-import { weightedAvgCostCents } from '@/lib/procurement'
+import { applyWeightedStockIncrease } from '@/lib/procurement-stock'
 import { transferTablesReady } from '@/lib/transfer-schema'
 import { TransferError, TRF_TX_IN, computeReceiveOutcome, transferDto, transferLineDto, r3, type TrfRow } from '@/lib/stock-transfer'
 import { restoreAuto86ForInventory } from '@/lib/auto-86'
@@ -218,24 +218,34 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         // enota obstoječega ciljnega artikla se NE spremeni (dokumentirana
         // odločitev: enota je last lokacije; razlika je vidna v postavki prenosa)
 
-        // 4. priliv + utežena povprečna cena (GRN precedens) — samo DOBRO
+        // 4. priliv + utežena povprečna cena (GRN precedens) — samo DOBRO.
+        // CAS z quantity + costPerUnit: transakcija PO ali drug inbound tok ne
+        // zaklene vrstice Location, zato bi navaden increment z uteženo ceno iz
+        // zastarelega branja lahko prepisal novejšo ceno (READ COMMITTED).
         const unitCost = line.unitCost != null ? r2(num(line.unitCost)) : null
-        let newQty = r3(num(target.quantity))
-        let prevQty = newQty
+        let prevQty = r3(num(target.quantity))
+        let newQty = prevQty
+        let targetCost = r2(num(target.costPerUnit))
         if (good > 0) {
-          const oldCostCents = Math.round(num(target.costPerUnit) * 100)
-          const addCostCents = unitCost != null ? Math.round(unitCost * 100) : 0
-          const newCostCents = weightedAvgCostCents(prevQty, oldCostCents, good, addCostCents)
-          await tx.inventoryItem.update({
-            where: { id: target.id },
-            data: {
-              quantity: { increment: good },
-              ...(unitCost != null ? { costPerUnit: newCostCents / 100, lastRestocked: now } : { lastRestocked: now }),
-            },
+          const stock = await applyWeightedStockIncrease(tx, {
+            inventoryItemId: target.id,
+            quantity: good,
+            unitCost,
+            locationId: transfer.toLocationId,
+            receivedAt: now,
           })
-          // fresh post-increment (ledger ≡ DB — increment nima CAS tveganja)
-          const fresh = await tx.inventoryItem.findUnique({ where: { id: target.id }, select: { quantity: true } })
-          newQty = r3(num(fresh?.quantity))
+          if (stock.kind === 'missing') {
+            throw new TransferError('Ciljni artikel je bil med prevzemom izbrisan — poskusite znova.', 409)
+          }
+          if (stock.kind === 'foreign_location') {
+            throw new TransferError('Ciljni artikel je bil med prevzemom premaknjen z lokacije — poskusite znova.', 409)
+          }
+          if (stock.kind === 'contended') {
+            throw new TransferError('Zaloga ciljnega artikla se je sočasno spremenila — poskusite znova.', 409)
+          }
+          prevQty = stock.previousQty
+          newQty = stock.newQty
+          targetCost = stock.costPerUnit
         }
 
         // 5. serija NA CILJU — lot TRF-<številka>-<vrstica>, dobavitelj izvora;
@@ -273,8 +283,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
               quantity: good,
               previousQty: prevQty,
               newQty,
-              costPerUnit: unitCost != null ? unitCost : r2(num(target.costPerUnit)),
-              totalCost: r2((unitCost != null ? unitCost : r2(num(target.costPerUnit))) * good),
+              costPerUnit: unitCost != null ? unitCost : targetCost,
+              totalCost: r2((unitCost != null ? unitCost : targetCost) * good),
               reason: `Prejem prenosa ${transfer.transferNumber}`,
               note: [line.itemName, entry.note, note].filter(Boolean).join(' · ') || line.itemName,
               supplierDoc: transfer.transferNumber,

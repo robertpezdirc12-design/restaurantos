@@ -260,12 +260,12 @@ describe('v220 Č5 · #1 demo-start runtime', () => {
 
 describe('v220 Č6 · verzija + dokumentacija', () => {
   test('verzija je dvignjena na 1.238.0 (version.ts + compose oznaka)', () => {
-    expect(APP_VERSION).toBe('1.314.21')
-    expect(readFileSync(join(ROOT, 'deploy/docker-compose.yml'), 'utf8')).toContain('restaurantos:1.314.21')
+    expect(APP_VERSION).toBe('1.314.32')
+    expect(readFileSync(join(ROOT, 'deploy/docker-compose.yml'), 'utf8')).toContain('restaurantos:1.314.32')
   })
 
   test('worklog vnos na vrhu (Task ID: v1.228.0)', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.32-systematic-audit-fixes-01')
   })
 })

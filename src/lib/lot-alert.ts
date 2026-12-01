@@ -18,10 +18,11 @@
  */
 import { db } from '@/lib/db'
 import { num, jparse, jstr } from '@/lib/map'
-import { pushEvent } from '@/lib/push'
+import { pushEvent, type PushPayload, type PushTarget } from '@/lib/push'
 import { lotGovernanceColumnsReady } from '@/lib/lot-governance'
 
 export const LOT_ALERT_STATE_MARKER = 'lot-alert-state'
+const LOT_ALERT_STATE_ROW_ID = 'lot-alert-state-row'
 
 export interface LotAlertRow {
   id: string
@@ -31,9 +32,22 @@ export interface LotAlertRow {
   alertDate: Date
   expiryDate: Date | null
   quantityRemaining: number
-  locationId: string | null
+  locationId: string
   supplierName: string
 }
+
+/** Resolve a lot's notification scope; conflicting or wholly unscoped rows fail closed. */
+export function lotAlertLocationId(
+  batchLocationId: string | null | undefined,
+  itemLocationId: string | null | undefined,
+): string | null {
+  const batchLocation = batchLocationId || null
+  const itemLocation = itemLocationId || null
+  if (batchLocation && itemLocation && batchLocation !== itemLocation) return null
+  return batchLocation ?? itemLocation
+}
+
+export type LotAlertDispatcher = (eventType: 'LOT_ALERT', payload: PushPayload, target: PushTarget) => void | Promise<void>
 
 export type LotAlertStateConfig = Record<string, string> // batchId → lastAlertedAt ISO
 
@@ -53,30 +67,63 @@ export function lotAlertBody(rows: LotAlertRow[]): string {
   return rest > 0 ? `${shown} … (+${rest})` : shown
 }
 
-async function readState(): Promise<LotAlertStateConfig> {
-  const row = await db.integration.findFirst({ where: { name: LOT_ALERT_STATE_MARKER, type: 'other' } })
-  const cfg = jparse<LotAlertStateConfig>(row?.config || '{}', {})
+function parseState(raw: unknown): LotAlertStateConfig {
+  const cfg = jparse<LotAlertStateConfig>(raw || '{}', {})
   return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {}
 }
 
-async function writeState(state: LotAlertStateConfig): Promise<void> {
-  const config = jstr(state)
-  const row = await db.integration.findFirst({ where: { name: LOT_ALERT_STATE_MARKER, type: 'other' } })
-  if (row) {
-    await db.integration.update({ where: { id: row.id }, data: { config } })
-  } else {
-    await db.integration.create({
-      data: {
-        id: `lot-alert-${Date.now().toString(36)}`,
+/**
+ * Atomically claim due batch IDs before dispatch. An overlapping cron invocation
+ * must either win the config compare-and-swap or re-read the winner's state;
+ * read/merge/write after dispatch could send duplicates and lose other IDs.
+ */
+async function claimDueAlerts(rows: LotAlertRow[], now: Date): Promise<LotAlertRow[]> {
+  if (rows.length === 0) return []
+  const nowIso = now.toISOString()
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const row = await db.integration.findFirst({
+      where: { name: LOT_ALERT_STATE_MARKER, type: 'other' },
+      select: { id: true, config: true },
+    })
+    const state = parseState(row?.config)
+    const due = rows.filter((r) => shouldSendLotAlert(r.alertDate, now, state[r.id]))
+    if (due.length === 0) return []
+
+    const nextState: LotAlertStateConfig = { ...state }
+    for (const r of due) nextState[r.id] = nowIso
+    const config = jstr(nextState)
+
+    if (row) {
+      const claimed = await db.integration.updateMany({
+        // config is String in the SQLite mirror and Json in PostgreSQL; both
+        // support scalar equality for the exact value previously read.
+        where: { id: row.id, name: LOT_ALERT_STATE_MARKER, type: 'other', config: row.config } as never,
+        data: { config },
+      })
+      if (claimed.count === 1) return due
+      continue
+    }
+
+    // Establish the marker with an atomic upsert; concurrent first runs then
+    // retry against its empty config and compete on the same CAS as later runs.
+    await db.integration.upsert({
+      where: { id: LOT_ALERT_STATE_ROW_ID },
+      create: {
+        id: LOT_ALERT_STATE_ROW_ID,
         name: LOT_ALERT_STATE_MARKER,
         type: 'other',
         provider: 'internal',
-        config,
+        config: jstr({}),
         isActive: true,
         syncEnabled: false,
       },
+      update: {},
     })
   }
+
+  // Persistent contention fails closed; the next daily run can retry.
+  return []
 }
 
 /**
@@ -84,7 +131,7 @@ async function writeState(state: LotAlertStateConfig): Promise<void> {
  * (0 = nič za poslati / lot-governance stolpci še niso aplicirani).
  * Klicatelj: cron daily (try/catch izoliran korak).
  */
-export async function runDailyLotAlerts(now: Date = new Date()): Promise<number> {
+export async function runDailyLotAlerts(now: Date = new Date(), dispatch: LotAlertDispatcher = pushEvent): Promise<number> {
   try {
     if (!(await lotGovernanceColumnsReady())) return 0
 
@@ -98,20 +145,18 @@ export async function runDailyLotAlerts(now: Date = new Date()): Promise<number>
       select: {
         id: true, lotNumber: true, alertDate: true, expiryDate: true,
         quantityRemaining: true, locationId: true, supplierName: true, unit: true,
-        InventoryItem: { select: { name: true, unit: true } },
+        InventoryItem: { select: { name: true, unit: true, locationId: true } },
       },
     })
 
-    const state = await readState()
-    const due = rows.filter((r) => shouldSendLotAlert(r.alertDate as Date, now, state[r.id]))
-    if (due.length === 0) return 0
-
-    // poslani opomniki po lokacijah (tenant ločeno: en push na lokacijo)
-    const byLocation = new Map<string, LotAlertRow[]>()
-    for (const r of due) {
-      const key = r.locationId || ''
-      const list = byLocation.get(key) || []
-      list.push({
+    const scopedCandidates: LotAlertRow[] = []
+    for (const r of rows) {
+      const locationId = lotAlertLocationId(r.locationId, r.InventoryItem?.locationId)
+      if (!locationId) {
+        console.warn(`[lot-alert] skipped unscoped or cross-location batch ${r.id}`)
+        continue
+      }
+      scopedCandidates.push({
         id: r.id,
         lotNumber: r.lotNumber,
         itemName: r.InventoryItem?.name || r.lotNumber,
@@ -119,14 +164,26 @@ export async function runDailyLotAlerts(now: Date = new Date()): Promise<number>
         alertDate: r.alertDate as Date,
         expiryDate: r.expiryDate,
         quantityRemaining: num(r.quantityRemaining),
-        locationId: r.locationId,
+        locationId,
         supplierName: r.supplierName || '',
       })
-      byLocation.set(key, list)
+    }
+
+    // Claim before dispatch: concurrent daily invocations compete on one CAS,
+    // and only the winner sends each batch's alert.
+    const due = await claimDueAlerts(scopedCandidates, now)
+    if (due.length === 0) return 0
+
+    // Send separately per verified resource location — never treat a null lot scope as global.
+    const byLocation = new Map<string, LotAlertRow[]>()
+    for (const r of due) {
+      const list = byLocation.get(r.locationId) || []
+      list.push(r)
+      byLocation.set(r.locationId, list)
     }
 
     for (const [locKey, list] of byLocation) {
-      void pushEvent(
+      void dispatch(
         'LOT_ALERT',
         {
           title: 'Opozorilo: rok uporabe serij',
@@ -134,13 +191,10 @@ export async function runDailyLotAlerts(now: Date = new Date()): Promise<number>
           url: '/dashboard?tab=zaloga',
           tag: `lot-alert-${locKey}-${now.toISOString().slice(0, 10)}`,
         },
-        { roles: ['manager', 'warehouse'], ...(locKey ? { locationId: locKey } : {}) },
+        { roles: ['manager', 'warehouse'], locationId: locKey },
       )
     }
 
-    // stanje: zadnji opomnik = sedaj (re-arm samo ob premiku alertDate)
-    for (const r of due) state[r.id] = now.toISOString()
-    await writeState(state)
     return due.length
   } catch (e) {
     console.warn('[lot-alert] runDailyLotAlerts failed (ignored):', (e as Error).message)

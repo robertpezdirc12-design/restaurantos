@@ -137,8 +137,12 @@ async function cleanFixtures() {
     await db.giftCard.deleteMany({ where: { id } })
   }
   await db.auditLog.deleteMany({ where: { action: 'GIFT_CARD_ACCESS_DENIED', userId: { startsWith: P } } })
+  // Payment points to Check (not Order); remove payments before checks/orders so
+  // cleanup stays valid against the current Prisma schema and leaves no FK residue.
+  const checks = await db.check.findMany({ where: { orderId: { startsWith: P } }, select: { id: true } })
+  await db.payment.deleteMany({ where: { checkId: { in: checks.map((c) => c.id) } } })
+  await db.check.deleteMany({ where: { id: { in: checks.map((c) => c.id) } } })
   await db.receipt.deleteMany({ where: { orderId: { startsWith: P } } }).catch(() => null)
-  await db.payment.deleteMany({ where: { orderId: { startsWith: P } } }).catch(() => null)
   await db.orderItem.deleteMany({ where: { orderId: { startsWith: P } } })
   await db.order.deleteMany({ where: { id: { startsWith: P } } })
   await sweepTestFixtures(db, [P])

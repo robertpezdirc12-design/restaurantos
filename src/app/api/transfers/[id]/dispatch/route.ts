@@ -7,8 +7,11 @@ import { slCount, fmtNumSI } from '@/lib/fmt'
 import { publishEvent } from '@/lib/events'
 import { pushEvent } from '@/lib/push'
 import { writeAudit } from '@/lib/audit-chain'
+import { applyTransferStockDecrease } from '@/lib/procurement-stock'
+import { lotGovernanceColumnsReady, isActiveStatus } from '@/lib/lot-governance'
 import { transferTablesReady } from '@/lib/transfer-schema'
 import { TransferError, TRF_TX_OUT, transferDto, r3, type TrfRow } from '@/lib/stock-transfer'
+import type { Prisma } from '@prisma/client'
 
 /**
  * Issue #8 (P2, v1.116.0) — ODPREMNICA medlokacijskega prenosa.
@@ -19,14 +22,16 @@ import { TransferError, TRF_TX_OUT, transferDto, r3, type TrfRow } from '@/lib/s
  *        odpremitve/zaloge za isto lokacijo);
  *     2. CAS na status (updateMany where status DRAFT) — dvojni klik/sočasnost
  *        → 409 'Prenos je medtem že odpremljen.', BREZ knjiženja;
- *     3. per vrstica: FRESH item read v TX (premik med branjem → 400 rollback),
- *        zaloga ≥ requested sicer 409 (ime + dejanska razpoložljivost),
- *        CAS dekrement (gte guard + retry ≤3 — inventory.ts 163-181 vzorec);
- *     4. serija: FRESH batch read, CAS dekrement quantityRemaining (STROGO —
- *        serija ne sme podpreti več, kot je njej na voljo; 409 rollback),
+ *     3. per vrstica: svež item read v TX in CAS na količino + lokacijo
+ *        (premik/sočasni pisec → sveže branje in retry ≤3); zaloga < requested
+ *        vrne 409 z dejansko razpoložljivostjo;
+ *     4. serija: svež batch read in CAS na količino, lokacijo, status, rok ter
+ *        removalDate (če je migriran); DRAFT po karanteni/odpoklicu/premiku/
+ *        poteku ne more odpreti blokirane serije; pomanjkanje → 409 rollback;
  *        izčrpana serija → EXHAUSTED (SAMO ACTIVE → nikoli karantena);
  *     5. StockTransaction TRF_TX_OUT (podpisana NEGATIVNA) — ledger ≡ DB:
- *        previousQty/newQty iz FRESH post-dekrement branj (issue #52),
+ *        previousQty/newQty iz uspešno CAS-ane sveže vrstice (brez ranljivega
+ *        branja po zapisu, ki bi lahko zajelo naslednjega pisca),
  *        FK-varni vrstni red: StockTransaction NAJPREJ → šele nato
  *        StockBatchAllocation (Task 32-c lekcija);
  *     6. audit TRANSFER_DISPATCHED (števci, ne vrstice).
@@ -107,45 +112,36 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       })
       if (cas.count === 0) throw new ConcurrentDispatchError()
 
+      let lotGovernanceReady: boolean | null = null
       for (const line of transfer.items) {
         const requested = r3(num(line.requestedQty))
         if (requested <= 0) continue
 
-        // 3. FRESH item read ZNOTRAJ TX — artikel je lahko premaknjen/pobrisan
-        const item = await tx.inventoryItem.findUnique({ where: { id: line.inventoryItemId } })
-        if (!item) throw new TransferError('Artikel ne obstaja.', 404)
-        if (item.locationId !== transfer.fromLocationId) {
-          throw new TransferError('Artikel ni več na izvorni lokaciji.', 400)
+        // 3. CAS helper ponovno prebere sveže stanje ob trku; previous/newQty
+        // vrne iz natanko tiste količine/cene/lokacije, ki je bila odšteta.
+        const itemStock = await applyTransferStockDecrease(tx, {
+          inventoryItemId: line.inventoryItemId,
+          quantity: requested,
+          locationId: transfer.fromLocationId,
+        })
+        if (itemStock.kind === 'missing') throw new TransferError('Artikel ne obstaja več.', 409)
+        if (itemStock.kind === 'foreign_location') {
+          throw new TransferError('Artikel je bil med odpremo premaknjen z izvorne lokacije.', 409)
         }
-
-        const available = r3(num(item.quantity))
-        if (requested > available + 0.0005) {
-          throw new InsufficientStockError(item.name, available)
+        if (itemStock.kind === 'insufficient') {
+          throw new InsufficientStockError(itemStock.inventoryName, itemStock.available)
         }
-
-        // CAS dekrement (gte guard) + retry ≤3 z svežim branjem (inventory.ts
-        // 163-181 vzorec — sočasen odjem med branjem in zapisom)
-        let decremented = false
-        for (let attempt = 0; attempt < 3 && !decremented; attempt++) {
-          const res = await tx.inventoryItem.updateMany({
-            where: { id: item.id, quantity: { gte: requested } },
-            data: { quantity: { decrement: requested } },
-          })
-          decremented = res.count === 1
-          if (decremented) break
-          const fresh = await tx.inventoryItem.findUnique({ where: { id: item.id }, select: { quantity: true } })
-          const avail = r3(num(fresh?.quantity))
-          if (requested > avail + 0.0005) throw new InsufficientStockError(item.name, avail)
+        if (itemStock.kind === 'contended') {
+          throw new TransferError(`Zaloga artikla "${itemStock.inventoryName}" se je sočasno spremenila — poskusite znova.`, 409)
         }
-        if (!decremented) throw new InsufficientStockError(item.name, 0)
+        const itemId = line.inventoryItemId
+        const itemName = itemStock.inventoryName
+        const prevQty = itemStock.previousQty
+        const newQty = itemStock.newQty
 
-        // 5. StockTransaction — LEDGER ≡ DB (issue #52): previousQty/newQty iz
-        // FRESH post-dekrement stanja (dva sočasna prenosa pišeta
-        // 100→90 in 90→80, ne oba 100→90)
-        const freshQty = await tx.inventoryItem.findUnique({ where: { id: item.id }, select: { quantity: true } })
-        const newQty = r3(Math.max(0, num(freshQty?.quantity)))
-        const prevQty = r3(newQty + requested)
-        const unitCost = line.unitCost != null ? r2(num(line.unitCost)) : r2(num(item.costPerUnit))
+        // 5. StockTransaction — previous/newQty iz istega CAS-stanja, ki je
+        // uspešno odšteto; poznejši vzporedni prejem ne pokvari ledger verige.
+        const unitCost = line.unitCost != null ? r2(num(line.unitCost)) : r2(itemStock.costPerUnit)
         const lineCost = r2(unitCost * requested)
         totalQty = r3(totalQty + requested)
         totalCost = r2(totalCost + lineCost)
@@ -156,7 +152,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         await tx.stockTransaction.create({
           data: {
             id: txId,
-            inventoryItemId: item.id,
+            inventoryItemId: itemId,
             type: TRF_TX_OUT,
             quantity: -requested,
             previousQty: prevQty,
@@ -164,43 +160,89 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
             costPerUnit: unitCost,
             totalCost: lineCost,
             reason: `Medlokacijski prenos ${transfer.transferNumber}`,
-            note: line.note || item.name,
+            note: line.note || itemName,
             supplierDoc: transfer.transferNumber,
             employeeId: user.sub,
             employeeName: user.name,
           },
         })
 
-        // 4. serija izvora: STROGI CAS dekrement (serija ne sme podpreti več,
-        //    kot je na voljo — dokumentirana odločitev: vrednostna celovitost
-        //    prenosa; vrzel se vidi kot 409, ne pa kot serija v minusu)
+        // 4. serija izvora: draft je lahko nastal pred karanteno/odpoklicem,
+        //    premikom ali pretekom. Ob dejanski odpremi zato še enkrat
+        //    preverimo trenutno uporabnost in jo vključimo v količinski CAS.
         if (line.batchId) {
-          const batch = await tx.inventoryBatch.findUnique({ where: { id: line.batchId } })
-          if (!batch) throw new TransferError('Serija ne obstaja več.', 400)
-          if (batch.inventoryItemId !== line.inventoryItemId) {
-            throw new TransferError('Serija ne pripada več artiklu postavke.', 400)
+          if (lotGovernanceReady === null) lotGovernanceReady = await lotGovernanceColumnsReady(tx)
+          const batchSelect = {
+            id: true,
+            inventoryItemId: true,
+            locationId: true,
+            lotNumber: true,
+            quantityRemaining: true,
+            status: true,
+            expiryDate: true,
+            ...(lotGovernanceReady ? { removalDate: true } : {}),
+          } as const
+          const initialBatch = await tx.inventoryBatch.findUnique({ where: { id: line.batchId }, select: batchSelect })
+          if (!initialBatch) throw new TransferError('Serija ne obstaja več.', 409)
+          let batch = initialBatch
+
+          const assertBatchUsable = (candidate: typeof batch) => {
+            if (candidate.inventoryItemId !== line.inventoryItemId) {
+              throw new TransferError('Serija ne pripada več artiklu postavke.', 409)
+            }
+            if (candidate.locationId != null && candidate.locationId !== transfer.fromLocationId) {
+              throw new TransferError('Serija ni več na izvorni lokaciji.', 409)
+            }
+            if (!isActiveStatus(candidate.status)) {
+              throw new TransferError('Serija je blokirana ali ni več aktivna.', 409)
+            }
+            if (candidate.expiryDate && candidate.expiryDate.getTime() <= now.getTime()) {
+              throw new TransferError('Serija je pretečena in je ni mogoče odpremiti.', 409)
+            }
+            const removalDate = 'removalDate' in candidate ? candidate.removalDate : null
+            if (removalDate && removalDate.getTime() <= now.getTime()) {
+              throw new TransferError('Serija je po datumu odstranitve in je ni mogoče odpremiti.', 409)
+            }
           }
 
           let batchOk = false
           let batchAvail = 0
           for (let attempt = 0; attempt < 3 && !batchOk; attempt++) {
+            assertBatchUsable(batch)
+            batchAvail = r3(Math.max(0, num(batch.quantityRemaining)))
+            if (requested > batchAvail + 0.0005) {
+              throw new InsufficientBatchError(itemName, batch.lotNumber, batchAvail)
+            }
+
+            const batchCasWhere: Prisma.InventoryBatchWhereInput = {
+              id: batch.id,
+              inventoryItemId: batch.inventoryItemId,
+              locationId: batch.locationId,
+              quantityRemaining: batch.quantityRemaining,
+              status: batch.status,
+              expiryDate: batch.expiryDate,
+              ...(lotGovernanceReady && 'removalDate' in batch ? { removalDate: batch.removalDate } : {}),
+            }
             const res = await tx.inventoryBatch.updateMany({
-              where: { id: batch.id, quantityRemaining: { gte: requested } },
+              where: batchCasWhere,
               data: { quantityRemaining: { decrement: requested } },
             })
-            batchOk = res.count === 1
-            if (batchOk) break
-            const fresh = await tx.inventoryBatch.findUnique({
-              where: { id: batch.id },
-              select: { quantityRemaining: true },
-            })
-            batchAvail = r3(num(fresh?.quantityRemaining))
-            if (requested > batchAvail + 0.0005) {
-              throw new InsufficientBatchError(item.name, batch.lotNumber, batchAvail)
+            if (res.count === 1) {
+              batchOk = true
+              break
             }
+
+            const fresh = await tx.inventoryBatch.findUnique({ where: { id: batch.id }, select: batchSelect })
+            if (!fresh) throw new TransferError('Serija ne obstaja več.', 409)
+            batch = fresh
           }
           if (!batchOk) {
-            throw new InsufficientBatchError(item.name, batch.lotNumber, batchAvail)
+            assertBatchUsable(batch)
+            batchAvail = r3(Math.max(0, num(batch.quantityRemaining)))
+            if (requested > batchAvail + 0.0005) {
+              throw new InsufficientBatchError(itemName, batch.lotNumber, batchAvail)
+            }
+            throw new TransferError(`Stanje serije ${batch.lotNumber} se je sočasno spremenilo — poskusite znova.`, 409)
           }
 
           // izčrpana serija → EXHAUSTED (SAMO iz ACTIVE/legacy 'active' —
@@ -212,7 +254,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
           // FK-varno: alokacija ZA StockTransaction
           await tx.stockBatchAllocation.create({
-            data: { id: nid(), batchId: batch.id, stockTransactionId: txId, inventoryItemId: item.id, quantity: requested },
+            data: { id: nid(), batchId: batch.id, stockTransactionId: txId, inventoryItemId: itemId, quantity: requested },
           })
         }
 

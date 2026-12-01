@@ -159,8 +159,8 @@ describe('v1.209.0 — OSS-10 Č2: admin CRUD + ožičenje', () => {
 
 describe('v1.209.0 — OSS-10 Č3: registri', () => {
   test('verzija 1.238.0 (toBe + ubežen regex)', () => {
-    expect(APP_VERSION).toBe('1.314.21')
-    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1.314.21'/)
+    expect(APP_VERSION).toBe('1.314.32')
+    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1.314.32'/)
   })
 
   test('0 DDL — varianta je IZPELJANA, ne shranjena (shema nespremenjena)', () => {

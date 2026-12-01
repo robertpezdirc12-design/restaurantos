@@ -16,6 +16,7 @@ import {
 } from '@/lib/waste'
 import { writeAudit } from '@/lib/audit-chain'
 import { allocateBatchesTx, writeBatchAllocations, ExplicitBatchError } from '@/lib/batch-allocate'
+import { applyWasteStockDecrease } from '@/lib/waste-stock-cas'
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 
@@ -145,8 +146,6 @@ export async function POST(req: NextRequest) {
   }
 
   const qty = v.value.quantity
-  const unitCost = num(item.costPerUnit)
-  const totalCents = wasteTotalCents(qty, unitCost)
   const available = r3(num(item.quantity)) // r3: SQLite REAL ne sme pridet v sporočilo (npr. 22.001000000000005)
   if (qty > available) {
     return fail(
@@ -155,15 +154,19 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  let created: { recordId: string; stockTransactionId: string; newQty: number; allocations: { batchId: string; lotNumber: string; quantity: number }[]; untracked: number } | null = null
+  let created: { recordId: string; stockTransactionId: string; newQty: number; totalCost: number; inventoryName: string; unit: string; allocations: { batchId: string; lotNumber: string; quantity: number }[]; untracked: number } | null = null
   try {
     created = await db.$transaction(async (tx) => {
-      // Race-safe pogojni odštevek: uspe samo, če je zaloga še vedno dovolj velika
-      const upd = await tx.inventoryItem.updateMany({
-        where: { id: item.id, quantity: { gte: qty } },
-        data: { quantity: { decrement: qty } },
+      // CAS also pins the validated location and cost. A concurrent move cannot
+      // turn a location-scoped waste record into a debit against foreign stock.
+      const stock = await applyWasteStockDecrease(tx, {
+        inventoryItemId: item.id,
+        quantity: qty,
+        expectedLocationId: item.locationId,
       })
-      if (upd.count === 0) return null
+      if (stock.kind !== 'applied') return null
+      const unitCost = stock.costPerUnit
+      const totalCents = wasteTotalCents(qty, unitCost)
       const fresh = await tx.inventoryItem.findUnique({ where: { id: item.id }, select: { quantity: true } })
       // r3 normalizacija: SQLite REAL decrementi nabirajo float drift (22.001000000000005) — shranimo čisto vrednost
       const rawQty = num(fresh?.quantity)
@@ -176,15 +179,15 @@ export async function POST(req: NextRequest) {
       // ── v1.242.0: SERIJSKA ALOKACIJA odjema (znotraj ISTE transakcije) ──
       // FEFO čez uporabne serije ali izrecna serija (celotna količina iz nje).
       // Alokacijske vrstice pišemo ŠELE PO StockTransaction (FK vrstni red).
-      const allocRes = await allocateBatchesTx(tx, item.id, qty, batchId ? { onlyBatchId: batchId } : undefined)
+      const allocRes = await allocateBatchesTx(tx, item.id, qty, { locationId, ...(batchId ? { onlyBatchId: batchId } : {}) })
 
       const noteParts: string[] = []
       if (v.value.note) noteParts.push(v.value.note)
       if (allocRes.allocations.length > 0) {
-        noteParts.push(`Serije: ${r3(allocRes.allocations.reduce((s, a) => s + a.alloc, 0))} ${item.unit} na ${allocRes.allocations.length} lot-ih`)
+        noteParts.push(`Serije: ${r3(allocRes.allocations.reduce((s, a) => s + a.alloc, 0))} ${stock.unit} na ${allocRes.allocations.length} lot-ih`)
       }
       if (allocRes.untracked > 0) {
-        noteParts.push(`Brez serije: ${allocRes.untracked} ${item.unit} (ni aktivnih serij ali so se izčrpale) — odjem samo iz agregata`)
+        noteParts.push(`Brez serije: ${allocRes.untracked} ${stock.unit} (ni aktivnih serij ali so se izčrpale) — odjem samo iz agregata`)
       }
 
       const stockTx = await tx.stockTransaction.create({
@@ -220,7 +223,7 @@ export async function POST(req: NextRequest) {
           locationId,
           inventoryItemId: item.id,
           quantity: qty,
-          unit: item.unit,
+          unit: stock.unit,
           reason: v.value.reason,
           note: v.value.note,
           costPerUnit: unitCost,
@@ -230,7 +233,7 @@ export async function POST(req: NextRequest) {
           recordedByUserId: user.sub,
         },
       })
-      return { recordId: rec.id, stockTransactionId: stockTx.id, newQty, allocations: allocDetails, untracked: allocRes.untracked }
+      return { recordId: rec.id, stockTransactionId: stockTx.id, newQty, totalCost: totalCents / 100, inventoryName: stock.inventoryName, unit: stock.unit, allocations: allocDetails, untracked: allocRes.untracked }
     })
   } catch (e: unknown) {
     // v1.242.0: izrecna serija — jasne napake iz alokacijskega motorja (404/409),
@@ -255,19 +258,26 @@ export async function POST(req: NextRequest) {
   }
   if (!created) return fail('Zaloga je bila sočasno spremenjena — količina ni več na voljo, osveži in poskusi znova.', 409)
 
-  await writeAudit(db, { userId: user.sub, action: 'WASTE_RECORD', entityType: 'WasteRecord', entityId: created.recordId, details: jstr({ item: item.name, itemId: item.id, quantity: qty, unit: item.unit, reason: v.value.reason, note: v.value.note, totalCost: totalCents / 100, newQty: created.newQty, batchAllocations: created.allocations, untracked: created.untracked }) })
+  await writeAudit(db, {
+    userId: user.sub,
+    action: 'WASTE_RECORD',
+    entityType: 'WasteRecord',
+    entityId: created.recordId,
+    details: jstr({ item: created.inventoryName, itemId: item.id, quantity: qty, unit: created.unit, reason: v.value.reason, note: v.value.note, totalCost: created.totalCost, newQty: created.newQty, batchAllocations: created.allocations, untracked: created.untracked }),
+    locationId,
+  })
   await publishEvent('StockChanged', {
     entityType: 'InventoryItem',
     entityId: item.id,
     // 33-c: locationId v payloadu (lokacijsko vidni dogodki — audit §6)
-    payload: { name: item.name, variance: -qty, newQty: created.newQty, by: user.name, cause: 'waste', locationId: item.locationId },
-    // Issue #38: verifikovana lokacija artikla zaloge
-    locationId: item.locationId,
+    payload: { name: created.inventoryName, variance: -qty, newQty: created.newQty, by: user.name, cause: 'waste', locationId },
+    // Issue #38: verifikovana lokacija artikla zaloge (tudi legacy artikel brez locationId)
+    locationId,
   }).catch(() => undefined)
 
   return ok(
     {
-      record: { id: created.recordId, stockTransactionId: created.stockTransactionId, quantity: qty, totalCost: totalCents / 100, newQty: created.newQty, allocations: created.allocations, untracked: created.untracked },
+      record: { id: created.recordId, stockTransactionId: created.stockTransactionId, quantity: qty, totalCost: created.totalCost, newQty: created.newQty, allocations: created.allocations, untracked: created.untracked },
       replayed: false,
     },
     201,

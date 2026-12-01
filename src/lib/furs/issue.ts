@@ -912,7 +912,7 @@ export async function issueFursReceipt(req: NextRequest) {
     // OPS-8 val 2 (v1.72.0): low-stock alert AFTER the tx commit (fire-and-forget,
     // try/catch inside the helper — NEVER affects the fiscal flow)
     if (receipt.stock.deducted && receipt.stock.deductions.length > 0) {
-      void maybeNotifyLowStock(receipt.stock.deductions)
+      void maybeNotifyLowStock(receipt.stock.deductions, { fallbackLocationId: orderPre.locationId })
     }
 
     // Naloge 36 + 38 in audit 2026-10 #3 (v1.144.0): EOR (SI) / JIR (HR) gresta skozi

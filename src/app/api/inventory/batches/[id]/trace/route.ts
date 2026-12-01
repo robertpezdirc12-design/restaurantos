@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireAnyPermission, isResponse, ok, fail } from '@/lib/api'
 import { num } from '@/lib/map'
 import { lotGovernanceColumnsReady, batchBucket } from '@/lib/lot-governance'
+import { guardResource } from '@/lib/tenant'
 
 /**
  * Issue #15 (P1, v1.105.0) — SLEDTĽIVOSTNO POROČILO serije (lot → jedi).
@@ -53,13 +54,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       receivedAt: true, expiryDate: true, quantityInitial: true, quantityRemaining: true,
       unit: true, unitCost: true, status: true, note: true,
       ...(lotReady ? { alertDate: true, removalDate: true, holdReason: true, holdAt: true, holdById: true, holdRef: true, releaseAt: true, releaseById: true, releaseNote: true } : {}),
-      InventoryItem: { select: { id: true, name: true, unit: true } },
+      InventoryItem: { select: { id: true, name: true, unit: true, locationId: true } },
     },
   })
   if (!batch) return fail('Serija ne obstaja.', 404)
-  if (batch.locationId && user.role !== 'ADMIN' && user.loc && batch.locationId !== user.loc) {
-    return fail('Serija pripada drugi lokaciji.', 403)
+  if (batch.locationId && batch.InventoryItem?.locationId && batch.locationId !== batch.InventoryItem.locationId) {
+    return fail('Lokacija serije in artikla se ne ujemata — najprej uskladi zalogo.', 409)
   }
+  const resourceLocationId = batch.locationId ?? batch.InventoryItem?.locationId ?? null
+  const scope = await guardResource(user, resourceLocationId)
+  if (scope) return scope
 
   // 1. allocations z dokazano povezavo (vsaka StockBatchAllocation te serije)
   const allocs = await db.stockBatchAllocation.findMany({
@@ -178,7 +182,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         ? { note: batch.releaseNote, at: batch.releaseAt, by: batch.releaseById }
         : null,
       note: batch.note,
-      locationId: batch.locationId,
+      locationId: resourceLocationId,
     },
     summary: {
       received,

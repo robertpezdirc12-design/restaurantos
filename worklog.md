@@ -5,6 +5,230 @@
 
 ---
 
+Task ID: v1.314.32-systematic-audit-fixes-01
+
+## Sistemski pregled: prvi potrjeni popravki (audit se nadaljuje)
+
+**Stanje:** to je prvi val pregleda, ne zaključek sistematičnega pregleda celotnega programa.
+
+- **Lint vrata:** `npm run lint` je pred popravkom padel na 39 napakah v neizsledeni `.shots/` mapi — lokalni Playwright zajemi/pomožni `.cjs` skripti, ki jih `.gitignore` že izključuje. Dodan `.shots/**` med ESLint izključitve; `tests/eslint-config.test.ts` potrjuje, da se zajemi ignorirajo, `src/lib/auth.ts` pa ostane v lint obsegu.
+- **Testna čiščenja:** polni tek je izpisal tri zastarele `Payment.orderId` filtre, čeprav se `Payment` veže na `Check` prek `checkId`. Napačna/podvojena čiščenja popravljena; `issue26` zdaj izbriše plačila prek čekov pred brisanjem čekov. `tests/audit-prisma-cleanup.test.ts` preverja shemo in preprečuje ponovitev.
+- **Validacija miz:** `POST /api/tables` je sprejel decimalne številke, negativno/neveljavno kapaciteto ali neštevilske koordinate; to je povzročalo neustrezne zapise oziroma Prisma 500 namesto 400. Dodan `src/lib/table-input.ts` in skupna POST/PATCH validacija: PostgreSQL Int številka **1–2147483647**, sedeži **1–30**, koordinate končne številke; privzete vrednosti POST so ohranjene. `tests/audit-table-validation.test.ts` pokriva neveljavne vnose, privzete in mejne vrednosti.
+- Različica in Docker pin dvignjena na **1.314.32**; posodobljenih **301** aktivnih različic testnih pinov in **63** aktivnih Task ID pinov na `v1.314.32-systematic-audit-fixes-01`.
+- Fokusni preveritveni teki: table API **4/0 (34 pričakovanj)**; skupaj table API + zgodovinski kontrakt `v229` **33/0 (137 pričakovanj)**; testna teardown/relation regresija `issue3`/`issue26`/`issue70` **75/0**; ESLint regresija **1/0**.
+- **Verifikacija prvega vala (pred cleanup triage):** `bun test ./tests/ --timeout 30000` **6339/0** (304 datotek, 141940 pričakovanj); `npm run typecheck`, `npm run lint`, `npm run build`, secrets scan, schema-drift (142/142 modelov) in `git diff --check` uspešni. Build izpiše znani Turbopack filesystem-tracing warning (`src/lib/prisma-adapter.ts:38`) in Node SQLite experimental warning. Takratni polni tek je še izpisal ujete fixture-sweep FK napake; naslednji auditni korak spodaj jih je odpravil.
+- **Cleanup triage (nadaljevanje audita):** debug polni tek je pred popravkom prestal **6340/0** (304 datotek, 141949 pričakovanj), vendar je razkril 36 ujetih FK napak. Koren je bil vrstni red, ne iskalna hevristika: `FIELD_SWEEP` je brisal artikel po imenu/organizacijo po slugu pred lokacijskimi otroki; ID-prehod je prezgodaj brisal `InventoryItem`, `Supplier` in `Employee`. Starši so zdaj odloženi do drugega ID-prehoda; organizacija in poimenski artikel sta pozna FIELD vnosa. Usklajen je še vrstni red AP/supplier, lotov/priprav/odpadov/artiklov ter zaposlenih/lokacijskih otrok. Dodan je regresijski sweep test za te Restrict relacije.
+- **Pregled visokorizičnih poti (audit se nadaljuje):** pri `receipts/[id]/storno`/`furs/issue` potrjeni `receipts.storno`, lokacijski guard na izvirnem računu in odštevanje zaloge samo za `checkScope.itemIds`; v tem rezu ni potrjene napake. Pri `purchase-orders/[id]/receive` je potrjena vrzel: legacy PO brez lokacije + platform ADMIN (`user.loc=null`) + brez `body.locationId` je ustvaril globalni prevzem, čeprav se je spremenila lokacijska zaloga. Ruta zdaj vrne **400** pred zapisom; regresija preveri brez GRN/AP/status/količinskih sprememb in ohrani uspeh z izrecno veljavno lokacijo (**201**).
+- **Stock cost race:** `transfers/[id]/receive` je uteženo povprečno ceno izračunal iz stare količine/cene, nato zapisal `quantity increment` in novo ceno; vzporedni GRN (ki ne zaklepa vrstice Location) je lahko pustil napačno vrednost zaloge. Dodan `applyWeightedStockIncrease`: CAS na količino, ceno in lokacijo, ponovno branje/preračun do 5 poskusov; GRN CAS zdaj primerja tudi ceno/lokacijo. Skriptirani regresijski primer simulira GRN spremembo med branjem in CAS ter potrdi svež izračun.
+- **Batch-preparations scope/atomicity:** `GET ?bomFor`, kandidati/napovedi in `POST` niso dosledno uporabljali lokacijskega obsega; `PATCH [id]` ni varoval lokacije, njegova pot `complete` pa ni imela enkratnega DRAFT claima (dvojni klic je lahko dvakrat odpisal/prevzel zalogo). Dodani `guardResource`, lokacijski filtri za sezname/napovedi/BOM, validacija lokacije izhodnega in vseh vhodnih artiklov, transakcijski DRAFT claim za complete/cancel ter CAS za input ledger in output weighted cost. Novi test preveri skriti tuji BOM/kandidat, 403 brez stranskih učinkov za tujo pripravo in natanko en uspešen sočasni `complete`.
+- **Verifikacija audit vala:** fokus **186/0 (1106 pričakovanj, 7 datotek)**; batch-prep regresija **4/0 (20 pričakovanj)**. Končni `SWEEP_DEBUG_ERRORS=1 bun test ./tests/ --timeout 30000`: **6346/0**, **142002 pričakovanj**, 305 datotek, **0 `[sweep-error]`**. `npm run typecheck`, `npm run lint`, `npm run build`, `git diff --check`, secrets scan in schema-drift (142/142 modelov) so uspešni. Ostali so znani nenevarni lint Babel deoptimization, SQLite experimental in Turbopack filesystem-tracing warningi; sistemski pregled ostaja odprt.
+- **Odpremna stale-state/CAS vrzel:** `DRAFT` je lahko po nastanku reference na serijo odpremljen tudi po karanteni/odpoklicu, premiku, preteku ali removalDate; stari CAS je preverjal le `quantityRemaining >= requested`, item ledger pa je količino sklepal iz branja po odštetju. `dispatch` zdaj CAS-odšteje item iz natanko prebrane količine/cene/lokacije in ledger vrednosti vzame iz iste uspešne različice; serijo ob odpremi ponovno validira ter CAS primerja količino, lokacijo, status, rok in (če je DDL pripravljen) removalDate. `POST /api/transfers` uporablja izrecen osnovni select za serijo, da ne zahteva lot-governance stolpcev pred migracijo. Dodana regresija za pet zastarelih stanj serij ter skriptirani sočasni GRN- in premik-lokacije CAS testi.
+- **Dodatni pregled odpada/serij/inventure:** `allocateBatchesTx` je po začetnem branju CAS-odštel serijo samo po količini, zato sta lahko poznejša karantena/odpoklic ali premik serije izgubila proti zastarelemu SELECT-u; ob treh neuspešnih FEFO CAS-poskusih pa je količino brez serije štel dvakrat. Zdaj CAS primerja količino, lokacijo, status, rok in (če je DDL pripravljen) datum odstranitve, pred ponovitvijo ponovno preveri uporabnost; FEFO preskoči blokirano/premaknjeno serijo, eksplicitna izbira vrne 409, neuspešni ostanek se obračuna natanko enkrat. Dodani skriptirani regresijski testi za karanteno, odpoklic, lokacijski premik in ponavljajoče trke.
+- **Waste location/cost CAS:** odštevek odpada je primerjal le `quantity >= requested`; zdaj CAS pripenja natančno količino, ceno in prvotno lokacijo, po konfliktu ponovno bere, obračuna svežo ceno in nikoli ne preide na premaknjeno lokacijo. Reverzija preveri, da artikel še pripada lokaciji zapisa (legacy `locationId=null` ostane podprt) in zahteva uspešen lokacijski CAS znotraj iste transakcije kot claim; sicer vrne 409 in rollback-a claim/zalogo/ledger. Regresija potrjuje, da uporabnik A ne more z reverzijo spremeniti artikla, ki je zdaj na B.
+- **Stocktake approval CAS:** potrjevanje je prej nastavljalo agregat po `id` brez lokacijske/količinske primerjave. Zdaj preveri, da artikel še pripada lokaciji popisa, rebalance lotov omeji na isto lokacijo in agregat nastavi z CAS na svežo količino + lokacijo; trk rollback-a celotno odobritev in vrne 409. Regresija premakne artikel po snapshotu in potrdi, da ostanejo zaloga, lot, ledger in status `SUBMITTED` nespremenjeni.
+- **Verifikacija te iteracije:** fokus `audit-batch-allocate-cas`, `audit-waste-stock-cas`, `issue52-55-58-59-inventory-integrity`, `v242-zalozni-val` **64/0 (329 pričakovanj)**; `npm run typecheck` uspešen; ESLint za izvorne datoteke brez napak (testi so po konfiguraciji ignorirani); `git diff --check` čisto. Polni suite in končna preverjanja še niso ponovljeni po tej iteraciji.
+- **Verifikacija nadaljevanja:** `tests/issue8-stock-transfers.test.ts` + `tests/v156-receive-stock-cas.test.ts` **71/0 (539 pričakovanj)**; zadnji polni tek PRED to iteracijo `SWEEP_DEBUG_ERRORS=1 bun test ./tests/ --timeout 30000` **6349/0**, **142058 pričakovanj**, 305 datotek, **0 `[sweep-error]`**. `npm run lint`, `npm run build`, secrets scan in schema-drift (142/142 modelov) so uspešni za predhodno iteracijo; sistematični audit se nadaljuje.
+- **Lot-governance stale-state in lokacije:** `hold`, `release` in `recall` zdaj v transakciji izvajajo CAS `updateMany`, ki pripne status, količino, lokacijo, lot governance sled in lokacijo povezanega artikla; izgubljen CAS vrne 409, audit zapis pa se zapiše v isti transakciji kot sprememba. Za te poti se lokacija izpelje iz serije ali — pri legacy seriji brez `locationId` — iz artikla in preveri z `guardResource`; neskladje lokacije serije/artikla se zavrne. Enaka guard in lokacijska konsistentnost sta dodani v sledljivostni GET in PATCH datumov, PATCH pa ima tudi CAS.
+- **Regresije lot-governance:** testi silijo stale prehode za vse tri akcije, premikajo artikel med preverjanjem obsega in CAS-om, preverjajo že neskladno lokacijo, legacy `locationId=null` za hold/release/recall/trace/PATCH ter prazne serije (EXHAUSTED ostane EXHAUSTED; ponovni hold ohrani QUARANTINE). Teardown zdaj izbriše tudi predponske legacy lot-fixture, ki nimajo lokacije.
+- **Sveža verifikacija po tem koraku:** zaporedni fokus `issue15-lot-governance`, `audit-batch-allocate-cas`, `audit-waste-stock-cas`, `issue52-55-58-59-inventory-integrity`, `v242-zalozni-val` **96/0 (504 pričakovanj)**; ponovljen izoliran `issue15` z `SWEEP_DEBUG_ERRORS=1` je zelen brez `[sweep-error]`. `npm run typecheck`, `npm run lint` (samo znani Babel deoptimization note) in `git diff --check` so uspešni. Polni suite, build, secrets scan in schema-drift po tej iteraciji še niso ponovljeni; sistematični audit se nadaljuje.
+- **LOT_ALERT tenant-scope vrzel:** dnevni cron je pri legacy seriji z `InventoryBatch.locationId=null` izpustil `locationId` iz `pushEvent` cilja, kar je pustilo obvestilo vsem managerjem/skladiščnikom; serija z neskladno lokacijo artikla je lahko dobila napačen cilj. Zdaj legacy serija podeduje lokacijo `InventoryItem`, neskladne ali povsem nevezane serije se fail-closed preskočijo, vsaka push skupina pa nosi preverjeni `locationId`. Test injicira dispatcher in dokazuje, da legacy lot lokacije A prispeva samo v združeni push za A.
+- **Verifikacija LOT_ALERT popravka:** `SWEEP_DEBUG_ERRORS=1 bun test ./tests/issue15-lot-governance.test.ts --timeout 30000` **33/0 (184 pričakovanj)** brez `[sweep-error]`; `npm run typecheck`, `npm run lint` (znani Babel deoptimization note) in `git diff --check` uspešni. Polni suite/build/secrets/schema-drift se še niso ponovili; sistematični audit ostaja odprt.
+- **LOW_STOCK scope + dispatch claim:** skupine so lokacijsko omejene; artikel ima prednostno svojo neprazno lokacijo, legacy artikel pa podeduje samo preverjeno lokacijo naročila; artikli brez veljavnega obsega se izpustijo. Stanje alarma se CAS-zahteva pred dispatchom, ohranja se inflow re-arm pravilo. Tako LOW_STOCK kot LOT_ALERT zdaj deterministično bootstrappata marker z atomskim `upsert` namesto konkurenčnega `create`.
+- **Preverjanje po alert popravkih:** fokusna inventory/alert/scope/CAS regresijska zbirka **90/0 (452 pričakovanj)**; polni suite `SWEEP_DEBUG_ERRORS=1 bun test ./tests/ --timeout 30000` **6367/0 (142176 pričakovanj, 307 datotek)**. `npm run typecheck`, `npm run lint`, `npm run build`, `git diff --check`, secrets scan in schema-drift uspešni (142/142 modelov). Lint je izpisal le Babel deoptimization opombo; build uspešno, z znanimi Node SQLite experimental in Turbopack filesystem-tracing opozorili; secrets scan: brez najdb; schema seznam brez drifta. Sistematični audit ostaja odprt; spremembe niso commitane ali pushane.
+- **Manual inventory PATCH race + lot-ledger vrzel:** ročni delta/setQty je prej spreminjal agregat po ločenem branju, zato so sočasni premiki lahko zapisali zastarel `previousQty`/ceno; lokacijski guard tudi ni bil vezan na sam zapis. Dodan `applyInventoryAdjustment` CAS nad natanko prebrano količino, minimumom, ceno, lokacijo in EAN; relativni delta ob trku preračuna sveže do 5 poskusov, absolutni setQty ostane LWW, vendar ledger zabeleži dejansko zamenjano stanje. Lokacijski premik se fail-closed zavrne. Ročni shrink zdaj FEFO zmanjša uporabne serije in v isti transakciji zapiše `StockBatchAllocation`; ročni priliv brez GRN je v `StockTransaction.note` izrecno brez-serijski. Dodani 6 skriptirani CAS regresij + endpoint testi za natančen decrement in rebalanco lota; §5 R4 dokumentiran kot race-hardened.
+- **Verifikacija manual PATCH popravka:** fokus `audit-inventory-adjust-cas` + `issue52-55-58-59-inventory-integrity` **38/0 (193 pričakovanj)**; polni `SWEEP_DEBUG_ERRORS=1 bun test ./tests/ --timeout 30000` **6375/0 (142214 pričakovanj, 308 datotek)**. `npm run typecheck`, `npm run lint`, `npm run build`, `git diff --check`, secrets scan in schema-drift uspešni (142/142 modelov). Ostali so znani Babel deoptimization, SQLite experimental, Turbopack filesystem-tracing warningi in ujeti fixture/SQLite `information_schema` diagnostični izpisi; brez failing testov ali secrets najdb. Audit se nadaljuje.
+- **README posodobitev:** opis stanja jasno loči zaključeno zunanjo revizijo od še aktivnega sistematičnega pregleda zalog/serij; povzetek zalog vključuje FEFO/lokacijske/CAS varovalke, ocena testov zaokrožena na 6.000+.
+- **Stocktake/lot lock order:** potrditev popisa je lot CAS izvajala pred aggregate item CAS, medtem ko prodaja, odpad in ročni popravek zaklepajo najprej artikel in nato lot — na Postgresu je to dopuščalo deadlock pri sočasni inventuri in odjemu. Stocktake zdaj najprej CAS-zahteva točno količino/lokacijo artikla, šele nato izvaja FEFO rebalanco; ob katerikoli poznejši napaki se celotna transakcija še vedno rollback-a. Dodan strukturni regression test za vrstni red zaklepanja.
+- **Zadnja lokalna verifikacija po lock-order popravku:** `audit-batch-allocate-cas` + `v242-zalozni-val` **32/0 (165 pričakovanj)**; polni suite **6376/0 (142216 pričakovanj, 308 datotek)**; typecheck, lint, build, secrets scan, schema-drift (142/142) in `git diff --check` uspešni. En vzporedni test+lint poskus je zaradi tekmovalnih virov dal 1 hook timeout in ubil ESLint; suite in lint sta bila nato vsak posebej ponovljena ter oba uspešna. Build ohranja znana SQLite/Turbopack opozorila.
+- **PO prejem — lokacijska vrzel za legacy/globalni artikel:** `applyReceiveToStock` je neskladje zavrnil le, ko sta bila `InventoryItem.locationId` in ciljna lokacija oba nastavljena; lokacijski GRN je zato lahko prirastel globalni artikel (`locationId=null`), medtem ko je ustvaril lokalno serijo/GRN/AP. Helper zdaj zahteva natanko ujemajočo se, neničelno lokacijo. Neumeščen artikel vrne 400 in rollback-a celoten prevzem; dodana sta helper regresija in endpoint test za količino/ceno, serijo, StockTransaction, GoodsReceipt/vrstice, PO status/količine in AP brez stranskih učinkov.
+- **Stocktake — variance cutoff race:** mreža StockTransaction se je brala pred item CAS; prodaja, ki se je zavezala v oknu pred CAS, je bila vidna v sveži agregatni količini, ne pa v neto gibanju, zato je lahko variansa napačno postala »nepojasnjena«. Potrditev zdaj v stabilnem ID vrstnem redu CAS-claim-a vse štete agregatne vrstice (tudi nespremenjene količine), šele nato enkrat prebere movement ledger in nato FEFO lot-e. Sočasen pisec se zato bodisi vključi v cutoff bodisi naleti na konflikt; item→ledger→lot red je regresijsko varovan.
+- **Verifikacija po teh dveh popravkih:** fokus **77/0 (382 pričakovanj, 4 datoteke)**; polni suite **6378/0 (142234 pričakovanj, 308 datotek)**; `npm run typecheck`, `npm run lint`, `npm run build`, secrets scan, schema-drift **142/142** in `git diff --check` uspešni. Build ima le znani SQLite experimental/Turbopack filesystem-tracing opozorili. Sistemski audit ostaja odprt.
+
+---
+
+Task ID: v1.314.31-lang-toggle-w32
+
+## Jezikovni preklop val 32: razdelki nastavitev settings.* (v1.314.31)
+
+**Nadaljevanje strategije A** (valovi 1–31). Val 32 prevaja **vseh 8 staff ključev `settings.*`** v EN/DE/IT — dostopno ime hitre navigacije in naslove sedmih razdelkov nastavitev. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2865 → **2873/2873/2873**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 32 valovih je prevedenih **2598 staff ključev**, do polne paritete ostane **1511**. Naslednji načrtovani sklop: `set.*` (37 ključev; preverjeni fallback `set.company`).
+
+**Testi in varovala:**
+- izvorni set `settings.*`: **8/8** enak v SL/HR; EN/DE/IT dobijo isti set in ujemajoče placeholderje;
+- natančne EN/DE/IT oznake nastavitev in dostopno ime hitre navigacije so preverjeni;
+- fallback se premakne z `settings.secGeneral` na naslednji neprevedeni staff ključ **`set.company`**, ki varno pade na SL;
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.31` / `v1.314.31-lang-toggle-w32`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **166/0** (3532 pričakovanj); `bun test ./tests/ --timeout 30000` **6333/0** (301 datotek, 141895 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ciljni ESLint za slovarje EN/DE/IT in različico **0 napak**; polni `npm run lint` uspešen po izključitvi neizsledene mape `.shots/**` (Playwright pripomočki, ne aplikacijska koda); `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts:38` ter Nodeovo eksperimentalno opozorilo za SQLite. Slovarji EN/DE/IT **2873**, SL/HR **4384** nespremenjena; `settings.*` 8/8, natančne oznake in `set.company` fallback pokriti.
+
+---
+
+Task ID: v1.314.30-lang-toggle-w31
+
+## Jezikovni preklop val 31: odpiralni čas in posebni dnevi oh.* (v1.314.30)
+
+**Nadaljevanje strategije A** (valovi 1–30). Val 31 prevaja **vseh 40 staff ključev `oh.*`** v EN/DE/IT — dnevi tedna, tedenski odpiralni urnik, odmori, posebni dnevi in slovenski prazniki. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2825 → **2865/2865/2865**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 31 valovih je prevedenih **2590 staff ključev**, do polne paritete ostane **1519**. Naslednja predpona: `settings.*` (8 ključev; preverjeni fallback `settings.secGeneral`).
+
+**Testi in varovala:**
+- izvorni set `oh.*`: **40/40** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `oh.*` ključev je pokrita za vseh pet jezikov; poziv za praznike uporablja lokalizirano množinsko obliko `noun.praznikSL.*`;
+- fallback se premakne z `oh.weekTitle` na preverjeni naslednji neprevedeni ključ **`settings.secGeneral`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.30` / `v1.314.30-lang-toggle-w31`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **164/0** (3447 pričakovanj); `bun test ./tests/ --timeout 30000` **6331/0** (301 datotek, 141810 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za slovarje EN/DE/IT in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts:38` ter Nodeovo eksperimentalno opozorilo za SQLite. Slovarji EN/DE/IT **2865**, SL/HR **4384** nespremenjena; `oh.*` 40/40, placeholderji/interpolacija ter `settings.secGeneral` fallback pokriti.
+
+---
+
+Task ID: v1.314.29-lang-toggle-w30
+
+## Jezikovni preklop val 30: evidenca odpada waste.* (v1.314.29)
+
+**Nadaljevanje strategije A** (valovi 1–29). Val 30 prevaja **vseh 45 staff ključev `waste.*`** v EN/DE/IT — razlogi za odpis, količine in zaloga, evidenca stroškov, razveljavitev vnosa ter povrnitev zaloge. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2780 → **2825/2825/2825**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 30 valovih je prevedenih **2550 staff ključev**, do polne paritete ostane **1559**. Naslednja predpona: `oh.*` (40 ključev; preverjeni fallback `oh.weekTitle`).
+
+**Testi in varovala:**
+- izvorni set `waste.*`: **45/45** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `waste.*` ključev je pokrita za vseh pet jezikov; števec zapisov uporablja lokalizirano množinsko obliko `noun.zapis.*`;
+- fallback se premakne z `waste.title` na preverjeni naslednji neprevedeni ključ **`oh.weekTitle`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.29` / `v1.314.29-lang-toggle-w30`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **162/0** (3218 pričakovanj); `bun test ./tests/ --timeout 30000` **6329/0** (301 datotek, 141581 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za slovarje EN/DE/IT in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2825**, SL/HR **4384** nespremenjena; `waste.*` 45/45, placeholderji/interpolacija in `oh.weekTitle` fallback pokriti.
+
+---
+
+Task ID: v1.314.28-lang-toggle-w29
+
+## Jezikovni preklop val 29: napitninski bazen tips.* (v1.314.28)
+
+**Nadaljevanje strategije A** (valovi 1–28). Val 29 prevaja **vseh 42 staff ključev `tips.*`** v EN/DE/IT — dnevni bazen napitnin, delitev po urah/točkah, izplačila ter nespremenljiva hash-veriga in revizijska sled. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2738 → **2780/2780/2780**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 29 valovih je prevedenih **2505 staff ključev**, do polne paritete ostane **1604**. Naslednja predpona: `waste.*` (45).
+
+**Testi in varovala:**
+- izvorni set `tips.*`: **42/42** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `tips.*` ključev je pokrita za vseh pet jezikov; `tips.pointsSum` vstavi lokalizirano množinsko obliko `noun.tocka.*`;
+- fallback se premakne z `tips.title` na preverjeni naslednji neprevedeni ključ **`waste.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.28` / `v1.314.28-lang-toggle-w29`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **160/0** (2982 pričakovanj); `bun test ./tests/ --timeout 30000` **6327/0** (301 datotek, 141345 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2780**, SL/HR **4384** nespremenjena; `tips.*` 42/42, placeholderji/interpolacija in `waste.title` fallback pokriti.
+
+---
+
+Task ID: v1.314.27-lang-toggle-w28
+
+## Jezikovni preklop val 28: računovodstvo in X/Z poročilo acct.* (v1.314.27)
+
+**Nadaljevanje strategije A** (valovi 1–27). Val 28 prevaja **vseh 50 staff ključev `acct.*`** v EN/DE/IT — računovodski izvoz ter X/Z pregled prodaje, DDV, odprtih računov in rentabilnosti. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2688 → **2738/2738/2738**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 28 valovih je prevedenih **2463 staff ključev**, do polne paritete ostane **1646**. Naslednja predpona: `tips.*` (42).
+
+**Testi in varovala:**
+- izvorni set `acct.*`: **50/50** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `acct.*` ključev je pokrita za vseh pet jezikov, vključno s številko mize in številom dodatnih odprtih računov;
+- fallback se premakne z `acct.title` na preverjeni naslednji neprevedeni ključ **`tips.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.27` / `v1.314.27-lang-toggle-w28`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **158/0** (2773 pričakovanj); `bun test ./tests/ --timeout 30000` **6325/0** (301 datotek, 141136 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2738**, SL/HR **4384** nespremenjena; `acct.*` 50/50, placeholderji/interpolacija in `tips.title` fallback pokriti.
+
+---
+
+Task ID: v1.314.26-lang-toggle-w27
+
+## Jezikovni preklop val 27: blagajniški premiki cmv.* (v1.314.26)
+
+**Nadaljevanje strategije A** (valovi 1–26). Val 27 prevaja **vseh 51 staff ključev `cmv.*`** v EN/DE/IT — denarne premike predala, slepi popis, razloge, razveljavitve in kompenzacijske zapise. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2637 → **2688/2688/2688**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 27 valovih je prevedenih **2413 staff ključev**, do polne paritete ostane **1696**. Naslednja predpona: `acct.*` (50).
+
+**Testi in varovala:**
+- izvorni set `cmv.*`: **51/51** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `cmv.*` ključev je pokrita za vseh pet jezikov; števec razveljavljenih premikov uporabi lokalizirani samostalnik `noun.razveljavitvenPremik.*`;
+- fallback se premakne z `cmv.title` na preverjeni naslednji neprevedeni ključ **`acct.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.26` / `v1.314.26-lang-toggle-w27`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **156/0** (2549 pričakovanj); `bun test ./tests/ --timeout 30000` **6323/0** (301 datotek, 140912 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2688**, SL/HR **4384** nespremenjena; `cmv.*` 51/51, placeholderji/interpolacija in `acct.title` fallback pokriti.
+
+---
+
+Task ID: v1.314.25-lang-toggle-w26
+
+## Jezikovni preklop val 26: popusti disc.* (v1.314.25)
+
+**Nadaljevanje strategije A** (valovi 1–25). Val 26 prevaja **vseh 52 staff ključev `disc.*`** v EN/DE/IT — popuste, promocijske kode, Happy Hour, kategorije, omejitve uporabe in dneve. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2585 → **2637/2637/2637**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 26 valovih je prevedenih **2362 staff ključev**, do polne paritete ostane **1747**. Naslednja predpona: `cmv.*` (51).
+
+**Testi in varovala:**
+- izvorni set `disc.*`: **52/52** enak v SL/HR in preveden v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `disc.*` ključev je pokrita za vseh pet jezikov; `disc.uses` ostaja skupna predloga `{w} {n}/{m}`, samostalnik se lokalizira prek `noun.uporaba.*`;
+- fallback se premakne z `disc.active` na preverjeni naslednji neprevedeni ključ **`cmv.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.25` / `v1.314.25-lang-toggle-w26`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **154/0** (2320 pričakovanj); `bun test ./tests/ --timeout 30000` **6321/0** (301 datotek, 140685 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2637**, SL/HR **4384** nespremenjena; `disc.*` 52/52, placeholderji/interpolacija in `cmv.title` fallback pokriti.
+
+---
+
+Task ID: v1.314.24-lang-toggle-w25
+
+## Jezikovni preklop val 25: dostava dost.* (v1.314.24)
+
+**Nadaljevanje strategije A** (valovi 1–24). Val 25 prevaja **vseh 53 staff ključev `dost.*`** — dostavna naročila, statuse, platforme Glovo/Wolt, voznike in dostavne cone. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2532 → **2585/2585/2585**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 25 valovih je prevedenih **2310 staff ključev**, do polne paritete ostane **1799**. Naslednja skupina: `disc.*` (52).
+
+**Testi in varovala:**
+- izvorni set `dost.*`: **53/53** enak v SL/HR in prej odsoten v EN/DE/IT; placeholderji so paritetni;
+- fallback se premakne z `dost.autoAccept.title` na preverjeni neprevedeni ključ **`disc.active`**;
+- SHARED `dost.itemsCount` ostane nevtralna `{n} {w}` predloga; samostalnik se lokalizira prek `noun.artikel.*`;
+- SHARED `dost.phonePlaceholder` ostane `+386 …` kot primer slovenske telefonske predpone, enako kot obstoječi CRM primeri;
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.24` / `v1.314.24-lang-toggle-w25`.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` **6319/0** (301 datotek, 140427 pričakovanj); fokusni i18n/audit testi **140/0** (1993 pričakovanj); `npm run typecheck` in `npm run build` uspešna (znano Turbopack opozorilo za dinamični filesystem tracing v `prisma-adapter.ts`); secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint 0 napak v spremenjeni aplikacijski TS; `git diff --check` OK. Slovarji EN/DE/IT **2585**; SL/HR **4384** nespremenjena; `dost.*` 53/53 ter placeholderji, interpolacija, shared izjeme in `disc.active` fallback pokriti.
+
+---
+
+Task ID: v1.314.23-lang-toggle-w24
+
+## Jezikovni preklop val 24: HACCP kontrolni načrti haccpPlan.* (v1.314.23)
+
+**Nadaljevanje strategije A** (valovi 1–23). Val 24 prevaja **vseh 53 staff ključev `haccpPlan.*`** — nastavitve kontrolnih načrtov, meritve, pragove, urnike in verifikacijo. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. W23 ostaja v odprtem PR #196; val 24 nadaljuje na isti aktivni veji.
+
+**Števci:** EN/DE/IT 2479 → **2532/2532/2532**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 24 valovih je prevedenih **2257 staff ključev**, do polne paritete ostane **1852**. Naslednja skupina: `dost.*` (53), nato `disc.*` (52).
+
+**Testi in varovala:**
+- izvorni set `haccpPlan.*`: **53/53** enak v SL/HR in prej odsoten v EN/DE/IT; placeholderji so paritetni;
+- fallback se premakne z `haccpPlan.title` na preverjeni neprevedeni ključ **`dost.autoAccept.title`**;
+- SHARED `haccpPlan.stepsCount` je nevtralna `{n} {w}` predloga v vseh jezikih; samostalnik se pravilno lokalizira prek `noun.korak.*`;
+- SHARED samo v EN: `haccpPlan.rangeMin` = `Minimum`, naraven tehnični izraz; DE/IT uporabljata prevedeni `Mindestwert`/`Minimo`;
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.23` / `v1.314.23-lang-toggle-w24`.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6317 pass / 0 fail** (301 datotek, 140135 expect); ciljna i18n testa = **124 pass / 0 fail** (1626 expect); `npm run typecheck` OK; `npm run build` OK (obstoječe Turbopack opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift.py` **142/142** brez drifta; ESLint za spremenjene TypeScript datoteke **0 napak** (111 opozoril, ker so testne datoteke ignorirane); `git diff --check` OK. Polni `npm run lint` za ta val ni bil ponovljen; W23 zabeleži znano omejitev `.shots/*.cjs`. Slovarji EN/DE/IT so **2532/2532/2532**, `haccpPlan.*` **53/53** v vsakem jeziku; SL/HR ostaneta **4384/4384**.
+
+---
+
+Task ID: v1.314.22-lang-toggle-w23
+
+## Jezikovni preklopec val 23: zaposleni emp.* (v1.314.22)
+
+**Nadaljevanje strategije A** (valovi 1–22; PR #195 je združen). Triindvajseti val prevaja **vseh 57 staff ključev `emp.*`** — upravljanje zaposlenih, bootstrap profil, lokacije, PIN-i in dovoljenja. `lbl.public.*` ostaja izven obsega; slovarja SL/HR nista spreminjana. Stanje produkcijske objave vala 22 ni potrjeno: zadnje znano preverjanje Vercel je vrnilo `build-rate-limit` za merge SHA `0e3de0b`.
+
+**Števci:** EN/DE/IT 2422 → **2479/2479/2479**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po 23 valovih **2204 staff ključi** prevedeni; do polne paritete ostane **1905**. Naslednja skupina: `haccpPlan.*` (53), `dost.*` (53), `disc.*` (52)…
+
+**Testi in varovala:**
+- potrjen izvorni set `emp.*`: **57/57** enak v SL/HR in prej odsoten v EN/DE/IT; placeholderji so paritetni;
+- fallback `emp.bootstrapActive` → **`haccpPlan.title`** (preverjeno, da ključ manjka v vseh treh ciljnih slovarjih; SL/HR ga vsebujeta);
+- SHARED EN/DE/IT `emp.bootPinPlaceholder` (`PIN (4–8)`) in `emp.permsCount` (`{n} {w}`, samostalnik lokalizira `tN` prek `noun.*`);
+- audit §8 števec **2422 → 2479**, +57 `emp.*` in nova predpona; `lbl.public.*` nespremenjen;
+- posodobljena aplikacijska različica, Docker pin, vsi aktivni testi različic in Task ID `v1.314.22-lang-toggle-w23`.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6315 pass / 0 fail** (301 datotek, 139959 expect); ciljna i18n testa = **122 pass / 0 fail** (1450 expect); `npm run typecheck` 0; `npm run build` OK (obstoječe opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift.py` **142/142**; ESLint za spremenjene i18n slovarje in različico 0. Polni `npm run lint` še vedno izpiše **39 napak v ignoriranih `.shots/*.cjs` datotekah** (`@typescript-eslint/no-require-imports`); te datoteke niso del sprememb. Slovarji EN/DE/IT so **2479/2479/2479**, `emp.*` **57/57** v vsakem jeziku, placeholderji usklajeni; SL/HR ostaneta **4384/4384**. `haccpPlan.title` preverjeno manjka v EN/DE/IT in se varno prevede prek SL fallbacka.
+
+---
+
 Task ID: v1.314.21-lang-toggle-w22
 
 ## Jezikovni preklopec val 22: etikete in roki uporabe lbl.* (v1.314.21)

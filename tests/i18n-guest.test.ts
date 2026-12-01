@@ -9,12 +9,12 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (staff `lbl.*` je ločen od `lbl.public.*`).
+ *    pokritost in placeholderje (`acct.*`, `tips.*`, `waste.*`, `oh.*`, `cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { t, enGuestGaps, deGuestGaps, itGuestGaps, normalizeLocale, isLocale, htmlLangTag } from '../src/lib/i18n'
+import { t, nounKey, enGuestGaps, deGuestGaps, itGuestGaps, normalizeLocale, isLocale, htmlLangTag } from '../src/lib/i18n'
 import { sl } from '../src/lib/i18n/sl'
 import { hr } from '../src/lib/i18n/hr'
 import { en } from '../src/lib/i18n/en'
@@ -308,6 +308,18 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'ei.filter.status', 'ei.detail.status',
     // v1.314.20 val 21 (mig): predloga '{w}: {n}' je jezikovno nevtralna (samostalnik {w} se prevaja prek noun.*)
     'mig.appliedToast',
+    // v1.314.22 val 23 (emp): nevtralni PIN označevalnik in tN predloga s prevedenim samostalnikom
+    'emp.bootPinPlaceholder', 'emp.permsCount',
+    // v1.314.23 val 24 (haccpPlan): EN 'Minimum' je naraven tehnični izraz; DE/IT ga prevedeta.
+    'haccpPlan.rangeMin',
+    // v1.314.23 val 24 (haccpPlan): skupna tN predloga; samostalnik se lokalizira prek noun.*
+    'haccpPlan.stepsCount',
+    // v1.314.24 val 25 (dost): tN predloga ostane skupna; +386 je primer SI telefonske predpone.
+    'dost.itemsCount', 'dost.phonePlaceholder',
+    // v1.314.25 val 26 (disc): tN predloga ostane skupna; noun.uporaba.* lokalizira samostalnik.
+    'disc.uses',
+    // v1.314.29 (val 30): skupna tN predloga; samostalnik se lokalizira prek noun.*
+    'waste.recordsCount',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -350,9 +362,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–22) — fallback dokazujemo na emp.*
-    // (zaposleni še niso prevedeni) in na neobstoječem ključu.
-    expect(t('en', 'emp.bootstrapActive')).toBe(sl['emp.bootstrapActive'])
+    // v1.314.x: prevedene skupine (val 1–32); set.* je naslednja načrtovana staff predpona.
+    expect(en['set.company']).toBeUndefined()
+    expect(de['set.company']).toBeUndefined()
+    expect(it['set.company']).toBeUndefined()
+    expect(t('en', 'set.company')).toBe(sl['set.company'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -429,6 +443,16 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'mig.appliedToast',
     // v1.314.21 val 22 (lbl): DE==SL za 'Artikel' (EN 'Item', IT 'Articolo')
     'lbl.print.item',
+    // v1.314.22 val 23 (emp): nevtralni PIN označevalnik in tN predloga s prevedenim samostalnikom
+    'emp.bootPinPlaceholder', 'emp.permsCount',
+    // v1.314.23 val 24 (haccpPlan): skupna tN predloga; samostalnik se lokalizira prek noun.*
+    'haccpPlan.stepsCount',
+    // v1.314.24 val 25 (dost): tN predloga ostane skupna; +386 je primer SI telefonske predpone.
+    'dost.itemsCount', 'dost.phonePlaceholder',
+    // v1.314.25 val 26 (disc): tN predloga ostane skupna; noun.uporaba.* lokalizira samostalnik.
+    'disc.uses',
+    // v1.314.29 (val 30, waste): skupna tN predloga; noun.zapis.* nosi prevod samostalnika.
+    'waste.recordsCount',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
@@ -547,10 +571,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–22) — fallback na emp.* (zaposleni
-    // še niso prevedeni) in na neobstoječi ključ.
-    expect(t('de', 'emp.bootstrapActive')).toBe(sl['emp.bootstrapActive'])
-    expect(t('it', 'emp.bootstrapActive')).toBe(sl['emp.bootstrapActive'])
+    // v1.314.x: prevedene skupine (val 1–32) — naslednja načrtovana skupina set.* ostaja na SL fallbacku.
+    expect(de['set.company']).toBeUndefined()
+    expect(it['set.company']).toBeUndefined()
+    expect(t('de', 'set.company')).toBe(sl['set.company'])
+    expect(t('it', 'set.company')).toBe(sl['set.company'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -571,6 +596,488 @@ describe('i18n staff — val 22 lbl.*', () => {
       expect(covered).toEqual(slKeys)
       for (const key of slKeys) {
         expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 23 emp.*', () => {
+  test('vseh 57 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((k) => k.startsWith('emp.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(57)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort()
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('emp prevodi se uporabljajo in placeholderji se interpolirajo', () => {
+    expect(t('en', 'emp.bootstrapActive')).toBe('Temporary bootstrap access is active — the session expires after 2 hours.')
+    expect(t('de', 'emp.bootstrapActive')).toBe('Der temporäre Bootstrap-Zugang ist aktiv — die Sitzung läuft nach 2 Stunden ab.')
+    expect(t('it', 'emp.bootstrapActive')).toBe("L'accesso temporaneo di bootstrap è attivo — la sessione scade dopo 2 ore.")
+    expect(t('en', 'emp.confirmPinReset', { name: 'Ada' })).toBe('Reset the PIN for Ada?')
+    expect(t('de', 'emp.confirmPinReset', { name: 'Ada' })).toBe('PIN für Ada zurücksetzen?')
+    expect(t('it', 'emp.confirmPinReset', { name: 'Ada' })).toBe('Reimpostare il PIN di Ada?')
+  })
+})
+
+describe('i18n staff — val 24 haccpPlan.*', () => {
+  test('vseh 53 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((k) => k.startsWith('haccpPlan.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(53)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort()
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('HACCP prevodi se uporabljajo; skupna tN predloga interpolira lokaliziran samostalnik', () => {
+    expect(t('en', 'haccpPlan.title')).toBe('Inspection plans')
+    expect(t('de', 'haccpPlan.title')).toBe('Kontrollpläne')
+    expect(t('it', 'haccpPlan.title')).toBe('Piani di controllo')
+
+    for (const dict of [en, de, it]) {
+      expect(dict['haccpPlan.stepsCount']).toBe(sl['haccpPlan.stepsCount'])
+    }
+    expect(en['haccpPlan.rangeMin']).toBe(sl['haccpPlan.rangeMin'])
+    expect(de['haccpPlan.rangeMin']).not.toBe(sl['haccpPlan.rangeMin'])
+    expect(it['haccpPlan.rangeMin']).not.toBe(sl['haccpPlan.rangeMin'])
+    const count = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'haccpPlan.stepsCount', { n: 2, w: t(locale, nounKey('korak', 2)) })
+    expect(count('en')).toBe('2 steps')
+    expect(count('de')).toBe('2 Schritte')
+    expect(count('it')).toBe('2 passi')
+  })
+})
+
+describe('i18n staff — val 25 dost.*', () => {
+  test('vseh 53 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((k) => k.startsWith('dost.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(53)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('prevodi dostave se uporabljajo; tN predloga uporabi lokaliziran samostalnik', () => {
+    expect(t('en', 'dost.autoAccept.title')).toBe('Automatic order confirmation')
+    expect(t('de', 'dost.autoAccept.title')).toBe('Automatische Bestellbestätigung')
+    expect(t('it', 'dost.autoAccept.title')).toBe('Conferma automatica degli ordini')
+
+    for (const dict of [en, de, it]) {
+      expect(dict['dost.itemsCount']).toBe(sl['dost.itemsCount'])
+      expect(dict['dost.phonePlaceholder']).toBe('+386 …')
+    }
+    expect(hr['dost.itemsCount']).toBe(sl['dost.itemsCount'])
+    expect(hr['dost.phonePlaceholder']).toBe('+385 …')
+    const itemCount = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'dost.itemsCount', { n: 2, w: t(locale, nounKey('artikel', 2)) })
+    expect(itemCount('en')).toBe('2 items')
+    expect(itemCount('de')).toBe('2 Artikel')
+    expect(itemCount('it')).toBe('2 articoli')
+
+    expect(t('en', 'dost.assignDriverTitle', { n: 42 })).toBe('Assign driver — order #42')
+    expect(t('de', 'dost.assignDriverTitle', { n: 42 })).toBe('Fahrer zuweisen — Bestellung #42')
+    expect(t('it', 'dost.assignDriverTitle', { n: 42 })).toBe('Assegna autista — ordine #42')
+
+    const integrationNotice = (locale: 'en' | 'de' | 'it') =>
+      `${t(locale, 'dost.noIntegrationA')} glovo${t(locale, 'dost.or')} wolt ${t(locale, 'dost.noIntegrationB')}`
+    expect(integrationNotice('en')).toBe('The Glovo/Wolt integration is not registered. In Settings → Integrations, add a provider entry for glovo or wolt and set apiSecret (webhook signature). Endpoints:')
+    expect(integrationNotice('de')).toBe('Die Glovo/Wolt-Integration ist nicht registriert. Fügen Sie unter Einstellungen → Integrationen einen Eintrag für den Anbieter glovo oder wolt hinzu und konfigurieren Sie apiSecret (Webhook-Signatur). Endpunkte:')
+    expect(integrationNotice('it')).toBe("L'integrazione Glovo/Wolt non è registrata. In Impostazioni → Integrazioni, aggiungi una voce per il provider glovo o wolt e imposta apiSecret (firma webhook). Endpoint:")
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('dost.'))) {
+        const vars: Record<string, string> = {}
+        for (const name of [...dict[key].matchAll(/\{([^}]+)\}/g)].map((match) => match[1])) {
+          vars[name] = `<${name}>`
+        }
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 26 disc.*', () => {
+  test('vseh 52 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('disc.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(52)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('popusti uporabljajo prevedena besedila; skupna tN predloga in interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'disc.kpiActive')).toBe('Active discounts')
+    expect(t('de', 'disc.kpiActive')).toBe('Aktive Rabatte')
+    expect(t('it', 'disc.kpiActive')).toBe('Sconti attivi')
+    expect(t('en', 'disc.day1')).toBe('Mon')
+    expect(t('de', 'disc.day1')).toBe('Mo')
+    expect(t('it', 'disc.day1')).toBe('Lun')
+
+    for (const dict of [en, de, it, hr]) expect(dict['disc.uses']).toBe(sl['disc.uses'])
+    const limitedUses = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'disc.uses', { w: t(locale, nounKey('uporaba', 3)), n: 3, m: 10 })
+    expect(limitedUses('en')).toBe('uses 3/10')
+    expect(limitedUses('de')).toBe('Verwendungen 3/10')
+    expect(limitedUses('it')).toBe('usi 3/10')
+
+    const unlimitedUses = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'disc.unlimited', { w: t(locale, nounKey('uporaba', 1)), n: 1 })
+    expect(unlimitedUses('en')).toBe('use: 1 (unlimited)')
+    expect(unlimitedUses('de')).toBe('Verwendung: 1 (unbegrenzt)')
+    expect(unlimitedUses('it')).toBe('uso: 1 (illimitato)')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('disc.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 27 cmv.*', () => {
+  test('vseh 51 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('cmv.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(51)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('prevodi blagajniških premikov se uporabljajo; števec storniranj in vse interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'cmv.title')).toBe('Cash drawer movements')
+    expect(t('de', 'cmv.title')).toBe('Kassenbewegungen')
+    expect(t('it', 'cmv.title')).toBe('Movimenti di cassa')
+    expect(t('en', 'cmv.type.supplier_payment')).toBe('Supplier payment')
+    expect(t('de', 'cmv.type.supplier_payment')).toBe('Lieferantenzahlung')
+    expect(t('it', 'cmv.type.supplier_payment')).toBe('Pagamento al fornitore')
+
+    const reversalCount = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'cmv.voidedCount', { n: 2, w: t(locale, nounKey('razveljavitvenPremik', 2)) })
+    expect(reversalCount('en')).toBe('2 reversed movements (reversal entries visible)')
+    expect(reversalCount('de')).toBe('2 stornierte Bewegungen (Gegenbuchungen sichtbar)')
+    expect(reversalCount('it')).toBe('2 movimenti stornati (storni visibili)')
+    expect(t('en', 'cmv.thresholdNote', { amount: '€5.00' })).toBe(
+      'Variance threshold: €5.00 — above this threshold, a reason and manager approval are required.',
+    )
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('cmv.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 28 acct.*', () => {
+  test('vseh 50 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('acct.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(50)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('računovodski izvoz in X/Z poročilo uporabljata prevode; tabela in vse interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'acct.title')).toBe('Accounting export')
+    expect(t('de', 'acct.title')).toBe('Buchhaltungsexport')
+    expect(t('it', 'acct.title')).toBe('Esportazione contabile')
+    expect(t('en', 'acct.xzGross')).toBe('Gross sales (incl. VAT)')
+    expect(t('de', 'acct.xzGross')).toBe('Bruttoumsatz (inkl. MwSt.)')
+    expect(t('it', 'acct.xzGross')).toBe('Vendite lorde (IVA inclusa)')
+    expect(t('en', 'acct.xzOpenTable', { n: 7 })).toBe('Table 7')
+    expect(t('de', 'acct.xzOpenTable', { n: 7 })).toBe('Tisch 7')
+    expect(t('it', 'acct.xzOpenTable', { n: 7 })).toBe('Tavolo 7')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('acct.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 29 tips.*', () => {
+  test('vseh 42 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('tips.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(42)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('napitninski bazen uporablja prevode; samostalnik za število točk in vse interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'tips.title')).toBe('Daily tip pool')
+    expect(t('de', 'tips.title')).toBe('Trinkgelder — Tagespool')
+    expect(t('it', 'tips.title')).toBe('Mance — fondo giornaliero')
+    expect(t('en', 'tips.basisPoints')).toBe('By points (by role)')
+    expect(t('de', 'tips.basisPoints')).toBe('Nach Punkten (je Rolle)')
+    expect(t('it', 'tips.basisPoints')).toBe('In base ai punti (per ruolo)')
+
+    const pointsSum = (locale: 'sl' | 'hr' | 'en' | 'de' | 'it') =>
+      t(locale, 'tips.pointsSum', { n: 5, w: t(locale, nounKey('tocka', 5)) })
+    expect(pointsSum('sl')).toBe('Skupaj: 5 točk')
+    expect(pointsSum('hr')).toBe('Ukupno: 5 bodova')
+    expect(pointsSum('en')).toBe('Total: 5 points')
+    expect(pointsSum('de')).toBe('Gesamt: 5 Punkte')
+    expect(pointsSum('it')).toBe('Totale: 5 punti')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('tips.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 30 waste.*', () => {
+  test('vseh 45 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const wasteKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('waste.')).sort()
+    const slKeys = wasteKeys(sl)
+    expect(slKeys).toHaveLength(45)
+    expect(wasteKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(wasteKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('zapisovanje odpada uporablja prevode; štetje in vse interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'waste.title')).toBe('Waste records')
+    expect(t('de', 'waste.title')).toBe('Warenverlustprotokoll')
+    expect(t('it', 'waste.title')).toBe('Registro degli scarti')
+    expect(t('en', 'waste.rHlajenje')).toBe('Cold-chain failure')
+    expect(t('de', 'waste.rHlajenje')).toBe('Kühlkettenausfall')
+    expect(t('it', 'waste.rHlajenje')).toBe('Interruzione della catena del freddo')
+
+    const recordsCount = (locale: 'sl' | 'hr' | 'en' | 'de' | 'it') =>
+      t(locale, 'waste.recordsCount', { n: 2, w: t(locale, nounKey('zapis', 2)) })
+    expect(recordsCount('sl')).toBe('2 zapisa')
+    expect(recordsCount('hr')).toBe('2 zapisa')
+    expect(recordsCount('en')).toBe('2 records')
+    expect(recordsCount('de')).toBe('2 Einträge')
+    expect(recordsCount('it')).toBe('2 registri')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('waste.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 31 oh.*', () => {
+  test('vseh 40 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const openingHoursKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('oh.')).sort()
+    const slKeys = openingHoursKeys(sl)
+    expect(slKeys).toHaveLength(40)
+    expect(openingHoursKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(openingHoursKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('tedenski urnik in prazniki uporabljajo prevode; lokalizirane množine in interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'oh.weekTitle')).toBe('Weekly schedule')
+    expect(t('de', 'oh.weekTitle')).toBe('Wöchentlicher Zeitplan')
+    expect(t('it', 'oh.weekTitle')).toBe('Orario settimanale')
+    expect(t('en', 'oh.day0')).toBe('Sunday')
+    expect(t('de', 'oh.day0')).toBe('Sonntag')
+    expect(t('it', 'oh.day0')).toBe('Domenica')
+    expect(t('en', 'oh.holidaysBtn', { year: 2027 })).toBe('Slovenian holidays 2027')
+    expect(t('de', 'oh.holidaysBtn', { year: 2027 })).toBe('Slowenische Feiertage 2027')
+    expect(t('it', 'oh.holidaysBtn', { year: 2027 })).toBe('Festività slovene 2027')
+
+    const holidayPrompt = (locale: 'sl' | 'hr' | 'en' | 'de' | 'it') =>
+      t(locale, 'oh.confirmHolidays', { n: 5, w: t(locale, nounKey('praznikSL', 5)), year: 2027 })
+    expect(holidayPrompt('sl')).toBe('Dodam 5 slovenskih praznikov za 2027 (zaprti dnevi)? Obstoječi datumi se preskočijo.')
+    expect(holidayPrompt('hr')).toBe('Dodam 5 slovenskih praznika za 2027 (zatvoreni dani)? Postojeći datumi se preskoče.')
+    expect(holidayPrompt('en')).toBe('Add 5 Slovenian holidays for 2027 (closed days)? Existing dates will be skipped.')
+    expect(holidayPrompt('de')).toBe('Fügen Sie 5 slowenische Feiertage für 2027 hinzu (geschlossene Tage)? Bereits vorhandene Daten werden übersprungen.')
+    expect(holidayPrompt('it')).toBe('Aggiungere 5 feste slovene per il 2027 (giorni di chiusura)? Le date già presenti verranno ignorate.')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('oh.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 32 settings.*', () => {
+  test('vseh 8 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const settingsKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('settings.')).sort()
+    const slKeys = settingsKeys(sl)
+    expect(slKeys).toHaveLength(8)
+    expect(settingsKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(settingsKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+        expect(dict[key]).not.toBe(sl[key])
+      }
+    }
+  })
+
+  test('nastavitveni razdelki uporabljajo kakovostne prevode v EN/DE/IT', () => {
+    const expected = {
+      en: {
+        'settings.jumpAria': 'Quick links to settings sections',
+        'settings.secGeneral': 'General settings',
+        'settings.secOps': 'Operations and stations',
+        'settings.secSecurity': 'Security and access',
+        'settings.secNotifications': 'Notifications and promotions',
+        'settings.secDevices': 'Devices and integrations',
+        'settings.secLogs': 'Audit and error logs',
+        'settings.secSystem': 'System',
+      },
+      de: {
+        'settings.jumpAria': 'Schnellzugriff auf die Einstellungsbereiche',
+        'settings.secGeneral': 'Allgemeine Einstellungen',
+        'settings.secOps': 'Betrieb und Stationen',
+        'settings.secSecurity': 'Sicherheit und Zugriff',
+        'settings.secNotifications': 'Benachrichtigungen und Werbeaktionen',
+        'settings.secDevices': 'Geräte und Integrationen',
+        'settings.secLogs': 'Audit- und Fehlerprotokolle',
+        'settings.secSystem': 'System',
+      },
+      it: {
+        'settings.jumpAria': 'Collegamenti rapidi alle sezioni delle impostazioni',
+        'settings.secGeneral': 'Impostazioni generali',
+        'settings.secOps': 'Operatività e postazioni',
+        'settings.secSecurity': 'Sicurezza e accesso',
+        'settings.secNotifications': 'Notifiche e promozioni',
+        'settings.secDevices': 'Dispositivi e integrazioni',
+        'settings.secLogs': 'Log di audit ed errori',
+        'settings.secSystem': 'Sistema',
+      },
+    } as const
+    for (const locale of ['en', 'de', 'it'] as const) {
+      for (const [key, value] of Object.entries(expected[locale])) {
+        expect(t(locale, key)).toBe(value)
       }
     }
   })

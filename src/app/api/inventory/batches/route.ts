@@ -4,6 +4,7 @@ import { requireAuth, requirePermission, isResponse, ok, fail, locationScope } f
 import { num } from '@/lib/map'
 import { lotGovernanceColumnsReady, batchBucket, validateLotDates, BATCH_SELECT_FULL, BATCH_SELECT_LEGACY, type BatchBucket } from '@/lib/lot-governance'
 import { publishEvent } from '@/lib/events'
+import { guardResource } from '@/lib/tenant'
 
 /**
  * OPS-8 val 2 (v1.72.0) — Serije / rok uporabe (InventoryBatch FEFO seznam).
@@ -145,11 +146,21 @@ export async function PATCH(req: NextRequest) {
   const id = String((body as Record<string, unknown>).id || '').trim()
   if (!id) return fail('Manjka id serije.', 400)
 
-  const batch = await db.inventoryBatch.findUnique({ where: { id }, select: { id: true, locationId: true, inventoryItemId: true, lotNumber: true, expiryDate: true, alertDate: true, removalDate: true, note: true, status: true } })
+  const batch = await db.inventoryBatch.findUnique({
+    where: { id },
+    select: {
+      id: true, locationId: true, inventoryItemId: true, lotNumber: true, expiryDate: true,
+      alertDate: true, removalDate: true, note: true, status: true,
+      InventoryItem: { select: { locationId: true } },
+    },
+  })
   if (!batch) return fail('Serija ne obstaja.', 404)
-  if (batch.locationId && user.role !== 'ADMIN' && user.loc && batch.locationId !== user.loc) {
-    return fail('Serija pripada drugi lokaciji.', 403)
+  if (batch.locationId && batch.InventoryItem?.locationId && batch.locationId !== batch.InventoryItem.locationId) {
+    return fail('Lokacija serije in artikla se ne ujemata — najprej uskladi zalogo.', 409)
   }
+  const resourceLocationId = batch.locationId ?? batch.InventoryItem?.locationId ?? null
+  const scope = await guardResource(user, resourceLocationId)
+  if (scope) return scope
 
   const alert = parseDateField((body as Record<string, unknown>).alertDate)
   const removal = parseDateField((body as Record<string, unknown>).removalDate)
@@ -170,8 +181,18 @@ export async function PATCH(req: NextRequest) {
   const noteRaw = (body as Record<string, unknown>).note
   const note = noteRaw === undefined ? batch.note : String(noteRaw).slice(0, 500)
 
-  await db.inventoryBatch.update({
-    where: { id },
+  const updated = await db.inventoryBatch.updateMany({
+    where: {
+      id,
+      inventoryItemId: batch.inventoryItemId,
+      InventoryItem: { is: { locationId: batch.InventoryItem?.locationId ?? null } },
+      locationId: batch.locationId,
+      status: batch.status,
+      expiryDate: batch.expiryDate,
+      alertDate: batch.alertDate,
+      removalDate: batch.removalDate,
+      note: batch.note,
+    },
     data: {
       alertDate: merged.alertDate,
       removalDate: merged.removalDate,
@@ -179,6 +200,7 @@ export async function PATCH(req: NextRequest) {
       note,
     },
   })
+  if (updated.count !== 1) return fail('Serija se je med spremembo datumov spremenila — osveži in poskusi znova.', 409)
 
   await publishEvent('LOT_DATES_SET', {
     entityType: 'InventoryBatch',
@@ -189,7 +211,7 @@ export async function PATCH(req: NextRequest) {
       removalDate: merged.removalDate?.toISOString() || null,
       expiryDate: merged.expiryDate?.toISOString() || null,
     },
-    locationId: batch.locationId,
+    locationId: resourceLocationId,
   })
 
   return ok({ id, alertDate: merged.alertDate, removalDate: merged.removalDate, expiryDate: merged.expiryDate })

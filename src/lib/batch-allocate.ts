@@ -13,7 +13,8 @@
  * Ta lib je namensko LOČEN od prodajnega inline motorja (src/lib/inventory.ts):
  * prodajna pot je bit-za-bit preizkušena (Task 32-c CAS lekcije) in se je ne
  * dotikamo; odpad/inventura pa potrebujejo ista pravila v lažji obliki:
- *  - CAS dekrement po seriji (updateMany z gte guardom, 3 poskusi, fresh read);
+ *  - CAS dekrement po seriji primerja količino, lokacijo in lot-governance stanje
+ *    (3 poskusi, sveže branje — hold/recall/removal ne izgubi proti staremu SELECT-u);
  *  - EXHAUSTED status prek lte-guarda (race-varno, količino je že dekrementiral CAS);
  *  - alokacijske VRSTICE (StockBatchAllocation) piše KLICATELJ ŠELE PO tem, ko
  *    obstaja StockTransaction (FK vrstni red — Task 32-c kritični popravek).
@@ -75,10 +76,11 @@ export class ExplicitBatchError extends Error {
  *
  * @param tx        transakcija klicatelja (vsa dekrementacija je v njej)
  * @param itemId    artikel zaloge
- * @param qty       količina > 0 (ža validirana na 3 decimalki)
+ * @param qty       količina > 0 (že validirana na 3 decimalki)
+ * @param opts.locationId preverjena lokacija zapisa/poplisa; lote druge lokacije preskoči
  * @param opts.onlyBatchId izrecna serija: cela količina iz nje ali ExplicitBatchError
- *                  (409 premalo na seriji; 404 ne obstaja / ni od tega artikla /
- *                  blokirana ali pretekla)
+ *                  (409 premalo/sočasno blokirana; 404 ne obstaja oziroma ni od tega
+ *                  artikla/lokacije)
  *
  * NE piše StockBatchAllocation vrstic (FK na StockTransaction, ki še ne obstaja —
  * klicatelj jih zapiše po create StockTransaction, glej planForTxIds spodaj).
@@ -87,126 +89,184 @@ export async function allocateBatchesTx(
   tx: Tx,
   itemId: string,
   qty: number,
-  opts?: { onlyBatchId?: string },
+  opts: { onlyBatchId?: string; locationId: string | null },
 ): Promise<BatchAllocateResult> {
   const want = r3(qty)
   if (!(want > BATCH_QTY_EPSILON)) return { allocations: [], untracked: 0 }
 
-  // ── izrecna serija: celotna količina iz ene ──
-  if (opts?.onlyBatchId) {
-    // tx namesto globalnega db: glej lotGovernanceColumnsReady (Prisma 7
-    // libsql — globalni query med transakcijo deadlocka do timeouta).
-    const lotReady = await lotGovernanceColumnsReady(tx)
-    const batch = await tx.inventoryBatch.findUnique({
-      where: { id: opts.onlyBatchId },
-      // pre-DDL degradacija: brez removalDate stolpca teče legacy select (prodaja
-      // NIKOLI ne pade na šemo — isti vzorec kot BATCH_SELECT_LEGACY)
-      select: {
-        id: true, inventoryItemId: true, lotNumber: true, status: true,
-        quantityRemaining: true, expiryDate: true,
-        ...(lotReady ? { removalDate: true } : {}),
-      },
-    })
-    if (!batch || batch.inventoryItemId !== itemId) {
-      throw new ExplicitBatchError('Izbrana serija ne obstaja ali ne pripada temu artiklu.', 404)
-    }
-    const now = new Date()
-    const expired = batch.expiryDate !== null && (batch.expiryDate as Date).getTime() <= now.getTime()
-    const removed = lotReady && batch.removalDate !== null && (batch.removalDate as Date).getTime() <= now.getTime()
-    const blocked = (batch.status || '').toUpperCase() === BATCH_STATUS.QUARANTINE
-      || (batch.status || '').toUpperCase() === BATCH_STATUS.RECALLED
-    // status mora biti uporaben (ACTIVE / legacy 'active' — isti tolerantni match kot usableBatchWhere)
-    const wrongStatus = !['ACTIVE', 'active'].includes(batch.status || '')
-    if (blocked || expired || removed || wrongStatus) {
-      throw new ExplicitBatchError(`Serija ${batch.lotNumber} je blokirana (karantena/odpoklic) ali pretekla — odpad iz nje ni mogoč.`, 409)
-    }
-    const avail = Math.max(0, num(batch.quantityRemaining))
-    if (avail + BATCH_QTY_EPSILON < want) {
-      throw new ExplicitBatchError(
-        `Na seriji ${batch.lotNumber} je samo ${r3(avail)} — odpad ${want} iz te serije ni mogoč. Izberi manjšo količino ali FEFO razporeditev.`,
-        409,
-      )
-    }
-    // CAS dekrement cele količine (retry ob sočasnem odjemu — zmanjša se avail)
-    let allocated = false
-    let take = want
-    for (let attempt = 0; attempt < 3 && !allocated; attempt++) {
-      const res = await tx.inventoryBatch.updateMany({
-        where: { id: batch.id, quantityRemaining: { gte: take } },
-        data: { quantityRemaining: { decrement: take } },
-      })
-      allocated = res.count === 1
-      if (!allocated) {
-        const fresh = await tx.inventoryBatch.findUnique({ where: { id: batch.id }, select: { quantityRemaining: true } })
-        const fa = Math.max(0, num(fresh?.quantityRemaining))
-        if (fa + BATCH_QTY_EPSILON < want) {
-          throw new ExplicitBatchError(
-            `Serija ${batch.lotNumber} je bila sočasno izčrpana — na njej je ostalo ${r3(fa)}. Osveži in poskusi znova.`,
-            409,
-          )
-        }
-        take = want // cela količina ali nič
-      }
-    }
-    if (!allocated) {
-      throw new ExplicitBatchError(`Serija ${batch.lotNumber} ni mogla biti rezervirana (sočasen odjem) — poskusi znova.`, 409)
-    }
-    const bNew = r3(avail - want)
-    return {
-      allocations: [{ batchId: batch.id, alloc: want, statusAfter: bNew <= BATCH_QTY_EPSILON ? BATCH_STATUS.EXHAUSTED : batch.status }],
-      untracked: 0,
-    }
-  }
-
-  // ── FEFO čez uporabne serije (isti vir kot prodajna pot) ──
   const now = new Date()
   // tx namesto globalnega db: glej lotGovernanceColumnsReady (Prisma 7
   // libsql — globalni query med transakcijo deadlocka do timeouta).
   const lotReady = await lotGovernanceColumnsReady(tx)
+  const batchSelect = {
+    id: true,
+    inventoryItemId: true,
+    locationId: true,
+    lotNumber: true,
+    receivedAt: true,
+    unitCost: true,
+    status: true,
+    quantityRemaining: true,
+    expiryDate: true,
+    ...(lotReady ? { removalDate: true } : {}),
+  } as const
+
+  // ── izrecna serija: celotna količina iz ene ──
+  if (opts.onlyBatchId) {
+    const batch = await tx.inventoryBatch.findUnique({
+      where: { id: opts.onlyBatchId },
+      // pre-DDL degradacija: brez removalDate stolpca teče legacy select (prodaja
+      // NIKOLI ne pade na šemo — isti vzorec kot BATCH_SELECT_LEGACY).
+      select: batchSelect,
+    })
+    if (!batch || batch.inventoryItemId !== itemId || (batch.locationId && batch.locationId !== opts.locationId)) {
+      throw new ExplicitBatchError('Izbrana serija ne obstaja ali ne pripada temu artiklu oziroma lokaciji.', 404)
+    }
+    if (!isUsableForAllocation(batch, now, lotReady)) {
+      throw new ExplicitBatchError(`Serija ${batch.lotNumber} je blokirana (karantena/odpoklic) ali pretekla — odpad iz nje ni mogoč.`, 409)
+    }
+    let current = batch
+    let avail = Math.max(0, num(current.quantityRemaining))
+    if (avail + BATCH_QTY_EPSILON < want) {
+      throw new ExplicitBatchError(
+        `Na seriji ${current.lotNumber} je samo ${r3(avail)} — odpad ${want} iz te serije ni mogoč. Izberi manjšo količino ali FEFO razporeditev.`,
+        409,
+      )
+    }
+
+    // CAS vključuje celotno izbrano stanje serije. Če se lot vmes premakne,
+    // spremeni status/rok ali se količina spremeni, sveže preberemo in ponovno
+    // validiramo — karantena/odpoklic ne smeta izgubiti proti staremu branju.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await tx.inventoryBatch.updateMany({
+        where: batchCasWhere(current, lotReady),
+        data: { quantityRemaining: { decrement: want } },
+      })
+      if (res.count === 1) {
+        const bNew = r3(avail - want)
+        return {
+          allocations: [{ batchId: current.id, alloc: want, statusAfter: bNew <= BATCH_QTY_EPSILON ? BATCH_STATUS.EXHAUSTED : current.status }],
+          untracked: 0,
+        }
+      }
+
+      const fresh = await tx.inventoryBatch.findUnique({ where: { id: current.id }, select: batchSelect })
+      if (!fresh || fresh.inventoryItemId !== itemId || (fresh.locationId && fresh.locationId !== opts.locationId)) {
+        throw new ExplicitBatchError('Izbrana serija ne obstaja več ali je bila premaknjena na drugo lokacijo.', 404)
+      }
+      if (fresh.locationId !== current.locationId) {
+        throw new ExplicitBatchError('Izbrana serija se je med obdelavo premaknila — odpad iz nje ni mogoč.', 409)
+      }
+      if (!isUsableForAllocation(fresh, now, lotReady)) {
+        throw new ExplicitBatchError(`Serija ${fresh.lotNumber} je bila med obdelavo blokirana ali je pretekla — odpad iz nje ni mogoč.`, 409)
+      }
+      current = fresh
+      avail = Math.max(0, num(current.quantityRemaining))
+      if (avail + BATCH_QTY_EPSILON < want) {
+        throw new ExplicitBatchError(
+          `Serija ${current.lotNumber} je bila sočasno izčrpana — na njej je ostalo ${r3(avail)}. Osveži in poskusi znova.`,
+          409,
+        )
+      }
+    }
+    throw new ExplicitBatchError(`Serija ${current.lotNumber} ni mogla biti rezervirana (sočasen odjem) — poskusi znova.`, 409)
+  }
+
+  // ── FEFO čez uporabne serije (isti vir kot prodajna pot) ──
+  const usableWhere = lotReady ? usableBatchWhere(now) : usableBatchWhereLegacy(now)
   const batchesRaw = await tx.inventoryBatch.findMany({
     where: {
       inventoryItemId: itemId,
-      ...(lotReady ? usableBatchWhere(now) : usableBatchWhereLegacy(now)),
+      AND: [
+        usableWhere,
+        // Legacy loti brez lokacije ostanejo uporabni; serij druge lokacije ne
+        // smemo knjižiti samo zato, ker imajo isti inventoryItemId.
+        { OR: [{ locationId: opts.locationId }, { locationId: null }] },
+      ],
     },
-    select: lotReady ? BATCH_SELECT_FULL : BATCH_SELECT_LEGACY,
+    select: lotReady ? { ...BATCH_SELECT_FULL, locationId: true } : { ...BATCH_SELECT_LEGACY, locationId: true },
   })
   const batches = sortUsableFefo(batchesRaw).slice(0, 50)
 
   const allocations: BatchAllocation[] = []
   let remaining = want
-  let untracked = 0
 
-  for (const b of batches) {
+  for (const initial of batches) {
     if (remaining <= BATCH_QTY_EPSILON) break
-    let avail = Math.max(0, num(b.quantityRemaining))
+    let current = initial
+    let avail = Math.max(0, num(current.quantityRemaining))
     let alloc = Math.min(avail, remaining)
     if (alloc <= BATCH_QTY_EPSILON) continue
-    let ok = false
-    // CAS po seriji (vzorec Task 32-c: ob uspehu TAKOJ prekini)
+    let allocated = false
+
+    // CAS po seriji primerja količino, lokacijo in governance stanje iz branja.
+    // Ob trku se sveže stanje ponovno preveri; blokiran/premaknjen lot se preskoči.
     for (let attempt = 0; attempt < 3 && alloc > BATCH_QTY_EPSILON; attempt++) {
       const res = await tx.inventoryBatch.updateMany({
-        where: { id: b.id, quantityRemaining: { gte: alloc } },
+        where: batchCasWhere(current, lotReady),
         data: { quantityRemaining: { decrement: alloc } },
       })
-      ok = res.count === 1
-      if (ok) break
-      const fresh = await tx.inventoryBatch.findUnique({ where: { id: b.id }, select: { quantityRemaining: true } })
-      avail = Math.max(0, num(fresh?.quantityRemaining))
+      if (res.count === 1) {
+        allocated = true
+        break
+      }
+      const fresh = await tx.inventoryBatch.findUnique({ where: { id: current.id }, select: batchSelect })
+      if (!fresh || fresh.inventoryItemId !== itemId || fresh.locationId !== current.locationId
+        || (fresh.locationId && fresh.locationId !== opts.locationId)
+        || !isUsableForAllocation(fresh, now, lotReady)) {
+        alloc = 0
+        break
+      }
+      current = fresh
+      avail = Math.max(0, num(current.quantityRemaining))
       alloc = Math.min(avail, remaining)
     }
-    if (!ok) {
-      // Issue #52 vzorec: izpadla serija ne sme tiho izginiti
-      untracked = r3(untracked + Math.max(0, alloc))
-      continue
-    }
-    if (alloc <= BATCH_QTY_EPSILON) continue
+    // Ne odštevamo remaining: količina bo pregledno vključena enkrat v končni
+    // untracked ostanek ali jo bo pokrila naslednja FEFO serija.
+    if (!allocated || alloc <= BATCH_QTY_EPSILON) continue
+
     const bNew = r3(avail - alloc)
-    allocations.push({ batchId: b.id, alloc: r3(alloc), statusAfter: bNew <= BATCH_QTY_EPSILON ? BATCH_STATUS.EXHAUSTED : b.status })
+    allocations.push({ batchId: current.id, alloc: r3(alloc), statusAfter: bNew <= BATCH_QTY_EPSILON ? BATCH_STATUS.EXHAUSTED : current.status })
     remaining = r3(remaining - alloc)
   }
 
-  if (remaining > BATCH_QTY_EPSILON) untracked = r3(untracked + remaining)
-  return { allocations, untracked }
+  return { allocations, untracked: remaining > BATCH_QTY_EPSILON ? r3(remaining) : 0 }
+}
+
+/** Serija mora biti še uporabna v trenutku CAS-a (ne samo ob začetnem SELECT-u). */
+function isUsableForAllocation(
+  batch: { status: string; expiryDate: Date | null; removalDate?: Date | null },
+  now: Date,
+  lotReady: boolean,
+): boolean {
+  const statusUsable = ['ACTIVE', 'active'].includes(batch.status || '')
+  const expired = batch.expiryDate !== null && batch.expiryDate.getTime() <= now.getTime()
+  const removed = lotReady && batch.removalDate != null && batch.removalDate.getTime() <= now.getTime()
+  return statusUsable && !expired && !removed
+}
+
+/** CAS predicate: any governance or stock change invalidates the stale read. */
+function batchCasWhere(
+  batch: {
+    id: string
+    inventoryItemId: string
+    locationId: string | null
+    status: string
+    quantityRemaining: unknown
+    expiryDate: Date | null
+    removalDate?: Date | null
+  },
+  lotReady: boolean,
+): Prisma.InventoryBatchWhereInput {
+  return {
+    id: batch.id,
+    inventoryItemId: batch.inventoryItemId,
+    locationId: batch.locationId,
+    status: batch.status,
+    quantityRemaining: batch.quantityRemaining as Prisma.Decimal | number,
+    expiryDate: batch.expiryDate,
+    ...(lotReady ? { removalDate: batch.removalDate ?? null } : {}),
+  }
 }
 
 /**

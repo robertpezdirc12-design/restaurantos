@@ -316,6 +316,7 @@ describe('#58 PATCH /api/inventory — ista validacija kot POST + sled stanja', 
     expect(txs[0].type).toBe('RECEIVE')
     expect(num(txs[0].previousQty)).toBe(prevQty)
     expect(num(txs[0].newQty)).toBe(newQty) // ledger ≡ DB
+    expect(txs[0].note).toContain('Brez serije:') // ročni prejem nima GRN/lot-a
   })
 
   it('PATCH setQty 5.5 → 200, StockTransaction ADJUST previousQty/newQty ≡ dejansko DB stanje', async () => {
@@ -334,6 +335,50 @@ describe('#58 PATCH /api/inventory — ista validacija kot POST + sled stanja', 
     expect(num(adj.newQty)).toBe(newQty)
     // invarianta: previousQty + quantity ≡ newQty (variance seštevljiv)
     expect(num(adj.previousQty) + num(adj.quantity)).toBeCloseTo(num(adj.newQty), 3)
+  })
+
+  it('PATCH delta -3 → ledger zabeleži točno 5→2 (ne zastarelega začetnega branja)', async () => {
+    const inv = await mkInventory(5, { name: 'manual decrement' })
+    const r = await status(inventoryPATCH(req('/api/inventory', tok(whA, `${PREFIX}whA`, 'WAREHOUSE', locA1), 'PATCH', { id: inv.id, delta: -3 })))
+    expect(r.code).toBe(200)
+    expect(num((await db.inventoryItem.findUnique({ where: { id: inv.id } }))?.quantity)).toBe(2)
+    const txs = await txsFor(inv.id)
+    expect(txs).toHaveLength(1)
+    expect(txs[0]?.type).toBe('ADJUST')
+    expect(num(txs[0]?.quantity)).toBe(-3)
+    expect(num(txs[0]?.previousQty)).toBe(5)
+    expect(num(txs[0]?.newQty)).toBe(2)
+  })
+
+  it('PATCH shrink FEFO zmanjša serijo in zapiše StockBatchAllocation v isti transakciji', async () => {
+    const inv = await mkInventory(5, { name: 'manual lot shrink' })
+    const batchId = `${PREFIX}manual-lot-${RUN}`
+    await db.inventoryBatch.create({
+      data: {
+        id: batchId,
+        inventoryItemId: inv.id,
+        locationId: locA1,
+        lotNumber: batchId,
+        quantityInitial: 5,
+        quantityRemaining: 5,
+        unit: 'kg',
+        unitCost: 2,
+        status: 'ACTIVE',
+      },
+    })
+
+    const r = await status(inventoryPATCH(req('/api/inventory', tok(whA, `${PREFIX}whA`, 'WAREHOUSE', locA1), 'PATCH', { id: inv.id, delta: -3 })))
+
+    expect(r.code).toBe(200)
+    expect(num((await db.inventoryItem.findUnique({ where: { id: inv.id } }))?.quantity)).toBe(2)
+    expect(num((await db.inventoryBatch.findUnique({ where: { id: batchId } }))?.quantityRemaining)).toBe(2)
+    const txs = await txsFor(inv.id)
+    expect(txs).toHaveLength(1)
+    expect(txs[0]?.note).toContain('Serije: 3 kg FEFO')
+    const allocations = await db.stockBatchAllocation.findMany({ where: { stockTransactionId: txs[0]!.id } })
+    expect(allocations).toHaveLength(1)
+    expect(allocations[0]?.batchId).toBe(batchId)
+    expect(num(allocations[0]?.quantity)).toBe(3)
   })
 
   it('PATCH negativen delta pod natančnostjo (−0,0004) → 400 (pod 3 decimalkami ni dovoljen premik)', async () => {
@@ -405,6 +450,25 @@ describe('#59 waste/[id]/reverse — CAS reverzija', () => {
     expect(reversalTxs.length).toBe(1) // natanko ena povratna transakcija
     // povezava: reversalStockTransactionId kaže na (edino) reversal tx — ni orphana
     expect(rec?.reversalStockTransactionId).toBe(reversalTxs[0].id)
+  })
+
+  it('reverzija iz lokacije A ne spremeni artikla, ki je bil po odpadu premaknjen na lokacijo B', async () => {
+    const inv = await mkInventory(5, { name: 'rev artikel premaknjen' })
+    const wasteId = await mkWaste(inv.id, 5) // zapis in pooblastilo sta za locA1
+    await db.inventoryItem.update({ where: { id: inv.id }, data: { locationId: locB1 } })
+    const txsBefore = await txsFor(inv.id)
+
+    const result = await status(reverseReq(wasteId))
+    expect(result.code).toBe(409)
+    expect(String(result.body.error)).toContain('premaknjen')
+    const item = await db.inventoryItem.findUnique({ where: { id: inv.id }, select: { quantity: true, locationId: true } })
+    expect(num(item?.quantity)).toBe(5)
+    expect(item?.locationId).toBe(locB1)
+    const txsAfter = await txsFor(inv.id)
+    expect(txsAfter.length).toBe(txsBefore.length)
+    const rec = await db.wasteRecord.findUnique({ where: { id: wasteId } })
+    expect(rec?.reversedAt).toBeNull()
+    expect(rec?.reversalStockTransactionId).toBeNull()
   })
 })
 

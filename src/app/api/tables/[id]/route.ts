@@ -5,6 +5,7 @@ import { guardResource } from '@/lib/tenant'
 import { tableStatusToDB, tableStatusToUI, jstr, ORDER_ACTIVE_DB } from '@/lib/map'
 import { writeAudit } from '@/lib/audit-chain'
 import { assertTableClaimable, CLAIM_WINDOW_MIN } from '@/lib/table-claim'
+import { parseTableCapacity, parseTableCoordinate, parseTableNumber } from '@/lib/table-input'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Issue #4 §1: spreminjanje statusov miz je natakarjska akcija (orders.create).
@@ -21,20 +22,28 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (isResponse(user)) return user
   const data: Record<string, unknown> = {}
   if (body?.status) data.status = tableStatusToDB(String(body.status))
-  if (body?.posX !== undefined) data.posX = Number(body.posX)
-  if (body?.posY !== undefined) data.posY = Number(body.posY)
-  if (body?.zone !== undefined) data.area = String(body.zone)
-  // v1.229.0: številka mize (celo število ≥ 1) — edinstvena znotraj lokacije (409).
-  if (body?.number !== undefined) {
-    const n = Number(body.number)
-    if (!Number.isInteger(n) || n < 1) return fail('Številka mize mora biti celo število ≥ 1.', 400)
-    data.number = n
+  if (body?.posX !== undefined) {
+    const posX = parseTableCoordinate(body.posX)
+    if (posX === null) return fail('Položaj mize mora biti veljavno število.', 400)
+    data.posX = posX
   }
-  // v1.229.0: sedeži (kapaciteta, celo število 1–30 — prag obstaja v UI seeda 1–12).
+  if (body?.posY !== undefined) {
+    const posY = parseTableCoordinate(body.posY)
+    if (posY === null) return fail('Položaj mize mora biti veljavno število.', 400)
+    data.posY = posY
+  }
+  if (body?.zone !== undefined) data.area = String(body.zone)
+  // Table.number is PostgreSQL Int, so reject decimals and out-of-range values
+  // before they reach Prisma (create and update share the same validator).
+  if (body?.number !== undefined) {
+    const number = parseTableNumber(body.number)
+    if (number === null) return fail('Številka mize mora biti celo število med 1 in 2147483647.', 400)
+    data.number = number
+  }
   if (body?.seats !== undefined) {
-    const s = Number(body.seats)
-    if (!Number.isInteger(s) || s < 1 || s > 30) return fail('Sedežev mora biti med 1 in 30.', 400)
-    data.capacity = s
+    const capacity = parseTableCapacity(body.seats)
+    if (capacity === null) return fail('Sedežev mora biti med 1 in 30.', 400)
+    data.capacity = capacity
   }
   if (Object.keys(data).length === 0) return fail('Ni sprememb.')
   const existing = await db.table.findUnique({ where: { id }, select: { locationId: true, number: true, capacity: true, area: true } })
