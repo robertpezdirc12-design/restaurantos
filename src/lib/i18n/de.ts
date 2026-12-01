@@ -2472,6 +2472,16 @@ export const de: Record<string, string> = {
   'oh.noteReason': 'Notiz (Grund)',
   'oh.notePlaceholder': 'z. B. Tag der Arbeit, wegen einer Veranstaltung geschlossen',
 
+  // ‖ Staff-Oberflächen v1.314.31 (Welle 32) — Einstellungsbereiche (settings.*) ‖
+  'settings.jumpAria': 'Schnellzugriff auf die Einstellungsbereiche',
+  'settings.secGeneral': 'Allgemeine Einstellungen',
+  'settings.secOps': 'Betrieb und Stationen',
+  'settings.secSecurity': 'Sicherheit und Zugriff',
+  'settings.secNotifications': 'Benachrichtigungen und Werbeaktionen',
+  'settings.secDevices': 'Geräte und Integrationen',
+  'settings.secLogs': 'Audit- und Fehlerprotokolle',
+  'settings.secSystem': 'System',
+
   // ‖ Staff površine v1.314.15 (val 16) — inventura/zaloga (inv.*) ‖
   'inv.actNabava': 'Beschaffung',
   'inv.actNabavaDesc': 'Bestellungen und Wareneingänge',

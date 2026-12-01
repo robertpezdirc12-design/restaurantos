@@ -362,11 +362,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–31); settings.* je naslednja staff predpona.
-    expect(en['settings.secGeneral']).toBeUndefined()
-    expect(de['settings.secGeneral']).toBeUndefined()
-    expect(it['settings.secGeneral']).toBeUndefined()
-    expect(t('en', 'settings.secGeneral')).toBe(sl['settings.secGeneral'])
+    // v1.314.x: prevedene skupine (val 1–32); set.* je naslednja načrtovana staff predpona.
+    expect(en['set.company']).toBeUndefined()
+    expect(de['set.company']).toBeUndefined()
+    expect(it['set.company']).toBeUndefined()
+    expect(t('en', 'set.company')).toBe(sl['set.company'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -571,11 +571,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–31) — naslednja skupina settings.* ostaja na SL fallbacku.
-    expect(de['settings.secGeneral']).toBeUndefined()
-    expect(it['settings.secGeneral']).toBeUndefined()
-    expect(t('de', 'settings.secGeneral')).toBe(sl['settings.secGeneral'])
-    expect(t('it', 'settings.secGeneral')).toBe(sl['settings.secGeneral'])
+    // v1.314.x: prevedene skupine (val 1–32) — naslednja načrtovana skupina set.* ostaja na SL fallbacku.
+    expect(de['set.company']).toBeUndefined()
+    expect(it['set.company']).toBeUndefined()
+    expect(t('de', 'set.company')).toBe(sl['set.company'])
+    expect(t('it', 'set.company')).toBe(sl['set.company'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -1017,6 +1017,67 @@ describe('i18n staff — val 31 oh.*', () => {
         if (Object.keys(vars).length === 0) continue
         const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
         expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 32 settings.*', () => {
+  test('vseh 8 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const settingsKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('settings.')).sort()
+    const slKeys = settingsKeys(sl)
+    expect(slKeys).toHaveLength(8)
+    expect(settingsKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(settingsKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+        expect(dict[key]).not.toBe(sl[key])
+      }
+    }
+  })
+
+  test('nastavitveni razdelki uporabljajo kakovostne prevode v EN/DE/IT', () => {
+    const expected = {
+      en: {
+        'settings.jumpAria': 'Quick links to settings sections',
+        'settings.secGeneral': 'General settings',
+        'settings.secOps': 'Operations and stations',
+        'settings.secSecurity': 'Security and access',
+        'settings.secNotifications': 'Notifications and promotions',
+        'settings.secDevices': 'Devices and integrations',
+        'settings.secLogs': 'Audit and error logs',
+        'settings.secSystem': 'System',
+      },
+      de: {
+        'settings.jumpAria': 'Schnellzugriff auf die Einstellungsbereiche',
+        'settings.secGeneral': 'Allgemeine Einstellungen',
+        'settings.secOps': 'Betrieb und Stationen',
+        'settings.secSecurity': 'Sicherheit und Zugriff',
+        'settings.secNotifications': 'Benachrichtigungen und Werbeaktionen',
+        'settings.secDevices': 'Geräte und Integrationen',
+        'settings.secLogs': 'Audit- und Fehlerprotokolle',
+        'settings.secSystem': 'System',
+      },
+      it: {
+        'settings.jumpAria': 'Collegamenti rapidi alle sezioni delle impostazioni',
+        'settings.secGeneral': 'Impostazioni generali',
+        'settings.secOps': 'Operatività e postazioni',
+        'settings.secSecurity': 'Sicurezza e accesso',
+        'settings.secNotifications': 'Notifiche e promozioni',
+        'settings.secDevices': 'Dispositivi e integrazioni',
+        'settings.secLogs': 'Log di audit ed errori',
+        'settings.secSystem': 'Sistema',
+      },
+    } as const
+    for (const locale of ['en', 'de', 'it'] as const) {
+      for (const [key, value] of Object.entries(expected[locale])) {
+        expect(t(locale, key)).toBe(value)
       }
     }
   })

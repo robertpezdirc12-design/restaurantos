@@ -2471,6 +2471,16 @@ export const it: Record<string, string> = {
   'oh.noteReason': 'Nota (motivo)',
   'oh.notePlaceholder': 'es. Festa dei lavoratori, chiuso per un evento',
 
+  // ‖ Superfici staff v1.314.31 (ondata 32) — sezioni delle impostazioni (settings.*) ‖
+  'settings.jumpAria': 'Collegamenti rapidi alle sezioni delle impostazioni',
+  'settings.secGeneral': 'Impostazioni generali',
+  'settings.secOps': 'Operatività e postazioni',
+  'settings.secSecurity': 'Sicurezza e accesso',
+  'settings.secNotifications': 'Notifiche e promozioni',
+  'settings.secDevices': 'Dispositivi e integrazioni',
+  'settings.secLogs': 'Log di audit ed errori',
+  'settings.secSystem': 'Sistema',
+
   // ‖ Staff površine v1.314.15 (val 16) — inventura/zaloga (inv.*) ‖
   'inv.actNabava': 'Acquisti',
   'inv.actNabavaDesc': 'Ordini e ricevimenti merci',

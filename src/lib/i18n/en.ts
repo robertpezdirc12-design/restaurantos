@@ -2464,6 +2464,16 @@ export const en: Record<string, string> = {
   'oh.noteReason': 'Note (reason)',
   'oh.notePlaceholder': 'e.g. Labor Day, closed for an event',
 
+  // ‖ Staff surfaces v1.314.31 (wave 32) — settings section shortcuts (settings.*) ‖
+  'settings.jumpAria': 'Quick links to settings sections',
+  'settings.secGeneral': 'General settings',
+  'settings.secOps': 'Operations and stations',
+  'settings.secSecurity': 'Security and access',
+  'settings.secNotifications': 'Notifications and promotions',
+  'settings.secDevices': 'Devices and integrations',
+  'settings.secLogs': 'Audit and error logs',
+  'settings.secSystem': 'System',
+
   // ‖ Staff površine v1.314.15 (val 16) — inventura/zaloga (inv.*) ‖
   'inv.actNabava': 'Purchasing',
   'inv.actNabavaDesc': 'Orders and goods receipts',

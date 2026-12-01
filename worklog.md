@@ -5,6 +5,24 @@
 
 ---
 
+Task ID: v1.314.31-lang-toggle-w32
+
+## Jezikovni preklop val 32: razdelki nastavitev settings.* (v1.314.31)
+
+**Nadaljevanje strategije A** (valovi 1–31). Val 32 prevaja **vseh 8 staff ključev `settings.*`** v EN/DE/IT — dostopno ime hitre navigacije in naslove sedmih razdelkov nastavitev. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2865 → **2873/2873/2873**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 32 valovih je prevedenih **2598 staff ključev**, do polne paritete ostane **1511**. Naslednji načrtovani sklop: `set.*` (37 ključev; preverjeni fallback `set.company`).
+
+**Testi in varovala:**
+- izvorni set `settings.*`: **8/8** enak v SL/HR; EN/DE/IT dobijo isti set in ujemajoče placeholderje;
+- natančne EN/DE/IT oznake nastavitev in dostopno ime hitre navigacije so preverjeni;
+- fallback se premakne z `settings.secGeneral` na naslednji neprevedeni staff ključ **`set.company`**, ki varno pade na SL;
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.31` / `v1.314.31-lang-toggle-w32`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **166/0** (3532 pričakovanj); `bun test ./tests/ --timeout 30000` **6333/0** (301 datotek, 141895 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za slovarje EN/DE/IT in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts:38` ter Nodeovo eksperimentalno opozorilo za SQLite. Slovarji EN/DE/IT **2873**, SL/HR **4384** nespremenjena; `settings.*` 8/8, natančne oznake in `set.company` fallback pokriti.
+
+---
+
 Task ID: v1.314.30-lang-toggle-w31
 
 ## Jezikovni preklop val 31: odpiralni čas in posebni dnevi oh.* (v1.314.30)

@@ -468,9 +468,9 @@ describe('v1.230.0 E — žičenje v plačilni tok in prilive', () => {
 
 describe('v1.230.0 Ž — verzija + registri', () => {
   test('Ž1: APP_VERSION in compose oznaka sledita aktivnemu registru', () => {
-    expect(APP_VERSION).toBe('1.314.30')
-    expect(readFileSync('src/lib/version.ts', 'utf8')).toContain("'1.314.30'")
-    expect(readFileSync('deploy/docker-compose.yml', 'utf8')).toContain('restaurantos:1.314.30')
+    expect(APP_VERSION).toBe('1.314.31')
+    expect(readFileSync('src/lib/version.ts', 'utf8')).toContain("'1.314.31'")
+    expect(readFileSync('deploy/docker-compose.yml', 'utf8')).toContain('restaurantos:1.314.31')
   })
 
   test('Ž2: dokument PRIMERJAVA nosi v1.230.0 val (C-seznam zaprt)', () => {
@@ -489,7 +489,7 @@ describe('v1.230.0 Ž — verzija + registri', () => {
     const prd = readFileSync('docs/PRD-LOKALNA-BAZA.md', 'utf8')
     expect(prd).toContain('BENCHMARK-VAL v1.230.0')
     const wl = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.30-lang-toggle-w31')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.31-lang-toggle-w32')
     expect(wl).toContain('Task ID: v1.230.0')
     expect(wl).toContain('Task ID: v1.229.0')
     expect(wl.indexOf('Task ID: v1.230.0')).toBeLessThan(wl.indexOf('Task ID: v1.229.0'))
