@@ -405,8 +405,8 @@ describe('v1.215.0 — Č3: registri', () => {
 
   test('verzija 1.238.0 (toBe + ubežen regex)', async () => {
     const { APP_VERSION } = await import('../src/lib/version')
-    expect(APP_VERSION).toBe('1.314.27')
-    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1.314.27'/)
+    expect(APP_VERSION).toBe('1.314.28')
+    expect(read('src/lib/version.ts')).toMatch(/APP_VERSION = '1.314.28'/)
   })
 
   test('oznaka slike ↔ APP_VERSION (docker-compose.yml)', async () => {

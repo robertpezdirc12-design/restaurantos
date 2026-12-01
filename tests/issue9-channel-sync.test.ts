@@ -494,7 +494,7 @@ describe('C. channel-sync — register/ključavnica/sinhronizacija', () => {
 
 describe('D. Registri — verzija / sweep predpona / 0 DDL', () => {
   it('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.27')
+    expect(APP_VERSION).toBe('1.314.28')
   })
 
   it("TEST_PREFIXES vsebuje 'i9-'", () => {

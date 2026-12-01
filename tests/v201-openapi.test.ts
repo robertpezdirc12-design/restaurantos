@@ -164,6 +164,6 @@ describe('v1.201.0 OSS-5 — Č5 ruta GET /api/openapi', () => {
 
 describe('v1.201.0 — Č6 verzija', () => {
   it('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.27')
+    expect(APP_VERSION).toBe('1.314.28')
   })
 })

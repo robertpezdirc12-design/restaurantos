@@ -1321,7 +1321,7 @@ describe('G. registri: TEST_PREFIXES, verzija, reasons enum, 0 DDL', () => {
   })
 
   it('G2. APP_VERSION sledi aktivni različici iz registra', () => {
-    expect(APP_VERSION).toBe('1.314.27')
+    expect(APP_VERSION).toBe('1.314.28')
   })
 
   it('G3. dataQuality.reasons so stabilen nabor kod (UI preslika lcov.dq.*)', () => {

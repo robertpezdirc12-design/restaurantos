@@ -318,9 +318,9 @@ describe('v1.252.0 Ž — registri', () => {
   const routeSrc = read('src/app/api/reservations/route.ts')
 
   test('Ž1: verzija 1.257.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.27')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.27'")
-    expect(compose).toContain('restaurantos:1.314.27')
+    expect(APP_VERSION).toBe('1.314.28')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.28'")
+    expect(compose).toContain('restaurantos:1.314.28')
   })
 
   test('Ž2: i18n pariteta SL/HR 4093/4093 (+4 resv.autoServer*)', () => {
@@ -359,6 +359,6 @@ describe('v1.252.0 Ž — registri', () => {
   })
 
   test('Ž5: worklog vrhnji vnos nosi Task ID v1.252.0-finalna-verifikacija', () => {
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.27-lang-toggle-w28')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.28-lang-toggle-w29')
   })
 })

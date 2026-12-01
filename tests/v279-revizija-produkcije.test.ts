@@ -200,7 +200,7 @@ describe('v279 Č3: negativni sken — 0 ikonskih gumbov brek imena v popravljen
 
 describe('v279 Ž: registri', () => {
   test('verzija 1.279.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.314.27')
+    expect(APP_VERSION).toBe('1.314.28')
   })
 
   test('i18n števci 4384/4384 (+4 ključi v1.279.0) in pariteta novih ključev SL/HR', () => {
@@ -218,7 +218,7 @@ describe('v279 Ž: registri', () => {
 
   test('worklog vrh nosi Task ID vala (prevez 44 vrh-pinov)', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md').slice(0, 60000)
-    expect(wl).toContain('Task ID: v1.314.27-lang-toggle-w28')
+    expect(wl).toContain('Task ID: v1.314.28-lang-toggle-w29')
   })
 
   test('AUDIT doc-truth: živi števec 4347 + POSODOBITEV v1.279.0', () => {
