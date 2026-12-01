@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.14-lang-toggle-w15
+Task ID: v1.314.15-lang-toggle-w16
+
+## Jezikovni preklopec val 16: inventura/zaloga inv.* (v1.314.15)
+
+**Nadaljevanje strategije A** (valovi 1–15 zlit s PR #174–#188). Šestnajsti val pokriva **vseh 71 preostalih `inv.*` ključev** — inventura/zaloga: artikli/sestavine/recepture, dobavitelji, EAN, samodejni 86 ob izpraznitvi, prilagoditve zaloge, filtri.
+
+**Števci:** EN/DE/IT 1973 → **2044/2044/2044**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po šestnajstih valovih **1769 staff ključev** prevedenih; preostalih ~2500 (callv 67, tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `inv.itemCount` → **`callv.new`** (inv preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED EN +`inv.minShort`/`inv.editEan`; DE +`inv.phone`/`inv.editEan`/`inv.minShort` (IT deduje DE);
+- doc §8 EN števec 1973 → **2044**;
+- sweep `1.314.14` → **`1.314.15`** + Task ID `v1.314.15-lang-toggle-w16` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val15 nazaj na 1.314.14).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 15: HACCP kontrole haccp.* (v1.314.14)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.14-lang-toggle-w15
 - sweep `1.314.13` → **`1.314.14`** + Task ID `v1.314.14-lang-toggle-w15` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val14 nazaj na 1.314.13).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.14, val 15):** PR **#188** zlit v `main` — merge commit **`dc32dfb`** (2026-12-01 00:18:23Z). CI prilagoditve `46542621996` SUCCESS; glavni main CI `46544102367` SUCCESS (+ `46544102231` SUCCESS).
+**Vercel stanje po mergeu:** produkcija **`fd516e3`** (#187, val 14) — webhook za #188 še ni prišel (čakanje 60 s + ponovni `list_deployments`); `create_deployment` poskušen ob 00:20Z 1.12. → **402 `api-deployments-free-per-day` še vedno porabljen** (reset ni ob polnoči UTC) → **NE ponavljati danes**; webhook lahko pride sam (kot za #187). 14 valov je v produkciji; val 15 pride, ko webhook sprosti deploy.
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 15 valov zlitih (#174–#188), 14 v produkciji; EN/DE/IT **1973/1973/1973** (skupaj 1698 prevedenih); preostali valovi: **inv 71**, callv 67, tc 65, hh 63… (merilo: največje skupine).
 
 ---
 
