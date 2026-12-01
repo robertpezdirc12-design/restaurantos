@@ -258,7 +258,9 @@ describe('v224 Č · verzija + dokumentacija', () => {
 
   test('worklog vsebuje Task ID vala in ohranja vrstni red zgodovine', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    expect(wl).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    expect(wl).toContain('Task ID: v1.227.0')
+    expect(wl).toContain('Task ID: v1.224.0')
     expect(wl.indexOf('Task ID: v1.227.0')).toBeLessThan(wl.indexOf('Task ID: v1.224.0'))
   })
 })

@@ -8,6 +8,8 @@
  *    besedila v glavnih UI območjih« → sken kritičnih datotek za prevedene nize.
  */
 import { describe, expect, test } from 'bun:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -16,7 +18,9 @@ import {
 } from '../src/lib/i18n'
 import { sl } from '../src/lib/i18n/sl'
 import { hr } from '../src/lib/i18n/hr'
-import { getLanguageToggleAccessibleLabels, isLanguageTogglePressed } from '../src/components/i18n'
+import {
+  getLanguageToggleAccessibleLabels, I18nProvider, isLanguageTogglePressed, LanguageToggle,
+} from '../src/components/i18n'
 
 describe('i18n — slovarji', () => {
   test('pariteta: vsak ključ iz SL obstaja v HR (in obratno)', () => {
@@ -72,7 +76,7 @@ describe('i18n — t() in normalizacija', () => {
     expect(pressedByLocale).toEqual(LOCALES.map((locale) => [locale]))
   })
 
-  test('dashboard toggle accessible names are translated for EN/DE/IT', () => {
+  test('dashboard toggle accessible names are translated and include each visible code', () => {
     expect({
       en: getLanguageToggleAccessibleLabels('en'),
       de: getLanguageToggleAccessibleLabels('de'),
@@ -80,17 +84,44 @@ describe('i18n — t() in normalizacija', () => {
     }).toEqual({
       en: {
         group: 'Choose language',
-        buttons: { sl: 'Slovenian', hr: 'Croatian', en: 'English', de: 'German', it: 'Italian' },
+        buttons: { sl: 'SL — Slovenian', hr: 'HR — Croatian', en: 'EN — English', de: 'DE — German', it: 'IT — Italian' },
       },
       de: {
         group: 'Sprache wählen',
-        buttons: { sl: 'Slowenisch', hr: 'Kroatisch', en: 'Englisch', de: 'Deutsch', it: 'Italienisch' },
+        buttons: { sl: 'SL — Slowenisch', hr: 'HR — Kroatisch', en: 'EN — Englisch', de: 'DE — Deutsch', it: 'IT — Italienisch' },
       },
       it: {
         group: 'Scegli la lingua',
-        buttons: { sl: 'Sloveno', hr: 'Croato', en: 'Inglese', de: 'Tedesco', it: 'Italiano' },
+        buttons: { sl: 'SL — Sloveno', hr: 'HR — Croato', en: 'EN — Inglese', de: 'DE — Tedesco', it: 'IT — Italiano' },
       },
     })
+    for (const locale of ['en', 'de', 'it'] as const) {
+      const { buttons } = getLanguageToggleAccessibleLabels(locale)
+      for (const candidate of LOCALES) expect(buttons[candidate]).toContain(candidate.toUpperCase())
+    }
+  })
+
+  test('LanguageToggle renders each visible code inside its accessible name', () => {
+    const markup = renderToStaticMarkup(createElement(
+      I18nProvider,
+      null,
+      createElement(LanguageToggle),
+    ))
+    const renderedButtons = [...markup.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)]
+      .map(([, attributes, visible]) => ({
+        visible,
+        accessibleName: attributes?.match(/\baria-label="([^"]+)"/)?.[1],
+        pressed: attributes?.match(/\baria-pressed="([^"]+)"/)?.[1],
+      }))
+
+    expect(renderedButtons).toEqual([
+      { visible: 'SL', accessibleName: 'SL — Slovenščina', pressed: 'true' },
+      { visible: 'HR', accessibleName: 'HR — Hrvaščina', pressed: 'false' },
+      { visible: 'EN', accessibleName: 'EN — Angleščina', pressed: 'false' },
+      { visible: 'DE', accessibleName: 'DE — Nemščina', pressed: 'false' },
+      { visible: 'IT', accessibleName: 'IT — Italijanščina', pressed: 'false' },
+    ])
+    expect(markup).toContain('role="group" aria-label="Izbira jezika"')
   })
 
   test('t(sl) vrne natanko prvotna besedila (§18)', () => {

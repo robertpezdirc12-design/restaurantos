@@ -174,6 +174,8 @@ describe('v221 Č · verzija + dokumentacija', () => {
 
   test('worklog ohranja vrstni red zgodovinskih zapisov', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl).toContain('Task ID: v1.227.0')
+    expect(wl).toContain('Task ID: v1.220.0')
     expect(wl.indexOf('Task ID: v1.227.0')).toBeLessThan(wl.indexOf('Task ID: v1.220.0'))
   })
 })

@@ -45,7 +45,10 @@ export function getLanguageToggleAccessibleLabels(locale: Locale): {
   buttons: Record<Locale, string>
 } {
   const buttons = {} as Record<Locale, string>
-  for (const candidate of LOCALES) buttons[candidate] = coreT(locale, `guest.lang.${candidate}`)
+  for (const candidate of LOCALES) {
+    // Keep the visible two-letter code in the accessible name (WCAG 2.5.3).
+    buttons[candidate] = `${candidate.toUpperCase()} — ${coreT(locale, `guest.lang.${candidate}`)}`
+  }
   return { group: coreT(locale, 'guest.lang.aria'), buttons }
 }
 

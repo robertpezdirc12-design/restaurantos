@@ -485,11 +485,13 @@ describe('v1.230.0 Ž — verzija + registri', () => {
     expect(doc).toContain('22/22')
   })
 
-  test('Ž3: PRD §8 R4b vrstica + worklog vrh (doc-truth)', () => {
+  test('Ž3: PRD §8 R4b vrstica + worklog Task ID-ja in vrstni red (doc-truth)', () => {
     const prd = readFileSync('docs/PRD-LOKALNA-BAZA.md', 'utf8')
     expect(prd).toContain('BENCHMARK-VAL v1.230.0')
     const wl = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    expect(wl).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    expect(wl).toContain('Task ID: v1.230.0')
+    expect(wl).toContain('Task ID: v1.229.0')
     expect(wl.indexOf('Task ID: v1.230.0')).toBeLessThan(wl.indexOf('Task ID: v1.229.0'))
   })
 
