@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.18-lang-toggle-w19
+Task ID: v1.314.19-lang-toggle-w20
+
+## Jezikovni preklopec val 20: e-računi B2B ei.* (v1.314.19)
+
+**Nadaljevanje strategije A** (valovi 1–19 zlit s PR #174–#192; produkcija na `43e386e` = val 19). Dvajseti val pokriva **vseh 63 preostalih `ei.*` ključev** — e-računi B2B: izdaja/pošiljanje (eSLOG 2.0 SI / UBL 2.1 HR), statusi izmenjave, webhook, filtri, napake, KPD oznaka (HR).
+
+**Števci:** EN/DE/IT 2239 → **2302/2302/2302**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po dvajsetih valovih **2027 staff ključev** prevedenih; preostalih ~2250 (mig 60, lbl 60, emp 57, haccpPlan 53…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `ei.card` → **`mig.title`** (ei preveden; ključ preverjen z `bun -e` PRED zamenjavo — `mig.schema.desc` NE obstaja, uporabljen obstoječ `mig.title`);
+- SHARED EN+DE `ei.filter.status`/`ei.detail.status` ("Status" ×2; IT "Stato");
+- doc §8 EN števec 2239 → **2302**;
+- sweep `1.314.18` → **`1.314.19`** + Task ID `v1.314.19-lang-toggle-w20` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val19 nazaj na 1.314.18).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 19: ročna hiša hh.* (v1.314.18)
 
