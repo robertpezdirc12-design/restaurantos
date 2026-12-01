@@ -149,6 +149,15 @@ describe('v156 — applyReceiveToStock CAS', () => {
     expect(state.casArgs.length).toBe(0)
     expect(state.batches.length).toBe(0)
   })
+
+  test('legacy artikel brez lokacije ni wildcard za lokacijski GRN', async () => {
+    const { tx, state } = fakeTx([row(10, { locationId: null, name: 'Neumeščena moka' })], [])
+    const res = await applyReceiveToStock(tx, input({ locationId: 'loc-1' }))
+    expect(res).toEqual({ kind: 'foreign_location', inventoryName: 'Neumeščena moka' })
+    expect(state.casArgs).toHaveLength(0)
+    expect(state.batches).toHaveLength(0)
+    expect(state.stock).toHaveLength(0)
+  })
 })
 
 describe('audit — utežena cena medlokacijskega prevzema je CAS', () => {

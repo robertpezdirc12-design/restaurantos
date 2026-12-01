@@ -53,8 +53,9 @@ import { restoreAuto86ForInventory } from '@/lib/auto-86'
  *     SAMO centralna vloga, ki izrecno (in validirano) določi lokacijo prevzema;
  *   - sveža preverba PO (status + lokacija) ZNOTRAJ transakcije (preklic med
  *     branjem in zapisom → 409 rollback celote);
- *   - sprejet artikel z znano lokacijo mora sovpadati z lokacijo prevzema
- *     (legacy PO s tujo referenco → rollback, zaloga se NE spremeni).
+ *   - sprejet artikel mora biti dodeljen natanko lokaciji prevzema; tudi legacy
+ *     InventoryItem brez lokacije se zavrne (globalna zaloga ni wildcard), da
+ *     GRN/serija na lokaciji ne spreminjata globalnega agregata; napaka rollback-a vse.
  *
  * v1.156.0 — SOČASNOST (dva prevzema istega naročila):
  *   - GRN številka se dodeli ZNOTRAJ transakcije prek Counterja (nextSequence) s
@@ -267,7 +268,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           userName: user.name || '',
         })
         if (stock.kind === 'foreign_location') {
-          throw new OrderError(`Artikel "${stock.inventoryName}" pripada drugi lokaciji kot prevzem — prevzem ne sme spreminjati tuje zaloge.`, 400)
+          throw new OrderError(`Artikel "${stock.inventoryName}" pripada drugi lokaciji ali nima dodeljene lokacije — prevzem ne sme spreminjati zaloge zunaj ciljne lokacije.`, 400)
         }
         if (stock.kind === 'contended') {
           throw new OrderError(`Zaloge artikla "${poItem.description}" ni bilo mogoče posodobiti zaradi sočasne spremembe — poskusite znova.`, 409)

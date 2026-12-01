@@ -84,13 +84,40 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       // je točno tista, ki jo je submit zaklenil; poznejši PATCH na njo je nemogoč
       const lines = await tx.stocktakeItem.findMany({ where: { stocktakeId: id } })
 
-      // ── v1.242.0 (1): neto gibanja od odprtja popisa (PRE-PASS — pred zapisom
-      // lastnih STOCKTAKE popravkov, da se lastna korekcija ne šteje kot gibanje;
-      // prejšnji odobreni popisi padejo PRED createdAt tega popisa — en odprt na
-      // lokacijo hkrati ciklus pa pomeni, da njihove korekcije ne morejo biti
-      // znotraj tega okna).
+      // ── v1.242.0 (1): neto gibanja od odprtja popisa. Agregatne vrstice so
+      // CAS-claimane spodaj pred branjem; ta ledger read je pred zapisom lastnih
+      // STOCKTAKE transakcij, da lastna korekcija ne šteje kot gibanje. Prejšnji
+      // odobreni popisi padejo PRED createdAt tega popisa — en odprt na lokacijo
+      // hkrati pomeni, da njihove korekcije ne morejo biti znotraj tega okna.
       const countedLines = lines.filter((l) => l.countedQuantity != null)
       const countedItemIds = [...new Set(countedLines.map((l) => l.inventoryItemId))]
+      const lockedItems = new Map<string, { previousQty: number; unit: string }>()
+
+      // Claim every aggregate item row in a stable order BEFORE reading its
+      // movement ledger or touching lots. A sale that commits after a ledger
+      // pre-pass but before this lock would otherwise affect current quantity
+      // without appearing in the variance basis. Stock writers lock the item
+      // before writing StockTransaction, so this creates a consistent cutoff.
+      for (const line of [...countedLines].sort((a, b) => a.inventoryItemId.localeCompare(b.inventoryItemId))) {
+        const inv = await tx.inventoryItem.findUnique({
+          where: { id: line.inventoryItemId },
+          select: { id: true, quantity: true, locationId: true, unit: true },
+        })
+        if (!inv || inv.locationId !== st.locationId) throw new StocktakeInventoryChangedError()
+        const previousQty = num(inv.quantity)
+        const stockCas = await tx.inventoryItem.updateMany({
+          where: { id: inv.id, quantity: inv.quantity, locationId: st.locationId },
+          // Even an unchanged count writes the same quantity to hold the row lock
+          // until the variance ledger has been read and approval commits.
+          data: { quantity: num(line.countedQuantity) },
+        })
+        if (stockCas.count !== 1) throw new StocktakeInventoryChangedError()
+        lockedItems.set(inv.id, { previousQty, unit: inv.unit })
+      }
+
+      // v1.242.0 (1): movement ledger is read only AFTER all counted item locks
+      // are held; this excludes moves that race into the gap between a pre-pass
+      // and a fresh aggregate read.
       const movementRows = countedItemIds.length
         ? await tx.stockTransaction.findMany({
             where: { inventoryItemId: { in: countedItemIds }, createdAt: { gte: st.createdAt } },
@@ -109,33 +136,26 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       for (const line of lines) {
         if (line.countedQuantity == null) continue
         const counted = num(line.countedQuantity)
-        const inv = await tx.inventoryItem.findUnique({ where: { id: line.inventoryItemId } })
-        if (!inv || inv.locationId !== st.locationId) throw new StocktakeInventoryChangedError()
-        const previousQty = num(inv.quantity)
+        const inv = lockedItems.get(line.inventoryItemId)
+        if (!inv) throw new StocktakeInventoryChangedError()
+        const previousQty = inv.previousQty
         // v1.242.0 (1): variansa proti TEORETIČNEMU stanju (snapshot + neto gibanja);
         // stara »counted − expected« ostane izračunljiva v [id] (oba števca shranjena).
-        const nm = netMovements.get(inv.id) || 0
+        const nm = netMovements.get(line.inventoryItemId) || 0
         const theoreticalQty = r3(num(line.expectedQuantity) + nm)
         const varianceQty = r3(counted - theoreticalQty)
         const value = varianceQty * num(line.costPerUnit)
         varianceValue += value
-        lineProofs.push({ inventoryItemId: inv.id, expectedQty: num(line.expectedQuantity), netMovements: nm, theoreticalQty, countedQty: counted, varianceQty })
+        lineProofs.push({ inventoryItemId: line.inventoryItemId, expectedQty: num(line.expectedQuantity), netMovements: nm, theoreticalQty, countedQty: counted, varianceQty })
         if (counted !== previousQty) {
-          // Lock order across stock writers is aggregate item first, then lot(s).
-          // Claim the exact item version before FEFO to avoid deadlocks against
-          // PATCH/waste/sales transactions that acquire locks in the same order.
-          const stockCas = await tx.inventoryItem.updateMany({
-            where: { id: inv.id, quantity: inv.quantity, locationId: st.locationId },
-            data: { quantity: counted },
-          })
-          if (stockCas.count !== 1) throw new StocktakeInventoryChangedError()
-
+          // The exact aggregate row was already CAS-claimed above, before the
+          // movement query. Keep that item-first lock while FEFO rebalances lots.
           const txId = nid()
           // v1.242.0 (2): rebalanca serij — manjko se odstrani iz uporabnih lot-ov
           // (FEFO), da serijski ledger ne obljublja zaloge, ki je fizično ni več.
           const shrink = Math.max(0, r3(previousQty - counted))
           const batchRes = shrink > 0
-            ? await allocateBatchesTx(tx, inv.id, shrink, { locationId: st.locationId })
+            ? await allocateBatchesTx(tx, line.inventoryItemId, shrink, { locationId: st.locationId })
             : { allocations: [], untracked: 0 }
           const noteParts = [`stocktakeId: ${id}`]
           if (batchRes.allocations.length > 0) {
@@ -147,7 +167,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
           await tx.stockTransaction.create({
             data: {
               id: txId,
-              inventoryItemId: inv.id,
+              inventoryItemId: line.inventoryItemId,
               type: 'STOCKTAKE',
               quantity: counted - previousQty,
               previousQty,
@@ -161,7 +181,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
             },
           })
           // FK-varni vrstni red: alokacije rebalance ŠELE PO StockTransaction
-          await writeBatchAllocations(tx, txId, inv.id, batchRes.allocations)
+          await writeBatchAllocations(tx, txId, line.inventoryItemId, batchRes.allocations)
           await tx.stocktakeItem.update({ where: { id: line.id }, data: { varianceQuantity: varianceQty, varianceValue: value, stockTransactionId: txId, countedAt: line.countedAt ?? new Date() } })
         } else {
           await tx.stocktakeItem.update({ where: { id: line.id }, data: { varianceQuantity: varianceQty, varianceValue: value } })
@@ -169,7 +189,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         if (counted !== previousQty) adjusted += 1
         // v1.230.0 — priliv po popisu (prešteto VEČ kot je bilo) je kandidat za
         // obnovitev samodejno razprodanih menu artiklov
-        if (counted > previousQty && counted > 0) auto86RestoreIds.push(inv.id)
+        if (counted > previousQty && counted > 0) auto86RestoreIds.push(line.inventoryItemId)
       }
       return { adjusted, varianceValue, auto86RestoreIds, lines: lineProofs }
     })

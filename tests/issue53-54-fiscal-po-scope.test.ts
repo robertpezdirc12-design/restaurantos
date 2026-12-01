@@ -17,9 +17,10 @@
  *    lokacije; non-central s TUJIM locationId → 403 brez PO/SupplierItem;
  *    artikel DUGE lokacije → 403 (null = legacy → dovoljen);
  *  - receive: guardResource(user, po.locationId) PRED replayom (ključ ni
- *    poverilnica); body.locationId ne more prestaviti GRN (403); legacy PO brez
- *    lokacije = centralna izrecna pot; sveža PO preverba + obseg artikla
- *    ZNOTRAJ transakcije (409/400 + rollback celote);
+ *     poverilnica); body.locationId ne more prestaviti GRN (403); legacy PO brez
+ *     lokacije = centralna izrecna pot; InventoryItem brez lokacije se ne sme
+ *     uporabljati kot wildcard (400 + rollback); sveža PO preverba + obseg artikla
+ *     ZNOTRAJ transakcije (409/400 + rollback celote);
  *  - GET/PATCH [id]: inventory.manage + guardResource (usklajeno s seznamom).
  *
  * Vzorec: pi49 (env-mutacija v describe + reverse-FK čiščenje) + i60
@@ -639,6 +640,26 @@ describe('#54 receive — obseg naročila in lokacije prevzema', () => {
     expect(await db.goodsReceipt.count({ where: { purchaseOrderId: id } })).toBe(0)
     expect(Number((await db.inventoryItem.findUnique({ where: { id: invB1 } }))!.quantity)).toBe(qtyBefore)
     expect(await db.purchaseOrder.findUnique({ where: { id } }).then((p) => p?.status)).toBe('approved')
+    expect(await db.accountsPayable.count({ where: { purchaseOrderId: id } })).toBe(0)
+  })
+
+  it('lokacijski PO ne sprejme globalnega/legacy artikla brez lokacije — celoten GRN se rollback-a', async () => {
+    const { id, itemId } = await mkPoDirect({ loc: locA1, supplierId: supA, itemId: invLegacy })
+    const before = await db.inventoryItem.findUnique({ where: { id: invLegacy } })
+    const r = await recv(adminATok(), id, { lines: [{ purchaseOrderItemId: itemId, quantityAccepted: 3 }] })
+
+    expect(r.code).toBe(400)
+    expect(String(r.body.error)).toMatch(/nima dodeljene lokacije/i)
+    expect(await db.goodsReceipt.count({ where: { purchaseOrderId: id } })).toBe(0)
+    expect(await db.goodsReceiptItem.count({ where: { purchaseOrderItemId: itemId } })).toBe(0)
+    expect(await db.inventoryBatch.count({ where: { inventoryItemId: invLegacy } })).toBe(0)
+    expect(await db.stockTransaction.count({ where: { inventoryItemId: invLegacy } })).toBe(0)
+    const after = await db.inventoryItem.findUnique({ where: { id: invLegacy } })
+    expect(Number(after?.quantity)).toBe(Number(before?.quantity))
+    expect(Number(after?.costPerUnit)).toBe(Number(before?.costPerUnit))
+    const po = await db.purchaseOrder.findUnique({ where: { id }, include: { PurchaseOrderItem: true } })
+    expect(po?.status).toBe('approved')
+    expect(Number(po?.PurchaseOrderItem[0]?.quantityReceived)).toBe(0)
     expect(await db.accountsPayable.count({ where: { purchaseOrderId: id } })).toBe(0)
   })
 

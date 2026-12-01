@@ -110,7 +110,10 @@ export async function applyReceiveToStock(tx: StockTx, input: ReceiveStockInput)
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const inv = await tx.inventoryItem.findUnique({ where: { id: input.inventoryItemId } })
     if (!inv) return { kind: 'missing' }
-    if (inv.locationId && input.locationId && inv.locationId !== input.locationId) {
+    // A GRN is always scoped to a concrete receiving location. An unassigned
+    // legacy item is not a wildcard: updating it would change global stock while
+    // recording a location-scoped receipt and batch.
+    if (!input.locationId || inv.locationId !== input.locationId) {
       return { kind: 'foreign_location', inventoryName: inv.name }
     }
 

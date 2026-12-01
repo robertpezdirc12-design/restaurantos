@@ -108,12 +108,15 @@ describe('audit — serijska alokacija ponovno CAS-preveri governance stanje', (
     expect(state.batch.quantityRemaining).toBe(5)
   })
 
-  test('stocktake claims aggregate quantity before acquiring FEFO lot locks', () => {
+  test('stocktake locks aggregate rows in stable order before movement ledger and FEFO lots', () => {
     const route = readFileSync(resolve(import.meta.dir, '../src/app/api/stocktakes/[id]/approve/route.ts'), 'utf8')
     const itemCas = route.indexOf('const stockCas = await tx.inventoryItem.updateMany')
-    const lotCas = route.indexOf('await allocateBatchesTx(tx, inv.id')
+    const movementRead = route.indexOf('const movementRows = countedItemIds.length')
+    const lotCas = route.indexOf('await allocateBatchesTx(tx, line.inventoryItemId')
 
+    expect(route).toContain('[...countedLines].sort((a, b) => a.inventoryItemId.localeCompare(b.inventoryItemId))')
     expect(itemCas).toBeGreaterThanOrEqual(0)
-    expect(lotCas).toBeGreaterThan(itemCas)
+    expect(movementRead).toBeGreaterThan(itemCas)
+    expect(lotCas).toBeGreaterThan(movementRead)
   })
 })
