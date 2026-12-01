@@ -9,7 +9,7 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (`cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
+ *    pokritost in placeholderje (`acct.*`, `cmv.*`, `disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -360,11 +360,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–27); acct.* je naslednja staff predpona.
-    expect(en['acct.title']).toBeUndefined()
-    expect(de['acct.title']).toBeUndefined()
-    expect(it['acct.title']).toBeUndefined()
-    expect(t('en', 'acct.title')).toBe(sl['acct.title'])
+    // v1.314.x: prevedene skupine (val 1–28); tips.* je naslednja staff predpona.
+    expect(en['tips.title']).toBeUndefined()
+    expect(de['tips.title']).toBeUndefined()
+    expect(it['tips.title']).toBeUndefined()
+    expect(t('en', 'tips.title')).toBe(sl['tips.title'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -567,11 +567,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–27) — naslednja skupina acct.* ostaja na SL fallbacku.
-    expect(de['acct.title']).toBeUndefined()
-    expect(it['acct.title']).toBeUndefined()
-    expect(t('de', 'acct.title')).toBe(sl['acct.title'])
-    expect(t('it', 'acct.title')).toBe(sl['acct.title'])
+    // v1.314.x: prevedene skupine (val 1–28) — naslednja skupina tips.* ostaja na SL fallbacku.
+    expect(de['tips.title']).toBeUndefined()
+    expect(it['tips.title']).toBeUndefined()
+    expect(t('de', 'tips.title')).toBe(sl['tips.title'])
+    expect(t('it', 'tips.title')).toBe(sl['tips.title'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -814,6 +814,50 @@ describe('i18n staff — val 27 cmv.*', () => {
     for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
       const dict = localeDictionaries[locale]
       for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('cmv.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 28 acct.*', () => {
+  test('vseh 50 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('acct.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(50)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('računovodski izvoz in X/Z poročilo uporabljata prevode; tabela in vse interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'acct.title')).toBe('Accounting export')
+    expect(t('de', 'acct.title')).toBe('Buchhaltungsexport')
+    expect(t('it', 'acct.title')).toBe('Esportazione contabile')
+    expect(t('en', 'acct.xzGross')).toBe('Gross sales (incl. VAT)')
+    expect(t('de', 'acct.xzGross')).toBe('Bruttoumsatz (inkl. MwSt.)')
+    expect(t('it', 'acct.xzGross')).toBe('Vendite lorde (IVA inclusa)')
+    expect(t('en', 'acct.xzOpenTable', { n: 7 })).toBe('Table 7')
+    expect(t('de', 'acct.xzOpenTable', { n: 7 })).toBe('Tisch 7')
+    expect(t('it', 'acct.xzOpenTable', { n: 7 })).toBe('Tavolo 7')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('acct.'))) {
         const vars: Record<string, string> = {}
         for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
         if (Object.keys(vars).length === 0) continue

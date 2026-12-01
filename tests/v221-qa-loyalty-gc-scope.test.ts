@@ -164,12 +164,12 @@ describe('v221 B · #B zvestoba — zaslužek točk za novega člana (brez unov�
 
 describe('v221 Č · verzija + dokumentacija', () => {
   test('APP_VERSION sledi različici iz osrednjega registra', () => {
-    expect(APP_VERSION).toBe('1.314.26')
-    expect(read('src/lib/version.ts')).toContain("'1.314.26'")
+    expect(APP_VERSION).toBe('1.314.27')
+    expect(read('src/lib/version.ts')).toContain("'1.314.27'")
   })
 
   test('compose oznaka slike sledi verziji (selfhost pogodba)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.26')
+    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.27')
   })
 
   test('worklog ohranja vrstni red zgodovinskih zapisov', () => {

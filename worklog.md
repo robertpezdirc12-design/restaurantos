@@ -5,6 +5,24 @@
 
 ---
 
+Task ID: v1.314.27-lang-toggle-w28
+
+## Jezikovni preklop val 28: računovodstvo in X/Z poročilo acct.* (v1.314.27)
+
+**Nadaljevanje strategije A** (valovi 1–27). Val 28 prevaja **vseh 50 staff ključev `acct.*`** v EN/DE/IT — računovodski izvoz ter X/Z pregled prodaje, DDV, odprtih računov in rentabilnosti. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2688 → **2738/2738/2738**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 28 valovih je prevedenih **2463 staff ključev**, do polne paritete ostane **1646**. Naslednja predpona: `tips.*` (42).
+
+**Testi in varovala:**
+- izvorni set `acct.*`: **50/50** enak v SL/HR in prej odsoten v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `acct.*` ključev je pokrita za vseh pet jezikov, vključno s številko mize in številom dodatnih odprtih računov;
+- fallback se premakne z `acct.title` na preverjeni naslednji neprevedeni ključ **`tips.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.27` / `v1.314.27-lang-toggle-w28`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **158/0** (2773 pričakovanj); `bun test ./tests/ --timeout 30000` **6325/0** (301 datotek, 141136 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2738**, SL/HR **4384** nespremenjena; `acct.*` 50/50, placeholderji/interpolacija in `tips.title` fallback pokriti.
+
+---
+
 Task ID: v1.314.26-lang-toggle-w27
 
 ## Jezikovni preklop val 27: blagajniški premiki cmv.* (v1.314.26)

@@ -384,9 +384,9 @@ describe('v1.247.0 D — zagon pogleda poteče obstoječe rute (en klik, isti va
 
 describe('v1.247.0 Ž — registri in pini', () => {
   test('Ž1: APP_VERSION dvignjena na 1.247.0', () => {
-    expect(APP_VERSION).toBe('1.314.26')
-    expect(read('src/lib/version.ts')).toContain("'1.314.26'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.26')
+    expect(APP_VERSION).toBe('1.314.27')
+    expect(read('src/lib/version.ts')).toContain("'1.314.27'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.27')
   })
 
   test('Ž2: i18n — 3968 ključev SL in HR, popolna pariteta', () => {
@@ -447,6 +447,6 @@ describe('v1.247.0 Ž — registri in pini', () => {
 
   test('Ž7: worklog vrhnji vnos nosi Task ID v1.247.0', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.26-lang-toggle-w27')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.27-lang-toggle-w28')
   })
 })
