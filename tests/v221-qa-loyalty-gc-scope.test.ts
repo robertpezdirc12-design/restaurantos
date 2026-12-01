@@ -163,17 +163,19 @@ describe('v221 B · #B zvestoba — zaslužek točk za novega člana (brez unov�
 /* ── verzija ───────────────────────────────────────────────────────────── */
 
 describe('v221 Č · verzija + dokumentacija', () => {
-  test('verzija je dvignjena na 1.238.0 (version.ts)', () => {
-    expect(APP_VERSION).toBe('1.314.20')
-    expect(read('src/lib/version.ts')).toContain("'1.314.20'")
+  test('APP_VERSION sledi različici iz osrednjega registra', () => {
+    expect(APP_VERSION).toBe('1.314.21')
+    expect(read('src/lib/version.ts')).toContain("'1.314.21'")
   })
 
   test('compose oznaka slike sledi verziji (selfhost pogodba)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.20')
+    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.21')
   })
 
-  test('worklog vnos na vrhu (Task ID: v1.228.0)', () => {
+  test('worklog ohranja vrstni red zgodovinskih zapisov', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
+    expect(wl).toContain('Task ID: v1.227.0')
+    expect(wl).toContain('Task ID: v1.220.0')
     expect(wl.indexOf('Task ID: v1.227.0')).toBeLessThan(wl.indexOf('Task ID: v1.220.0'))
   })
 })

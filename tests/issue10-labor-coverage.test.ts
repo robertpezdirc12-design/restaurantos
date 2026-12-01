@@ -60,8 +60,8 @@
  *      pogodba kot UI ruta — isti motor/loader → GLOBA identična poročila,
  *      razlikujeta se samo generatedAt/exportMeta — "isti obračun kot UI");
  *      dovoljenja: 401, waiter 403, staff lasten obseg 200, tuja lokacija 403;
- *  G. REGISTRI: 'i10-' v TEST_PREFIXES; APP_VERSION 1.134.0; reasons = enum
- *      kod; 0 DDL — schema.sqlite.prisma/SCHEMA_MIGRATIONS/konzola HANDLERS/
+ *  G. REGISTRI: 'i10-' v TEST_PREFIXES; APP_VERSION sledi src/lib/version.ts;
+ *      reasons = enum kod; 0 DDL — schema.sqlite.prisma/SCHEMA_MIGRATIONS/konzola HANDLERS/
  *      drift-check BREZ 'labor-coverage' (izraz read-only izračun, 0 tabel).
  *
  * Fiksture s predpono i10- (TEST_PREFIXES vrstica že v fixture-sweep; ID_SWEEP
@@ -1320,9 +1320,8 @@ describe('G. registri: TEST_PREFIXES, verzija, reasons enum, 0 DDL', () => {
     expect(TEST_PREFIXES).toContain('i10-')
   })
 
-  it('G2. APP_VERSION === 1.134.0', () => {
-    // verzijski register posodablja vsak val — zadnji: v1.133.0 (issue #71: 34 UX najdb — KDS izmena+alergeni, jezik vloge)
-    expect(APP_VERSION).toBe('1.314.20')
+  it('G2. APP_VERSION sledi aktivni različici iz registra', () => {
+    expect(APP_VERSION).toBe('1.314.21')
   })
 
   it('G3. dataQuality.reasons so stabilen nabor kod (UI preslika lcov.dq.*)', () => {

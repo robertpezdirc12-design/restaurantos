@@ -281,9 +281,9 @@ describe('v1.254.0 Ž — registri', () => {
   const libSrc = read('src/lib/live-check.ts')
 
   test('Ž1: verzija 1.257.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.20')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.20'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.20')
+    expect(APP_VERSION).toBe('1.314.21')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.21'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.21')
   })
 
   test('Ž2: i18n pariteta SL/HR 4093/4093 (+10 lcv.*)', () => {
@@ -345,6 +345,6 @@ describe('v1.254.0 Ž — registri', () => {
 
   test('Ž5: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.20-lang-toggle-w21')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
   })
 })

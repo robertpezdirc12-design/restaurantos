@@ -5,7 +5,24 @@
 
 ---
 
-Task ID: v1.314.20-lang-toggle-w21
+Task ID: v1.314.21-lang-toggle-w22
+
+## Jezikovni preklopec val 22: etikete in roki uporabe lbl.* (v1.314.21)
+
+**Nadaljevanje strategije A** (valovi 1–21 zlit s PR #174–#194; produkcija na `18dcc98` = val 21). Dvaindvajseti val pokriva **vseh 60 preostalih staff ključev `lbl.*`** — izdelava/tisk etiket za pripravljeno hrano, serije, potrjena pravila in roki uporabe, skenirni statusi ter razveljavitev.
+
+**Števci:** EN/DE/IT 2362 → **2422/2422/2422**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po 22 valovih **2147 staff ključev** prevedenih; do polne paritete ostane **1962**. Naslednja največja skupina: **emp 57**, nato haccpPlan 53, dost 53, disc 52, cmv 51, acct 50…
+
+**Testi:**
+- fallback `lbl.title` → **`emp.bootstrapActive`** (lbl preveden; `emp.*` preverjen z `bun -e`: 57 še neprevedenih ključev);
+- SHARED DE `lbl.print.item` = SL `Artikel` (EN `Item`, IT `Articolo`); IT deduje DE set;
+- doc §8 števec **2362 → 2422** in +60 v `v1.314.21`;
+- sweep `1.314.20` → **`1.314.21`** + Task ID `v1.314.21-lang-toggle-w22` + zgodovinski val21 zapisi ohranjeni;
+- code review popravki: imena jezikovnih gumbov združijo vidno kodo z lokaliziranim imenom; strežniško izrisani `LanguageToggle` test pokrije `aria-label`/`aria-pressed`, EN/DE/IT pa prevode; aktivni W22 Task ID ostane pripet na vrh workloga, zgodovinski vrstni red pa se preverja nad celotnim worklogom in arhivom z varovalom prisotnosti.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6313 pass / 0 fail** (301 datotek, 139773 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK (obstoječe opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift` **142/142**. `LanguageToggle` SSR-test preverja dejanski markup in `aria-pressed`; EN/DE/IT dostopna imena so lokalizirana in vključujejo vidno jezikovno kodo. Jezikovni repro: EN `Sign in` → klik HR `Prijava` → klik DE `Anmelden`. `lbl.*` pariteta **60/60** za EN/DE/IT, slovarji **2422/2422/2422**, 0 manjkajočih, 0 neprevedenih razen dokumentiranega DE `Artikel`, 0 placeholder razlik; naslednji fallback `emp.bootstrapActive`.
+
+---
 
 ## Jezikovni preklopec val 21: shema migracij mig.* (v1.314.20)
 
@@ -20,6 +37,9 @@ Task ID: v1.314.20-lang-toggle-w21
 - sweep `1.314.19` → **`1.314.20`** + Task ID `v1.314.20-lang-toggle-w21` + 3 zgodovinski popravki (val20 nazaj na 1.314.19).
 
 **Verifikacija:** `bun test ./tests/ --timeout 30000` = **6309 pass / 0 fail** (301 datotek, 139564 expect); `npx tsc --noEmit` 0; ESLint 0; `next build` OK; `check-secrets` OK; `check-schema-drift` **142/142**; jezikovni repro EN/DE/IT → `Sign in`/`Prijava`/`Anmelden`; mig pariteta **60/60** za vsak jezik, slovarji **2362/2362/2362**, 0 manjkajočih, 0 neprevedenih razen dokumentirane nevtralne predloge, 0 placeholder razlik.
+
+**MERGE (v1.314.20, val 21):** PR **#194** zlit v `main` — merge commit **`18dcc98`** (2026-12-01 10:11:55Z). CI PR `46621966731` SUCCESS; main CI `46624154121` SUCCESS (+ `46624154088` SUCCESS; schema-drift opozorilo `stroski-kategorije` je znano, brez nepričakovanih odstopanj).
+**🎉 VERCEL PRODUKCIJA = `18dcc98` (#194, val 21):** production deployment **`dpl_2tGF8udUg4YbHafRC4AQZzRV6wfA`**, state READY, `readySubstate: PROMOTED`; **vseh 21 valov (#174–#194) je v produkciji** — EN/DE/IT 2362 ključev.
 
 ---
 

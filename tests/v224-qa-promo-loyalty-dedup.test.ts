@@ -243,22 +243,25 @@ describe('v224 C2 · loyalty — isti telefon na isti lokaciji = en račun', () 
 /* ── verzija ───────────────────────────────────────────────────────────── */
 
 describe('v224 Č · verzija + dokumentacija', () => {
-  test('verzija je dvignjena na 1.238.0 (version.ts)', () => {
-    expect(APP_VERSION).toBe('1.314.20')
-    expect(read('src/lib/version.ts')).toContain("'1.314.20'")
+  test('APP_VERSION sledi različici iz osrednjega registra', () => {
+    expect(APP_VERSION).toBe('1.314.21')
+    expect(read('src/lib/version.ts')).toContain("'1.314.21'")
   })
 
   test('compose oznaka slike sledi verziji (selfhost pogodba)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.20')
+    expect(read('deploy/docker-compose.yml')).toContain('image: restaurantos:1.314.21')
   })
 
   test('PRD nosi zapis QA-vala v1.227.0 (doc-truth)', () => {
     expect(read('docs/PRD-LOKALNA-BAZA.md')).toContain('QA-val v1.227.0')
   })
 
-  test('worklog vnos na vrhu (Task ID: v1.228.0)', () => {
+  test('worklog vsebuje Task ID vala in ohranja vrstni red zgodovine', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.20-lang-toggle-w21')
-    expect(wl.indexOf('Task ID: v1.227.0')).toBeLessThan(wl.indexOf('Task ID: v1.224.0'))
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.21-lang-toggle-w22')
+    const v227Index = wl.indexOf('Task ID: v1.227.0')
+    const v224Index = wl.indexOf('Task ID: v1.224.0')
+    expect(v227Index).toBeGreaterThanOrEqual(0) // -1 would otherwise pass the less-than check
+    expect(v224Index).toBeGreaterThan(v227Index)
   })
 })

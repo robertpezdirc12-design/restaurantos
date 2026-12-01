@@ -1,18 +1,17 @@
 /**
- * P1-5 (TRZNA-VRZELI-2026 §4) — ANGLEŠKI slovar, NAMERNO DELNI.
+ * P1-5 (TRZNA-VRZELI-2026 §4) — angleški slovar, namerno delni.
  *
- * Obseg: SAMO gostujoče strani — QR meni (/m), kiosk (/kiosk), customer display
- * (/display) in javna plačilna povezava (/pay/<token>) → predponi 'guest.*' in
- * 'pay.*'. Turistični trg SI/HR: angleški gost odpre QR na mizi in takoj vidi
- * svoj jezik (normalizeLocale(navigator.language) → 'en').
+ * Gostujoče površine (QR meni, kiosk, prikazovalnik, plačilo, rezervacije,
+ * status etiket in spletni portal) so pokrite v celoti. Osebni zasloni so se
+ * pridružili v postopnih jezikovnih valovih od v1.314.0 naprej; trenutni obseg
+ * in zgodovina ključev sta v docs/RESTAURANTOS-AUDIT.md §8 ter worklogu.
  *
- * Izven obsega (NAMERNO): celoten dashboard/osebje ostaja dvojezičen SL/HR —
- * t() ima fallback verigo en → SL: manjkajoč dashboard ključ v EN vrne slovensko
- * vrednost (delna pokritost je varna, nikoli mešana znotraj enega ključa).
+ * Nepreneseni staff ključ v `t()` varno pade nazaj na SL — prikazana je celotna
+ * slovenska vrednost, ne surov ključ. Fiskalizacija ni prevodna funkcija; njeni
+ * lokalni nizi ostajajo vezani na SI/HR državo (gl. index.ts).
  *
- * Vzdrževanje: pokritost ('guest.*' + 'pay.*' iz SL) uveljavlja test
- * tests/i18n-guest.test.ts — vsak nov gostovski ključ v SL/HR ZAHTEJEVAN tudi tukaj.
- * Fiskalizacija NI prevodna funkcija (fiskalni nizi ostanejo SI/HR — gl. index.ts).
+ * Vzdrževanje: tests/i18n-guest.test.ts uveljavlja polno pokritost gostujočih
+ * predpon; ločeni shared/fallback testi stražijo postopne staff valove.
  */
 
 export const en: Record<string, string> = {
@@ -2463,4 +2462,66 @@ export const en: Record<string, string> = {
   'mig.stroskiKategorije.desc': "Expenses: category column on AccountsPayable (expense categorization)",
   'mig.title': "Migration schema (DDL)",
   'mig.webPortal.desc': "Online ordering portal — WebOrderPortal table (link /s/<token>, pickup/delivery, fees, HMAC tracking) (#8)",
+
+  // ‖ Staff površine v1.314.21 (val 22) — etikete/rok uporabe (lbl.* EN) ‖
+  'lbl.area': "Area",
+  'lbl.button': "Label",
+  'lbl.createAndPrint': "Create and print",
+  'lbl.creating': "Creating…",
+  'lbl.lot': "Batch",
+  'lbl.manualExpiry': "Manual use-by date (date only)",
+  'lbl.manualExpiryHint': "Only if the item has no approved shelf-life rule — the label will be marked ‘REVIEW REQUIRED’.",
+  'lbl.needsReviewBanner': "Label created without an approved shelf-life rule — review required.",
+  'lbl.note': "Note",
+  'lbl.noteHint': "Free-text note for the label (max 200 characters).",
+  'lbl.print.allergens': "Allergens",
+  'lbl.print.area': "Area",
+  'lbl.print.by': "Prepared by",
+  'lbl.print.expiry': "Use by",
+  'lbl.print.item': "Item",
+  'lbl.print.lot': "Batch",
+  'lbl.print.needsReview': "REVIEW REQUIRED — USE-BY DATE NOT CONFIRMED",
+  'lbl.print.prepared': "Prepared",
+  'lbl.print.qty': "Qty",
+  'lbl.print.scanNote': "Scan the QR code to check batch status",
+  'lbl.print.title': "LABEL",
+  'lbl.printFailed': "Printing failed.",
+  'lbl.printed': "Label printed.",
+  'lbl.printedSimulated': "Label printed (simulation — no device connected).",
+  'lbl.qty': "Quantity",
+  'lbl.recent': "Recent labels",
+  'lbl.reprint': "Reprint",
+  'lbl.ruleHint': "Shelf life is calculated from the approved rule (Settings → Label rules). Without a rule and a manual date, the label will be marked ‘REVIEW REQUIRED’.",
+  'lbl.rules.confirmedBy': "Confirmed by",
+  'lbl.rules.delete': "Delete rule",
+  'lbl.rules.deleteConfirm': "Delete the approved shelf-life rule?",
+  'lbl.rules.deleted': "Shelf-life rule deleted.",
+  'lbl.rules.desc': "Approved shelf lives by item for prepared food — without an approved rule, the label is marked ‘REVIEW REQUIRED’.",
+  'lbl.rules.hours': "Shelf life (h)",
+  'lbl.rules.hoursHint': "Whole number 0–8760; 0 explicitly means ‘no expiry date set’.",
+  'lbl.rules.hoursRange': "Shelf-life hours must be a whole number from 0 to 8760.",
+  'lbl.rules.itemRequired': "Select an item.",
+  'lbl.rules.noRules': "No approved rules — select an item and confirm its shelf life.",
+  'lbl.rules.note': "Note",
+  'lbl.rules.save': "Save rule",
+  'lbl.rules.saved': "Shelf-life rule saved.",
+  'lbl.rules.search': "Search items …",
+  'lbl.rules.title': "Label rules",
+  'lbl.scan.alert': "Expiring soon",
+  'lbl.scan.exhausted': "Used up",
+  'lbl.scan.expired': "Expired",
+  'lbl.scan.ok': "Valid",
+  'lbl.scan.quarantined': "Quarantined",
+  'lbl.scan.recalled': "Recalled",
+  'lbl.scan.review': "Needs review",
+  'lbl.scan.void': "Voided",
+  'lbl.subtitle': "Record details (read-only)",
+  'lbl.title': "Label",
+  'lbl.void': "Void",
+  'lbl.voidConfirm': "Void this label?",
+  'lbl.voidConfirmAction': "Void label",
+  'lbl.voidConfirmBody': "A voided label cannot be printed again — if it was incorrect, create a new one.",
+  'lbl.voidReason': "Reason for voiding",
+  'lbl.voidReasonHint': "A reason is required (at least 3 characters) — it will be recorded in the audit trail.",
+  'lbl.voided': "Label voided.",
 }

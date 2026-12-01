@@ -412,9 +412,9 @@ describe('4. UI fetch varovalke, hooki in worklog disciplina', () => {
     expect(disp).toContain("guest.error.unreachable'")
   })
 
-  test('worklog vrh beleži Task ID vala 410 in ohrani Prisma 7 pin znotraj slice(0, 60000)', () => {
+  test('worklog ohranja Task ID-je obeh zgodovinskih valov', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.312.0-410-prisma7-safety-hardening')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
+    expect(wl).toContain('Task ID: v1.312.0-410-prisma7-safety-hardening')
+    expect(wl).toContain('Task ID: v1.312.0-prisma7-nadgradnja-x')
   })
 })

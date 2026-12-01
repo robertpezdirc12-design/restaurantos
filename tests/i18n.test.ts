@@ -1,5 +1,6 @@
 /**
- * Testi dvojezičnosti SL/HR (issue #1 triage — velik prečni sklop).
+ * Testi i18n SL/HR ter delnih gostujočih/staff slovarjev EN/DE/IT
+ * (issue #1 triage — velik prečni sklop).
  *
  * Acceptance po triage:
  *  - »v prevodih ne sme ostajati mešanica jezikov ali manjkajoči ključi« → pariteta slovarjev;
@@ -7,6 +8,8 @@
  *    besedila v glavnih UI območjih« → sken kritičnih datotek za prevedene nize.
  */
 import { describe, expect, test } from 'bun:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -15,6 +18,9 @@ import {
 } from '../src/lib/i18n'
 import { sl } from '../src/lib/i18n/sl'
 import { hr } from '../src/lib/i18n/hr'
+import {
+  getLanguageToggleAccessibleLabels, I18nProvider, isLanguageTogglePressed, LanguageToggle,
+} from '../src/components/i18n'
 
 describe('i18n — slovarji', () => {
   test('pariteta: vsak ključ iz SL obstaja v HR (in obratno)', () => {
@@ -63,6 +69,61 @@ describe('i18n — t() in normalizacija', () => {
     expect(LOCALES).toEqual(['sl', 'hr', 'en', 'de', 'it'])
   })
 
+  test('dashboard language toggle marks exactly the selected locale as pressed', () => {
+    const pressedByLocale = LOCALES.map((selected) =>
+      LOCALES.filter((candidate) => isLanguageTogglePressed(selected, candidate)),
+    )
+    expect(pressedByLocale).toEqual(LOCALES.map((locale) => [locale]))
+  })
+
+  test('dashboard toggle accessible names are translated and include each visible code', () => {
+    expect({
+      en: getLanguageToggleAccessibleLabels('en'),
+      de: getLanguageToggleAccessibleLabels('de'),
+      it: getLanguageToggleAccessibleLabels('it'),
+    }).toEqual({
+      en: {
+        group: 'Choose language',
+        buttons: { sl: 'SL — Slovenian', hr: 'HR — Croatian', en: 'EN — English', de: 'DE — German', it: 'IT — Italian' },
+      },
+      de: {
+        group: 'Sprache wählen',
+        buttons: { sl: 'SL — Slowenisch', hr: 'HR — Kroatisch', en: 'EN — Englisch', de: 'DE — Deutsch', it: 'IT — Italienisch' },
+      },
+      it: {
+        group: 'Scegli la lingua',
+        buttons: { sl: 'SL — Sloveno', hr: 'HR — Croato', en: 'EN — Inglese', de: 'DE — Tedesco', it: 'IT — Italiano' },
+      },
+    })
+    for (const locale of ['en', 'de', 'it'] as const) {
+      const { buttons } = getLanguageToggleAccessibleLabels(locale)
+      for (const candidate of LOCALES) expect(buttons[candidate]).toContain(candidate.toUpperCase())
+    }
+  })
+
+  test('LanguageToggle renders each visible code inside its accessible name', () => {
+    const markup = renderToStaticMarkup(createElement(
+      I18nProvider,
+      null,
+      createElement(LanguageToggle),
+    ))
+    const renderedButtons = [...markup.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)]
+      .map(([, attributes, visible]) => ({
+        visible,
+        accessibleName: attributes?.match(/\baria-label="([^"]+)"/)?.[1],
+        pressed: attributes?.match(/\baria-pressed="([^"]+)"/)?.[1],
+      }))
+
+    expect(renderedButtons).toEqual([
+      { visible: 'SL', accessibleName: 'SL — Slovenščina', pressed: 'true' },
+      { visible: 'HR', accessibleName: 'HR — Hrvaščina', pressed: 'false' },
+      { visible: 'EN', accessibleName: 'EN — Angleščina', pressed: 'false' },
+      { visible: 'DE', accessibleName: 'DE — Nemščina', pressed: 'false' },
+      { visible: 'IT', accessibleName: 'IT — Italijanščina', pressed: 'false' },
+    ])
+    expect(markup).toContain('role="group" aria-label="Izbira jezika"')
+  })
+
   test('t(sl) vrne natanko prvotna besedila (§18)', () => {
     expect(t('sl', 'tabs.mize')).toBe('Mize')
     expect(t('sl', 'status.FREE')).toBe('Prosta')
@@ -90,21 +151,21 @@ describe('i18n — t() in normalizacija', () => {
     expect(t('en', 'nep obstojeci.kljuc')).toBe('nep obstojeci.kljuc')
   })
 
-  test('EN je DELNI slovar: prevedene staff skupine + SL fallback za ostalo (nikoli mešano)', () => {
+  test('EN/DE/IT so DELNI slovarji: prevedene staff skupine + SL fallback za ostalo', () => {
     // v1.314.0 (strategija »postopno prevesti«): prijava + navigacija + dashboard
     // KPI + gumbi so prevedeni v EN/DE/IT (klik jezika = vidna sprememba tudi na
-    // staff straneh). Preostali staff ključi (~4200) še vedno padajo na izvorno
-    // SL besedilo — delna pokritost je varna, nikoli mešana znotraj enega ključa.
+    // staff straneh). Po 22 valovih še 1962 ključev manjka do polne paritete in
+    // zato padejo na SL — delna pokritost je varna, nikoli mešana znotraj ključa.
     expect(t('en', 'common.save')).toBe('Save')
     expect(t('en', 'login.title')).toBe('Sign in')
     expect(t('en', 'tabs.mize')).toBe('Tables')
     expect(t('en', 'dash.h1')).toBe('Dashboard — RestaurantOS')
     expect(t('de', 'login.title')).toBe('Anmelden')
     expect(t('it', 'login.title')).toBe('Accedi')
-    // ključ izven prevedenih skupin (val 1–21: login/tabs/common/dash/nav +
-    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv + tc + hh + ei + mig) še vedno pade na SL
-    expect(t('en', 'lbl.title')).toBe(t('sl', 'lbl.title'))
-    expect(t('de', 'lbl.title')).toBe(t('sl', 'lbl.title'))
+    // ključ izven prevedenih skupin (val 1–22: login/tabs/common/dash/nav +
+    // orders/tables/status/header/menu + payment/wl + kds + noun + proc + payr + crm + resv + trf + lcov + fc + bat + gc + haccp + inv + callv + tc + hh + ei + mig + lbl) še vedno pade na SL
+    expect(t('en', 'emp.bootstrapActive')).toBe(t('sl', 'emp.bootstrapActive'))
+    expect(t('de', 'emp.bootstrapActive')).toBe(t('sl', 'emp.bootstrapActive'))
     // gostovski ključ je v EN resnično preveden
     expect(t('en', 'pay.title')).toBe('Bill payment')
     expect(t('en', 'guest.menu.selfOrder')).toBe('Self-service ordering')

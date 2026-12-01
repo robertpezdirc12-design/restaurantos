@@ -1,19 +1,21 @@
 /**
  * P3-21 (TRZNA-VRZELI-2026 §4) — NEMŠKI slovar, NAMERNO DELNI.
  *
- * Obseg: SAMO gostujoče strani — QR meni (/m), kiosk (/kiosk), customer display
- * (/display), javna plačilna povezava (/pay/<token>), rezervacijski widget
- * (/r/<token>), status etikete (/label/<token>) in spletni portal (/s/<token>)
- * → enak obseg kot EN (P1-5): predpone 'guest.', 'pay.', 'resv.public.',
- * 'lbl.public.', 'web.store.'. Nemško govoreči gostje (Avstrija/Nemčija/Švica)
+ * Gostujoče površine — QR meni (/m), kiosk (/kiosk), prikazovalnik (/display),
+ * plačilna povezava (/pay/<token>), rezervacije (/r/<token>), status etikete
+ * (/label/<token>) in spletni portal (/s/<token>) — so v celoti prevedene. Staff
+ * UI se prevaja postopno po valovih (obseg/napredek: audit §8 in worklog).
+ * Gostovski slovar pokriva predpone 'guest.', 'pay.', 'resv.public.',
+ * 'lbl.public.' in 'web.store.' po vzorcu EN (P1-5). Nemško govoreči gostje (Avstrija/Nemčija/Švica)
  * so največja turistična skupina v SI/HR za obalo in gore.
  *
  * Register: državna oblika (Sie) — konvencija gostinstva v nemško govorečem
  * prostoru ("Ihr Warenkorb", "Guten Appetit!"), kljub sproščenejšemu tonu SL/HR.
  *
- * Izven obsega (NAMERNO): dashboard/osebje ostaja SL/HR — staffUiLocale()
- * (src/components/i18n.tsx) preslika 'de' → 'sl', enako kot 'en'. Fiskalizacija
- * NI prevodna funkcija (fiskalni nizi ostanejo SI/HR — gl. index.ts).
+ * Osebni zasloni so dodani postopno v prevajalskih valovih (glej
+ * docs/RESTAURANTOS-AUDIT.md §8 in worklog); še neprevedeni ključi varno padejo
+ * nazaj na SL. staffUiLocale() ohranja `html lang` = `sl`, dokler osebni slovar
+ * ni v celoti preveden. Fiskalizacija ni prevodna funkcija (gl. index.ts).
  *
  * Vzdrževanje: pokritost uveljavljata tests/i18n-guest.test.ts (deGuestGaps) —
  * vsak nov gostovski ključ v SL/HR ZAHTEVAN tudi tukaj.
@@ -2468,4 +2470,66 @@ export const de: Record<string, string> = {
   'mig.stroskiKategorije.desc': "Ausgaben: Kategoriespalte in AccountsPayable (Ausgabenkategorisierung)",
   'mig.title': "Migrationsschema (DDL)",
   'mig.webPortal.desc': "Online-Bestellportal — Tabelle WebOrderPortal (Link /s/<token>, Abholung/Lieferung, Gebühren, HMAC-Tracking) (#8)",
+
+  // ‖ Staff površine v1.314.21 (val 22) — etikete/rok uporabe (lbl.* DE) ‖
+  'lbl.area': "Bereich",
+  'lbl.button': "Etikett",
+  'lbl.createAndPrint': "Erstellen und drucken",
+  'lbl.creating': "Wird erstellt…",
+  'lbl.lot': "Charge",
+  'lbl.manualExpiry': "Manuelles Verbrauchsdatum (nur Datum)",
+  'lbl.manualExpiryHint': "Nur wenn für den Artikel keine bestätigte Haltbarkeitsregel vorliegt — das Etikett wird mit „PRÜFUNG ERFORDERLICH“ gekennzeichnet.",
+  'lbl.needsReviewBanner': "Etikett ohne bestätigte Haltbarkeitsregel erstellt — Prüfung erforderlich.",
+  'lbl.note': "Notiz",
+  'lbl.noteHint': "Freitext auf dem Etikett (max. 200 Zeichen).",
+  'lbl.print.allergens': "Allergene",
+  'lbl.print.area': "Bereich",
+  'lbl.print.by': "Zubereitet von",
+  'lbl.print.expiry': "Zu verbrauchen bis",
+  'lbl.print.item': "Artikel",
+  'lbl.print.lot': "Charge",
+  'lbl.print.needsReview': "PRÜFUNG ERFORDERLICH — VERBRAUCHSDATUM NICHT BESTÄTIGT",
+  'lbl.print.prepared': "Zubereitet",
+  'lbl.print.qty': "Menge",
+  'lbl.print.scanNote': "QR-Code scannen, um den Chargenstatus zu prüfen",
+  'lbl.print.title': "ETIKETT",
+  'lbl.printFailed': "Drucken fehlgeschlagen.",
+  'lbl.printed': "Etikett gedruckt.",
+  'lbl.printedSimulated': "Etikett gedruckt (Simulation — kein Gerät verbunden).",
+  'lbl.qty': "Menge",
+  'lbl.recent': "Zuletzt erstellte Etiketten",
+  'lbl.reprint': "Erneut drucken",
+  'lbl.ruleHint': "Die Haltbarkeit wird anhand der bestätigten Regel berechnet (Einstellungen → Etikettenregeln). Ohne Regel und manuelles Datum wird das Etikett mit „PRÜFUNG ERFORDERLICH“ gekennzeichnet.",
+  'lbl.rules.confirmedBy': "Bestätigt von",
+  'lbl.rules.delete': "Regel löschen",
+  'lbl.rules.deleteConfirm': "Möchten Sie die bestätigte Haltbarkeitsregel löschen?",
+  'lbl.rules.deleted': "Haltbarkeitsregel gelöscht.",
+  'lbl.rules.desc': "Bestätigte Haltbarkeiten je Artikel für zubereitete Speisen — ohne bestätigte Regel wird das Etikett mit „PRÜFUNG ERFORDERLICH“ gekennzeichnet.",
+  'lbl.rules.hours': "Haltbarkeit (Std.)",
+  'lbl.rules.hoursHint': "Ganze Zahl von 0 bis 8760; 0 bedeutet ausdrücklich „kein Ablaufdatum festgelegt“.",
+  'lbl.rules.hoursRange': "Die Haltbarkeit in Stunden muss eine ganze Zahl zwischen 0 und 8760 sein.",
+  'lbl.rules.itemRequired': "Bitte wählen Sie einen Artikel aus.",
+  'lbl.rules.noRules': "Keine bestätigten Regeln — bitte wählen Sie einen Artikel aus und bestätigen Sie die Haltbarkeit.",
+  'lbl.rules.note': "Notiz",
+  'lbl.rules.save': "Regel speichern",
+  'lbl.rules.saved': "Haltbarkeitsregel gespeichert.",
+  'lbl.rules.search': "Artikel suchen …",
+  'lbl.rules.title': "Etikettenregeln",
+  'lbl.scan.alert': "Läuft bald ab",
+  'lbl.scan.exhausted': "Aufgebraucht",
+  'lbl.scan.expired': "Abgelaufen",
+  'lbl.scan.ok': "Gültig",
+  'lbl.scan.quarantined': "In Quarantäne",
+  'lbl.scan.recalled': "Zurückgerufen",
+  'lbl.scan.review': "Prüfung erforderlich",
+  'lbl.scan.void': "Entwertet",
+  'lbl.subtitle': "Datensatzdetails (nur lesbar)",
+  'lbl.title': "Etikett",
+  'lbl.void': "Entwerten",
+  'lbl.voidConfirm': "Dieses Etikett entwerten?",
+  'lbl.voidConfirmAction': "Etikett entwerten",
+  'lbl.voidConfirmBody': "Ein entwertetes Etikett kann nicht erneut gedruckt werden — falls es fehlerhaft war, erstellen Sie ein neues.",
+  'lbl.voidReason': "Grund für die Entwertung",
+  'lbl.voidReasonHint': "Eine Begründung ist erforderlich (mindestens 3 Zeichen) — sie wird im Audit-Protokoll erfasst.",
+  'lbl.voided': "Etikett entwertet.",
 }
