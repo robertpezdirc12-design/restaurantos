@@ -9,7 +9,7 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (`dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
+ *    pokritost in placeholderje (`disc.*`, `dost.*`, `haccpPlan.*`, `emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -316,6 +316,8 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'haccpPlan.stepsCount',
     // v1.314.24 val 25 (dost): tN predloga ostane skupna; +386 je primer SI telefonske predpone.
     'dost.itemsCount', 'dost.phonePlaceholder',
+    // v1.314.25 val 26 (disc): tN predloga ostane skupna; noun.uporaba.* lokalizira samostalnik.
+    'disc.uses',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -358,11 +360,11 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–25); disc.active je naslednja staff predpona.
-    expect(en['disc.active']).toBeUndefined()
-    expect(de['disc.active']).toBeUndefined()
-    expect(it['disc.active']).toBeUndefined()
-    expect(t('en', 'disc.active')).toBe(sl['disc.active'])
+    // v1.314.x: prevedene skupine (val 1–26); cmv.* je naslednja staff predpona.
+    expect(en['cmv.title']).toBeUndefined()
+    expect(de['cmv.title']).toBeUndefined()
+    expect(it['cmv.title']).toBeUndefined()
+    expect(t('en', 'cmv.title')).toBe(sl['cmv.title'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -445,6 +447,8 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'haccpPlan.stepsCount',
     // v1.314.24 val 25 (dost): tN predloga ostane skupna; +386 je primer SI telefonske predpone.
     'dost.itemsCount', 'dost.phonePlaceholder',
+    // v1.314.25 val 26 (disc): tN predloga ostane skupna; noun.uporaba.* lokalizira samostalnik.
+    'disc.uses',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
@@ -563,9 +567,11 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–25) — naslednja skupina disc.* ostaja na SL fallbacku.
-    expect(t('de', 'disc.active')).toBe(sl['disc.active'])
-    expect(t('it', 'disc.active')).toBe(sl['disc.active'])
+    // v1.314.x: prevedene skupine (val 1–26) — naslednja skupina cmv.* ostaja na SL fallbacku.
+    expect(de['cmv.title']).toBeUndefined()
+    expect(it['cmv.title']).toBeUndefined()
+    expect(t('de', 'cmv.title')).toBe(sl['cmv.title'])
+    expect(t('it', 'cmv.title')).toBe(sl['cmv.title'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -706,6 +712,60 @@ describe('i18n staff — val 25 dost.*', () => {
         for (const name of [...dict[key].matchAll(/\{([^}]+)\}/g)].map((match) => match[1])) {
           vars[name] = `<${name}>`
         }
+        if (Object.keys(vars).length === 0) continue
+        const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
+        expect(t(locale, key, vars)).toBe(expected)
+      }
+    }
+  })
+})
+
+describe('i18n staff — val 26 disc.*', () => {
+  test('vseh 52 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((key) => key.startsWith('disc.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(52)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort()
+    for (const key of slKeys) {
+      expect(placeholderNames(hr[key])).toEqual(placeholderNames(sl[key]))
+    }
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('popusti uporabljajo prevedena besedila; skupna tN predloga in interpolacije delujejo v petih jezikih', () => {
+    expect(t('en', 'disc.kpiActive')).toBe('Active discounts')
+    expect(t('de', 'disc.kpiActive')).toBe('Aktive Rabatte')
+    expect(t('it', 'disc.kpiActive')).toBe('Sconti attivi')
+    expect(t('en', 'disc.day1')).toBe('Mon')
+    expect(t('de', 'disc.day1')).toBe('Mo')
+    expect(t('it', 'disc.day1')).toBe('Lun')
+
+    for (const dict of [en, de, it, hr]) expect(dict['disc.uses']).toBe(sl['disc.uses'])
+    const limitedUses = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'disc.uses', { w: t(locale, nounKey('uporaba', 3)), n: 3, m: 10 })
+    expect(limitedUses('en')).toBe('uses 3/10')
+    expect(limitedUses('de')).toBe('Verwendungen 3/10')
+    expect(limitedUses('it')).toBe('usi 3/10')
+
+    const unlimitedUses = (locale: 'en' | 'de' | 'it') =>
+      t(locale, 'disc.unlimited', { w: t(locale, nounKey('uporaba', 1)), n: 1 })
+    expect(unlimitedUses('en')).toBe('use: 1 (unlimited)')
+    expect(unlimitedUses('de')).toBe('Verwendung: 1 (unbegrenzt)')
+    expect(unlimitedUses('it')).toBe('uso: 1 (illimitato)')
+
+    const localeDictionaries = { sl, hr, en, de, it }
+    for (const locale of ['sl', 'hr', 'en', 'de', 'it'] as const) {
+      const dict = localeDictionaries[locale]
+      for (const key of Object.keys(dict).filter((candidate) => candidate.startsWith('disc.'))) {
+        const vars: Record<string, string> = {}
+        for (const match of dict[key].matchAll(/\{([^}]+)\}/g)) vars[match[1]] = `<${match[1]}>`
         if (Object.keys(vars).length === 0) continue
         const expected = dict[key].replace(/\{([^}]+)\}/g, (_match, name: string) => vars[name])
         expect(t(locale, key, vars)).toBe(expected)

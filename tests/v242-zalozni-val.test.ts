@@ -573,11 +573,11 @@ describe('v242 E · Food-cost — pokritost receptur', () => {
 
 describe('v242 Ž · Registri in verzija', () => {
   it('Ž1: APP_VERSION je 1.243.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.314.24')
+    expect(APP_VERSION).toBe('1.314.25')
     const versionFile = readFileSync('src/lib/version.ts', 'utf8')
-    expect(versionFile).toContain("'1.314.24'")
+    expect(versionFile).toContain("'1.314.25'")
     const compose = readFileSync('deploy/docker-compose.yml', 'utf8')
-    expect(compose).toContain('restaurantos:1.314.24')
+    expect(compose).toContain('restaurantos:1.314.25')
   })
 
   it('Ž2: TEST_PREFIXES vsebuje v242-; lib batch-allocate na disku', () => {
@@ -591,7 +591,7 @@ describe('v242 Ž · Registri in verzija', () => {
     const doc = readFileSync('docs/PRIMERJAVA-VMESNIKOV-2026.md', 'utf8')
     expect(doc).toContain('ZALOŽNI VAL v1.242.0')
     const wl = readFileSync('worklog.md', 'utf8') + readFileSync('worklog-ARCHIVE.md', 'utf8')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.24-lang-toggle-w25')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.25-lang-toggle-w26')
     // v1.311.0: okno400 →6000 — novi delovni vnos (varnostni paket A) je
     // potisnil nadzorni-val-x iz okna (vzorec družine okna v263→…→v304).
   })

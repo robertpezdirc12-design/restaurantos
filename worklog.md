@@ -5,6 +5,24 @@
 
 ---
 
+Task ID: v1.314.25-lang-toggle-w26
+
+## Jezikovni preklop val 26: popusti disc.* (v1.314.25)
+
+**Nadaljevanje strategije A** (valovi 1–25). Val 26 prevaja **vseh 52 staff ključev `disc.*`** v EN/DE/IT — popuste, promocijske kode, Happy Hour, kategorije, omejitve uporabe in dneve. SL/HR ostaneta nespremenjena; `lbl.public.*` ostaja izven obsega. Nadaljuje se na isti veji in v PR #196.
+
+**Števci:** EN/DE/IT 2585 → **2637/2637/2637**; SL/HR nespremenjena (**4384/4384 pariteta**). Po 26 valovih je prevedenih **2362 staff ključev**, do polne paritete ostane **1747**. Naslednja predpona: `cmv.*` (51).
+
+**Testi in varovala:**
+- izvorni set `disc.*`: **52/52** enak v SL/HR in preveden v EN/DE/IT; točni ključi in placeholderji se preverjajo;
+- interpolacija vseh `disc.*` ključev je pokrita za vseh pet jezikov; `disc.uses` ostaja skupna predloga `{w} {n}/{m}`, samostalnik se lokalizira prek `noun.uporaba.*`;
+- fallback se premakne z `disc.active` na preverjeni naslednji neprevedeni ključ **`cmv.title`** (v EN/DE/IT manjka in varno pade na SL);
+- audit §8, aktivni testni pini, aplikacijska različica, Docker pin in Task ID so posodobljeni na `1.314.25` / `v1.314.25-lang-toggle-w26`.
+
+**Verifikacija:** fokusni i18n/audit/Task-ID testi **154/0** (2320 pričakovanj); `bun test ./tests/ --timeout 30000` **6321/0** (301 datotek, 140685 pričakovanj); `npm run typecheck` in `npm run build` uspešna; secrets scan OK; schema drift **142 modelov, brez drifta**; ESLint za spremenjene i18n slovarje in različico **0 napak**; `git diff --check` OK. Build izpiše znano Turbopack opozorilo o dinamičnem filesystem tracing v `src/lib/prisma-adapter.ts`. Slovarji EN/DE/IT **2637**, SL/HR **4384** nespremenjena; `disc.*` 52/52, placeholderji/interpolacija in `cmv.title` fallback pokriti.
+
+---
+
 Task ID: v1.314.24-lang-toggle-w25
 
 ## Jezikovni preklop val 25: dostava dost.* (v1.314.24)
