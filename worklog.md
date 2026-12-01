@@ -5,6 +5,25 @@
 
 ---
 
+Task ID: v1.314.22-lang-toggle-w23
+
+## Jezikovni preklopec val 23: zaposleni emp.* (v1.314.22)
+
+**Nadaljevanje strategije A** (valovi 1–22; PR #195 je združen). Triindvajseti val prevaja **vseh 57 staff ključev `emp.*`** — upravljanje zaposlenih, bootstrap profil, lokacije, PIN-i in dovoljenja. `lbl.public.*` ostaja izven obsega; slovarja SL/HR nista spreminjana. Stanje produkcijske objave vala 22 ni potrjeno: zadnje znano preverjanje Vercel je vrnilo `build-rate-limit` za merge SHA `0e3de0b`.
+
+**Števci:** EN/DE/IT 2422 → **2479/2479/2479**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po 23 valovih **2204 staff ključi** prevedeni; do polne paritete ostane **1905**. Naslednja skupina: `haccpPlan.*` (53), `dost.*` (53), `disc.*` (52)…
+
+**Testi in varovala:**
+- potrjen izvorni set `emp.*`: **57/57** enak v SL/HR in prej odsoten v EN/DE/IT; placeholderji so paritetni;
+- fallback `emp.bootstrapActive` → **`haccpPlan.title`** (preverjeno, da ključ manjka v vseh treh ciljnih slovarjih; SL/HR ga vsebujeta);
+- SHARED EN/DE/IT `emp.bootPinPlaceholder` (`PIN (4–8)`) in `emp.permsCount` (`{n} {w}`, samostalnik lokalizira `tN` prek `noun.*`);
+- audit §8 števec **2422 → 2479**, +57 `emp.*` in nova predpona; `lbl.public.*` nespremenjen;
+- posodobljena aplikacijska različica, Docker pin, vsi aktivni testi različic in Task ID `v1.314.22-lang-toggle-w23`.
+
+**Verifikacija:** `bun test ./tests/ --timeout 30000` = **6315 pass / 0 fail** (301 datotek, 139959 expect); ciljna i18n testa = **122 pass / 0 fail** (1450 expect); `npm run typecheck` 0; `npm run build` OK (obstoječe opozorilo o dinamičnem filesystem tracing v `prisma-adapter.ts`); `check-secrets` OK; `check-schema-drift.py` **142/142**; ESLint za spremenjene i18n slovarje in različico 0. Polni `npm run lint` še vedno izpiše **39 napak v ignoriranih `.shots/*.cjs` datotekah** (`@typescript-eslint/no-require-imports`); te datoteke niso del sprememb. Slovarji EN/DE/IT so **2479/2479/2479**, `emp.*` **57/57** v vsakem jeziku, placeholderji usklajeni; SL/HR ostaneta **4384/4384**. `haccpPlan.title` preverjeno manjka v EN/DE/IT in se varno prevede prek SL fallbacka.
+
+---
+
 Task ID: v1.314.21-lang-toggle-w22
 
 ## Jezikovni preklopec val 22: etikete in roki uporabe lbl.* (v1.314.21)

@@ -9,7 +9,7 @@
  *  - regresija: prevedena besedila se ne vrnejo v trdo kodirano obliko na
  *    gostujočih straneh (kiosk + QR meni + display), preklopnik jezika je prisoten;
  *  - EN/DE/IT: gostujoče predpone imajo polno pokritost; staff valovi preverjajo
- *    pokritost in placeholderje (staff `lbl.*` je ločen od `lbl.public.*`).
+ *    pokritost in placeholderje (`emp.*` ter staff `lbl.*`, ločeno od `lbl.public.*`).
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -308,6 +308,8 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
     'ei.filter.status', 'ei.detail.status',
     // v1.314.20 val 21 (mig): predloga '{w}: {n}' je jezikovno nevtralna (samostalnik {w} se prevaja prek noun.*)
     'mig.appliedToast',
+    // v1.314.22 val 23 (emp): nevtralni PIN označevalnik in tN predloga s prevedenim samostalnikom
+    'emp.bootPinPlaceholder', 'emp.permsCount',
   ])
 
   test('pokritost: 100 % guest.* + pay.* ključev iz SL obstaja v EN', () => {
@@ -350,9 +352,12 @@ describe('i18n gostov — angleščina (P1-5, TRZNA-VRZELI §4)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v EN vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–22) — fallback dokazujemo na emp.*
-    // (zaposleni še niso prevedeni) in na neobstoječem ključu.
-    expect(t('en', 'emp.bootstrapActive')).toBe(sl['emp.bootstrapActive'])
+    // v1.314.x: prevedene skupine (val 1–23) — fallback dokazujemo na haccpPlan.*
+    // (načrti HACCP še niso prevedeni) in na neobstoječem ključu.
+    expect(en['haccpPlan.title']).toBeUndefined()
+    expect(de['haccpPlan.title']).toBeUndefined()
+    expect(it['haccpPlan.title']).toBeUndefined()
+    expect(t('en', 'haccpPlan.title')).toBe(sl['haccpPlan.title'])
     expect(t('en', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
 
@@ -429,6 +434,8 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
     'mig.appliedToast',
     // v1.314.21 val 22 (lbl): DE==SL za 'Artikel' (EN 'Item', IT 'Articolo')
     'lbl.print.item',
+    // v1.314.22 val 23 (emp): nevtralni PIN označevalnik in tN predloga s prevedenim samostalnikom
+    'emp.bootPinPlaceholder', 'emp.permsCount',
   ])
   // IT: enako + 'saldo' (italijansko = slovensko) + elapsedMin ('{m} min' isto)
   // + seatShort ('S{n}' isto kot SL; DE ima 'P{n}')
@@ -547,10 +554,10 @@ describe('i18n gostov — DE/IT (P3-21, TRZNA-VRZELI §4 #21)', () => {
   })
 
   test('fallback veriga: nepreveden staff ključ v DE/IT vrne SL (delna pokritost je varna)', () => {
-    // v1.314.x: prevedene skupine (val 1–22) — fallback na emp.* (zaposleni
-    // še niso prevedeni) in na neobstoječi ključ.
-    expect(t('de', 'emp.bootstrapActive')).toBe(sl['emp.bootstrapActive'])
-    expect(t('it', 'emp.bootstrapActive')).toBe(sl['emp.bootstrapActive'])
+    // v1.314.x: prevedene skupine (val 1–23) — fallback na haccpPlan.* (načrti
+    // HACCP še niso prevedeni) in na neobstoječi ključ.
+    expect(t('de', 'haccpPlan.title')).toBe(sl['haccpPlan.title'])
+    expect(t('it', 'haccpPlan.title')).toBe(sl['haccpPlan.title'])
     expect(t('de', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
     expect(t('it', 'tabs.overview')).toBe(sl['tabs.overview'] ?? t('sl', 'tabs.overview'))
   })
@@ -573,6 +580,32 @@ describe('i18n staff — val 22 lbl.*', () => {
         expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
       }
     }
+  })
+})
+
+describe('i18n staff — val 23 emp.*', () => {
+  test('vseh 57 ključev je prevedenih v EN/DE/IT z enakimi placeholderji; SL/HR ostaneta paritetna', () => {
+    const staffKeys = (dict: Record<string, string>) => Object.keys(dict).filter((k) => k.startsWith('emp.')).sort()
+    const slKeys = staffKeys(sl)
+    expect(slKeys).toHaveLength(57)
+    expect(staffKeys(hr)).toEqual(slKeys)
+
+    const placeholderNames = (value: string) => [...value.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort()
+    for (const dict of [en, de, it]) {
+      expect(staffKeys(dict)).toEqual(slKeys)
+      for (const key of slKeys) {
+        expect(placeholderNames(dict[key])).toEqual(placeholderNames(sl[key]))
+      }
+    }
+  })
+
+  test('emp prevodi se uporabljajo in placeholderji se interpolirajo', () => {
+    expect(t('en', 'emp.bootstrapActive')).toBe('Temporary bootstrap access is active — the session expires after 2 hours.')
+    expect(t('de', 'emp.bootstrapActive')).toBe('Der temporäre Bootstrap-Zugang ist aktiv — die Sitzung läuft nach 2 Stunden ab.')
+    expect(t('it', 'emp.bootstrapActive')).toBe("L'accesso temporaneo di bootstrap è attivo — la sessione scade dopo 2 ore.")
+    expect(t('en', 'emp.confirmPinReset', { name: 'Ada' })).toBe('Reset the PIN for Ada?')
+    expect(t('de', 'emp.confirmPinReset', { name: 'Ada' })).toBe('PIN für Ada zurücksetzen?')
+    expect(t('it', 'emp.confirmPinReset', { name: 'Ada' })).toBe('Reimpostare il PIN di Ada?')
   })
 })
 
