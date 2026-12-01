@@ -381,9 +381,9 @@ describe('v1.271.0 Č3 — montaža klicnih mest (8 datotek)', () => {
 
 describe('v1.271.0 Ž — registri', () => {
   test('Ž1: verzija 1.271.0 (version.ts + compose)', () => {
-    expect(APP_VERSION).toBe('1.314.13')
-    expect(read('src/lib/version.ts')).toContain("'1.314.13'")
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.13')
+    expect(APP_VERSION).toBe('1.314.14')
+    expect(read('src/lib/version.ts')).toContain("'1.314.14'")
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.14')
   })
 
   test('Ž2: i18n pariteta SL/HR 4320/4320 (noun 148 = 37 skupkov × 4; neto +70)', () => {
@@ -404,6 +404,6 @@ describe('v1.271.0 Ž — registri', () => {
 
   test('Ž4: worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.13-lang-toggle-w14')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.14-lang-toggle-w15')
   })
 })

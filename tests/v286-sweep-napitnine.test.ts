@@ -349,16 +349,16 @@ describe('v286 Č3: centralni sweep s 138 predponami (živi ostanki → 0 + varn
 
 describe('v286 Ž: registri', () => {
   test('verzija 1.311.0 (version.ts ena resnica)', () => {
-    expect(APP_VERSION).toBe('1.314.13')
+    expect(APP_VERSION).toBe('1.314.14')
   })
 
   test('compose oznaka sledi verziji (selfhost-check pogodba: oznaka ↔ APP_VERSION)', () => {
-    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.13')
+    expect(read('deploy/docker-compose.yml')).toContain('restaurantos:1.314.14')
   })
 
   test('worklog vrh nosi Task ID tega vala', () => {
     const wl = read('worklog.md') + read('worklog-ARCHIVE.md')
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.13-lang-toggle-w14')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.14-lang-toggle-w15')
   })
 
   test('i18n nedotaknjen: 4384/4384 (0 novih ključev — val brez UI)', () => {

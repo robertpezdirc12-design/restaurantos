@@ -451,9 +451,9 @@ describe('v1.251.0 Č4 — UI: kartica skeniranja v zavihku Računi', () => {
 
 describe('v1.251.0 Ž — registri in pini', () => {
   test('Ž1: verzija 1.257.0 + compose oznaka', () => {
-    expect(APP_VERSION).toBe('1.314.13')
-    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.13'")
-    expect(compose).toContain('restaurantos:1.314.13')
+    expect(APP_VERSION).toBe('1.314.14')
+    expect(read('src/lib/version.ts')).toContain("APP_VERSION = '1.314.14'")
+    expect(compose).toContain('restaurantos:1.314.14')
   })
 
   test('Ž2: i18n pariteta SL/HR 4093/4093 (+6 rcpt.scan*)', () => {
@@ -484,6 +484,6 @@ describe('v1.251.0 Ž — registri in pini', () => {
   })
 
   test('Ž5: worklog vrhnji vnos nosi Task ID v1.252.0-finalna-verifikacija', () => {
-    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.13-lang-toggle-w14')
+    expect(wl.slice(0, 60000)).toContain('Task ID: v1.314.14-lang-toggle-w15')
   })
 })

@@ -5,7 +5,23 @@
 
 ---
 
-Task ID: v1.314.13-lang-toggle-w14
+Task ID: v1.314.14-lang-toggle-w15
+
+## Jezikovni preklopec val 15: HACCP kontrole haccp.* (v1.314.14)
+
+**Nadaljevanje strategije A** (valovi 1–14 zlit s PR #174–#187; produkcija na `fd516e3` = val 14). Petnajsti val pokriva **vseh 72 preostalih `haccp.*` ključev** — HACCP kontrole: termini/načrt, meritve (temperatura/čiščenje/hlajenje/prevzem/usposabljanje), korektivni ukrepi, verifikacija odstopanj, revizijska zgodovina.
+
+**Števci:** EN/DE/IT 1901 → **1973/1973/1973**; SL/HR nespremenjena (**4384/4384 pariteta**). Skupaj po petnajstih valovih **1698 staff ključev** prevedenih; preostalih ~2600 (inv 71, callv 67, tc 65, hh 63…) še vedno fallbacka na SL.
+
+**Testi:**
+- fallback `haccp.type.TEMPERATURE` → **`inv.itemCount`** (haccp preveden; ključ preverjen z `bun -e` PRED zamenjavo);
+- SHARED IT set +`haccp.type.TEMPERATURE` (IT == SL „Temperatura"; EN „Temperature", DE „Temperatur");
+- doc §8 EN števec 1901 → **1973**;
+- sweep `1.314.13` → **`1.314.14`** + Task ID `v1.314.14-lang-toggle-w15` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val14 nazaj na 1.314.13).
+
+**Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+---
 
 ## Jezikovni preklopec val 14: darilne kartice gc.* (v1.314.13)
 
@@ -20,6 +36,11 @@ Task ID: v1.314.13-lang-toggle-w14
 - sweep `1.314.12` → **`1.314.13`** + Task ID `v1.314.13-lang-toggle-w14` (63 worklog testov + APP_VERSION) + 3 zgodovinski popravki (val13 nazaj na 1.314.12).
 
 **Verifikacija:** celoten `bun test` + tsc + eslint + build + secrets + drift + audit-doc-truth.
+
+**MERGE (v1.314.13, val 14):** PR **#187** zlit v `main` — merge commit **`fd516e3`** (2026-11-30 23:50:22Z). CI prilagoditve `46539135311` SUCCESS; glavni main CI `46540128304` SUCCESS (+ `46540128259` SUCCESS).
+**🎉 VERCEL PRODUKCIJA SPROŠČENA:** webhook je končno prišel (2026-11-30 23:50:26Z, takoj po mergeu #187) — production deployment **`dpl_HFm7SK2E6Cni7vvnPro5XTdnp896`** na commit **`fd516e3`** (#187, val 14), state READY, `readySubstate: PROMOTED`. **Vsih 14 valov (#174–#187) je zdaj v produkciji** — jezikovni preklopec deluje na celotnem dashboardu v EN/DE/IT za vseh 1901 ključev. Prejšnja produkcija `e15898f` (#178, val 5) je bila zamenjana; kvota `create_deployment` NI bila porabljena (webhook je zadel sam).
+**Verifikacija na veji (pred merge):** `bun test` **6309/0** (301 datoteka), tsc 0, eslint 0, next build OK, `check-secrets` OK, `check-schema-drift` 142/142 OK, repro EN/DE/IT → "Sign in"/"Prijava"/"Anmelden".
+**Napredek:** 14 valov zlitih in v produkciji (#174–#187); EN/DE/IT **1901/1901/1901** (skupaj 1626 prevedenih); preostali valovi: **haccp 72**, inv 71, callv 67, tc 65, hh 63… (merilo: največje skupine).
 
 ---
 
