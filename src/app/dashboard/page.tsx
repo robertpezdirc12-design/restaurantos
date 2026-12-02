@@ -4775,7 +4775,7 @@ function DashboardInner() {
                     aria-label={t('sale.viewCards')}
                     title={t('sale.viewCards')}
                     onClick={() => saleViewSet('cards')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleView === 'cards' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4788,7 +4788,7 @@ function DashboardInner() {
                     aria-label={t('sale.viewCompact')}
                     title={t('sale.viewCompact')}
                     onClick={() => saleViewSet('compact')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleView === 'compact' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4807,7 +4807,7 @@ function DashboardInner() {
                     aria-label={t('sale.cartSideLeft')}
                     title={t('sale.cartSideLeft')}
                     onClick={() => saleCartSideSet('left')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleCartSide === 'left' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4820,7 +4820,7 @@ function DashboardInner() {
                     aria-label={t('sale.cartSideRight')}
                     title={t('sale.cartSideRight')}
                     onClick={() => saleCartSideSet('right')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleCartSide === 'right' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4868,7 +4868,7 @@ function DashboardInner() {
                       <button key={mi.id} disabled={!mi.available} onClick={() => posAddClick('sale', mi)}
                         aria-label={`${catOverline ? `${catOverline} · ` : ''}${mi.name} ${fmtEUR(mi.price)}${hh ? ` · ${t('sale.hhAria', { price: fmtEUR(hh.price) })}` : ''}${inCart > 0 ? ` · ${inCart}× ${t('sale.inCart')}` : ''}${!mi.available ? ` · ${t('sale.soldOut')}` : ''}`}
                         title={hh ? hh.name : undefined}
-                        className={`relative flex h-20 flex-col items-start justify-between border-l-4 px-2.5 py-2 text-left transition ${
+                        className={`relative flex h-20 rounded-lg flex-col items-start justify-between border-l-4 px-2.5 py-2 text-left transition ${
                           mi.available
                             ? `${saleCatBorderCls(catKey)} border-y-stone-200 border-r-stone-200 dark:border-y-stone-700 dark:border-r-stone-700 bg-white dark:bg-stone-800 shadow-sm hover:bg-stone-50 dark:hover:bg-stone-700 hover:shadow active:scale-[0.98] ${inCart > 0 ? 'ring-2 ring-emerald-600' : ''}`
                             : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 dark:border-y-red-900 dark:border-r-red-900 bg-red-50/70 dark:bg-red-950/40'
@@ -4926,7 +4926,7 @@ function DashboardInner() {
                       <button disabled={!mi.available} onClick={() => posAddClick('sale', mi)}
                         aria-label={`${catOverline ? `${catOverline} · ` : ''}${mi.name} ${fmtEUR(mi.price)}${hh ? ` · ${t('sale.hhAria', { price: fmtEUR(hh.price) })}` : ''}${inCart > 0 ? ` · ${inCart}× ${t('sale.inCart')}` : ''}${!mi.available ? ` · ${t('sale.soldOut')}` : ''}`}
                         title={hh ? hh.name : undefined}
-                        className={`group relative flex min-h-24 w-full flex-col justify-between border-l-4 px-3 py-2.5 text-left transition ${mi.available
+                        className={`group relative flex min-h-24 w-full rounded-lg flex-col justify-between border-l-4 px-3 py-2.5 text-left transition ${mi.available
                           ? `${saleCatBorderCls(catKey)} border-y-stone-200 border-r-stone-200 dark:border-y-stone-700 dark:border-r-stone-700 bg-white dark:bg-stone-800 shadow-sm hover:bg-stone-50 dark:hover:bg-stone-700 hover:shadow active:scale-[0.98] ${inCart > 0 ? 'ring-2 ring-emerald-600' : ''}`
                           : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 dark:border-l-red-500 dark:border-y-red-900 dark:border-r-red-900 bg-red-50/70 dark:bg-red-950/40'}`}>
                         {inCart > 0 && (
