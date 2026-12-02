@@ -226,7 +226,9 @@ export const sl: Record<string, string> = {
   'header.online': 'Online',
   // Issue #93 (QA): vidna oznaka demo seje v glavi dashboarda
   'header.demoBadge': 'DEMO',
-  'header.demoTitle': 'Demo seja — testni podatki. Demo vstop je lahko izklopljen z DEMO_LOGIN_ENABLED=0.',
+  'header.demoTitle': 'Demo seja — prikazni podatki. Ne vnašaj pravih poslovnih podatkov.',
+  'header.demoStripTitle': 'Demo seja',
+  'header.demoStripBody': 'Vsi podatki so prikazni. Spremembe so varne in se lahko ponastavijo — ne vnašaj pravih poslovnih podatkov.',
   'header.offline': 'Offline',
   'header.syncing': 'Sinhroniziram…',
   'header.queued': '{n} v vrsti',
@@ -3661,7 +3663,7 @@ export const sl: Record<string, string> = {
   'sbh.dailyTitle': 'Promet po dnevih',
 
   // ── OPS-10 val 1 (v1.77.0) — analitika: labor stroški (Pregled kartica) ──
-  'labor.title': 'Labor stroški',
+  'labor.title': 'Stroški dela',
   'labor.desc': 'Strošek dela vs. neto prodaja po dnevih — zeleno ≤ 32 %, rumeno ≤ 38 %, rdeče > 38 %.',
   'labor.csv': 'Izvozi (CSV)',
   'labor.empty': 'Ni delovnih vnosov v izbranem obdobju.',
@@ -4139,7 +4141,7 @@ export const sl: Record<string, string> = {
 
   // P2-9 (v1.186.0) — AI vpogledi (deterministični motor + AIConversation log)
   'ai.title': 'AI vpogledi',
-  'ai.desc': 'Vpogledi iz živih podatkov: mrtvi artikli, obrat, vrhovi obremenitve, strošek dela. Vsak klic je zapisan v AIConversation (model deterministic-v1).',
+  'ai.desc': 'Vpogledi iz živih podatkov: mrtvi artikli, obrat, vrhovi obremenitve, strošek dela.',
   'ai.error': 'Vpogledov ni bilo mogoče naložiti:',
   'ai.severity.warning': 'Opozorilo',
   'ai.severity.info': 'Info',
@@ -4340,7 +4342,7 @@ export const sl: Record<string, string> = {
   'discu.prev': 'Prejšnje obdobje',
   'discu.empty': 'V obdobju ni bilo izdanih popustov.',
   // v1.250.0 (PRIMERJAVA §24 — TEMPO INSIGHTS VAL) — prazni čas miz + servisne luknje
-  'tempo.title': 'Tempo vpogledi — mize in strežba',
+  'tempo.title': 'Zasedenost miz in strežbe',
   'tempo.desc': 'Katera miza stoji prazna in kje strežba zastane — izpeljano iz naročil v izbranem obdobju.',
   'tempo.tablesTitle': 'Mize z največ praznim časom',
   'tempo.tablesInfo': 'Prazno = odprte ure − fizična zasedenost (unija naročil na mizi; odmik kosila ni odprta ura).',
@@ -4768,7 +4770,7 @@ export const sl: Record<string, string> = {
   'vir.typeTitle': 'Po tipu naročila',
   'vir.colType': 'Tip',
   'vir.campaignsTitle': 'Kampanje (UTM)',
-  'vir.campaignsOff': 'Kampanje čakajo na DDL (Order.utmJson) — Shema migracije → gapwave-utm.',
+  'vir.campaignsOff': 'Sledenje kampanj (UTM) še ni omogočeno za to lokacijo.',
   'vir.noCampaigns': 'Ni UTM kampanj v obdobju (prvi stik prek spletnega portala).',
   'vir.empty': 'Ni plačanih naročil v obdobju.',
   'vir.campaign': 'Kampanja',
