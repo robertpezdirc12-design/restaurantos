@@ -112,7 +112,7 @@ import { DashboardSidebar, MobileBottomNav, MobileNavDrawer } from '@/components
 import { ThemeToggle } from '@/components/theme-toggle'
 import { I18nProvider, LanguageToggle, useI18n } from '@/components/i18n'
 import { downloadCSV } from '@/lib/client'
-import { printReceipt, receiptDisplayItems, type ReceiptDetailT } from '@/lib/receipt'
+import { printReceipt, receiptDisplayItems, type ReceiptDetailT, type ReceiptItemT } from '@/lib/receipt'
 import {
   flushQueue, getQueue, getDeviceId, isNetworkError, newOperationId, subscribeQueue, tryEnqueueOp,
   clearDeadOps, resetDeadOp,
@@ -2200,6 +2200,87 @@ function DashboardInner() {
   }
 
   /** Natisljivi FURS račun — prek konfiguriranega cilja (brskalnik / agent ESC-POS / simulator) */
+  /** Predračun (draft receipt) — natisne trenutno stanje naročila BREZ
+   * fiskalizacije (FURS/HR). Uporabno za pregled pred plačilom; račun se
+   * fiskalizira šele ob dejanskem plačilu. Samo odjemalski izpis. */
+  function printPreBill(o: OrderT) {
+    const items = (o.items || []).filter((it) => !it.voided).map((it) => {
+      const amount = (it.unitPrice || 0) * (it.qty || 1)
+      const vatRate = 22
+      const vat = amount - amount / (1 + vatRate / 100)
+      return {
+        name: it.name + (it.note ? ` (${it.note})` : ''),
+        qty: it.qty || 1,
+        price: it.unitPrice || 0,
+        vatRate,
+        amount,
+        priceOverride: it.priceOverride ?? undefined,
+      } as ReceiptItemT
+    })
+    const total = items.reduce((s, it) => s + it.amount, 0)
+    const totalVat = items.reduce((s, it) => s + (it.amount - it.amount / (1 + it.vatRate / 100)), 0)
+    const subtotal = total - totalVat
+    const r: ReceiptDetailT = {
+      id: o.id,
+      invoiceNumber: 'PREDRAČUN',
+      createdAt: o.createdAt || new Date().toISOString(),
+      printedAt: null,
+      businessName: settings?.name || 'RestaurantOS',
+      businessAddress: [settings?.address, settings?.postCode, settings?.city].filter(Boolean).join(', '),
+      businessId: settings?.businessId || '',
+      taxId: settings?.taxId || '',
+      registerId: settings?.registerNumber || '',
+      premisesId: null,
+      zoi: '',
+      eor: '',
+      fiscalVerified: false,
+      fiscalStatus: 'draft',
+      subtotal,
+      discount: 0,
+      totalVat,
+      total,
+      tip: 0,
+      totalWithTip: total,
+      paymentMethod: '—',
+      isCopy: false,
+      isStorno: false,
+      vatBreakdown: [{ rate: 22, base: subtotal, vat: totalVat }],
+      orderNumber: o.orderNumber ?? null,
+      tableName: o.table?.name || null,
+      operator: o.employee?.name || null,
+      items,
+      country: settings?.country || 'SI',
+    }
+    const cfg = getPrintConfig()
+    if (cfg.target === 'browser') {
+      if (!printReceipt(r, settings?.receiptFooter, locale)) {
+        toast({ title: t('print.popupBlocked'), variant: 'destructive' })
+      }
+      return
+    }
+    const displayItems = receiptDisplayItems(r)
+    const lines: PrintLine[] = [
+      { text: r.businessAddress || '' },
+      ...(r.taxId ? [{ text: t('print.taxIdLine', { tax: r.taxId }) } as PrintLine] : []),
+      { text: '· · · · · · · · · · · · · · · · · ·' },
+      ...(r.tableName ? [{ text: t('print.tableLine', { name: r.tableName }) } as PrintLine] : []),
+      { text: '--------------------------------' },
+      ...displayItems.flatMap((it) => ([
+        { text: `${it.qty}× ${it.name}` },
+        { text: `   ${fmtEUR(it.price)}  →  ${fmtEUR(it.amount)}` },
+      ] as PrintLine[])),
+      { text: '--------------------------------' },
+      { text: `SKUPAJ: ${fmtEUR(r.total)}` },
+      { text: 'PREDRAČUN — ni fiskalni dokument' },
+    ]
+    // best-effort: fire-and-forget agent print; reuse existing config path
+    void (async () => {
+      try {
+        await fetch('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, target: cfg.target }) })
+      } catch { /* ignore */ }
+    })()
+  }
+
   async function printInvoice(id: string) {
     setPrinting(true)
     try {
@@ -7753,6 +7834,9 @@ function DashboardInner() {
             </Button>
             <Button variant="outline" className="h-9" onClick={() => { if (orderSheet) { const sp = orderSheet; setOrderSheet(null); void openPayment(sp, undefined, true) } }} title={t('sheet.split')}>
               <Split className="w-4 h-4" />
+            </Button>
+            <Button variant="outline" className="h-9" onClick={() => { if (orderSheet) printPreBill(orderSheet) }} title="Predračun (draft, brez fiskalizacije)">
+              <Printer className="w-4 h-4" /> Predračun
             </Button>
             <Button className="bg-emerald-700 hover:bg-emerald-800 h-9" onClick={() => { if (orderSheet) { const py = orderSheet; setOrderSheet(null); void openPayment(py) } }}>
               <Banknote className="w-4 h-4" /> {t('sheet.pay')}
