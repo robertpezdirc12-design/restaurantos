@@ -3198,6 +3198,7 @@ function DashboardInner() {
   const allergenLbl = (code: string) =>
     (ALLERGEN_CODES as readonly string[]).includes(code) ? allergenLabel(code, allergenLocale) : code
   const [saleCart, setSaleCart] = useState<Record<string, number>>({})
+  const [saleOrderType, setSaleOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('TAKEAWAY')
   /* v1.141.0 (Toast benchmark): način prikaza mreže — 'cards' (foto
      kartice, 1–2 na ekran) ali 'compact' (gost tekstovni grid, 12–20 ploščic
      hkrati, barvno kodirana kategorija) — persist v localStorage. */
@@ -3819,9 +3820,9 @@ function DashboardInner() {
         // v1.238.0 §15 (P1): 'TAKEOUT' → 'TAKEAWAY' — preslikava TYPE_TO_DB te vrednosti
         // NI poznala, zato je vsa hitra prodaja (šank) tiho pristala kot dine-in brez mize
         // in poročila po kanalih lažala; strežnik zdaj neznane tipe tudi zavre (400).
-        body: JSON.stringify({ items, type: 'TAKEAWAY', guests: 1, clientOperationId: newOperationId(), locationId: viewLoc || undefined }),
+        body: JSON.stringify({ items, type: saleOrderType, guests: 1, clientOperationId: newOperationId(), locationId: viewLoc || undefined }),
       })
-      setSaleCart({}); setSaleVariants([]); setSaleNotes({})
+      setSaleCart({}); setSaleVariants([]); setSaleNotes({}); setSaleOrderType('TAKEAWAY')
       // v1.128.0: uspešno plačilo zapre list košare (odpre se plačilni dialog naročila)
       setSaleCartOpen(false)
       // OSS-4 (v1.204.0): sveže pridobivanje vključi tudi zadržane (merge, kot v loadAll)
@@ -5053,6 +5054,15 @@ function DashboardInner() {
                     <div className="flex items-center justify-between text-base font-bold">
                       <span>{t('sale.total')}</span>
                       <span className="tabular-nums">{fmtEUR(saleTotal)}</span>
+                    </div>
+                    <div className="inline-flex w-full rounded-lg border border-stone-300 bg-white p-0.5" role="group" aria-label="Tip naročila">
+                      {(['DINE_IN', 'TAKEAWAY', 'DELIVERY'] as const).map((ty) => (
+                        <button key={ty} type="button" aria-pressed={saleOrderType === ty}
+                          onClick={() => setSaleOrderType(ty)}
+                          className={`flex-1 rounded-md px-2 py-2 text-xs font-semibold transition ${saleOrderType === ty ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'}`}>
+                          {orderTypeL(ty)}
+                        </button>
+                      ))}
                     </div>
                     <Button className="min-h-12 w-full bg-emerald-700 text-base font-bold hover:bg-emerald-800 disabled:bg-stone-200 disabled:text-stone-500 disabled:font-medium disabled:hover:bg-stone-200 dark:disabled:bg-stone-800 dark:disabled:text-stone-400 dark:disabled:hover:bg-stone-800" loading={saleSending} disabled={saleCartCount === 0} onClick={() => void submitSale()}>
                       {t('sale.payNow')}

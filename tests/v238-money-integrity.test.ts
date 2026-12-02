@@ -432,8 +432,11 @@ describe('v1.238.0 F — tip naročila (strict enum na strežniku)', () => {
     expect(row?.type).toBe('takeaway')
   })
 
-  test('F3: dashboard hitra prodaja pošlje TAKEAWAY (ne več TAKEOUT)', () => {
-    expect(dash).toContain("type: 'TAKEAWAY'")
+  test('F3: dashboard hitra prodaja privzeto pošlje TAKEAWAY (ne več TAKEOUT) — izbira tipa v košari', () => {
+    // v1.250.0+ (P1): tip naročila je zdaj izbira v košari (saleOrderType),
+    // privzeto TAKEAWAY — dosedanje obnašanje nespremenjeno.
+    expect(dash).toContain("saleOrderType")
+    expect(dash).toContain("'TAKEAWAY'")
     expect(dash).not.toContain("type: 'TAKEOUT'")
   })
 
