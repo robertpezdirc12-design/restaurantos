@@ -463,7 +463,7 @@ export const de: Record<string, string> = {
   'header.allLocations': 'Alle Standorte',
   'header.commands': 'Befehle',
   'header.demoBadge': 'DEMO',
-  'header.demoTitle': 'Demo-Sitzung — Testdaten. Demo-Zugang kann mit DEMO_LOGIN_ENABLED=0 deaktiviert werden.',
+  'header.demoTitle': 'Demo-Sitzung — Beispieldaten. Keine echten Geschäftsdaten eingeben.',
   'header.inactive': '(inaktiv)',
   'header.logout': 'Abmelden',
   'header.netDead': 'Eingreifen erforderlich: {n}',

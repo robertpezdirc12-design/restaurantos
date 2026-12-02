@@ -3976,6 +3976,15 @@ function DashboardInner() {
           <DashboardSidebar tabs={DASHBOARD_TABS} activeTab={activeTab} onSelect={setActiveTab} ctx={{ canManage, perms }} />
           <div id="dash-vsebina" tabIndex={-1} className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6 outline-none">
             <h1 className="sr-only">{t('dash.h1')}</h1>
+            {/* P0 (2. 12. 2026): demo seja mora biti razložena na zaslonu, ne
+                samo v namigu značke — uporabnik mora vedeti, da so podatki
+                prikazni, preden vanje kaj vpiše. */}
+            {demoLogin && (
+              <div data-region="demo-strip" role="status" className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="text-sm font-medium text-amber-900">{t('header.demoTitle')}</p>
+              </div>
+            )}
             {/* ISSUE #72 B1: uporabnik brez dodeljene lokacije vidi ČISTO STANJE z razlogom
             (»pokličite vodjo«) namesto praznih seznamov brez sporočila — locationScope
             senčilo '__no_location__' vrne []/ničle, kar je brez tega videti kot prazen local. */}

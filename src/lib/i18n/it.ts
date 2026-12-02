@@ -462,7 +462,7 @@ export const it: Record<string, string> = {
   'header.allLocations': 'Tutte le sedi',
   'header.commands': 'Comandi',
   'header.demoBadge': 'DEMO',
-  'header.demoTitle': 'Sessione demo — dati di test. L\u2019accesso demo può essere disattivato con DEMO_LOGIN_ENABLED=0.',
+  'header.demoTitle': 'Sessione demo — dati di esempio. Non inserire dati aziendali reali.',
   'header.inactive': '(inattivo)',
   'header.logout': 'Esci',
   'header.netDead': 'Richiede intervento: {n}',
