@@ -4868,7 +4868,7 @@ function DashboardInner() {
                       <button key={mi.id} disabled={!mi.available} onClick={() => posAddClick('sale', mi)}
                         aria-label={`${catOverline ? `${catOverline} · ` : ''}${mi.name} ${fmtEUR(mi.price)}${hh ? ` · ${t('sale.hhAria', { price: fmtEUR(hh.price) })}` : ''}${inCart > 0 ? ` · ${inCart}× ${t('sale.inCart')}` : ''}${!mi.available ? ` · ${t('sale.soldOut')}` : ''}`}
                         title={hh ? hh.name : undefined}
-                        className={`relative flex h-20 rounded-lg flex-col items-start justify-between border-l-4 px-2.5 py-2 text-left transition ${
+                        className={`relative flex h-20 rounded-lg flex-col items-start justify-between border-l-4 px-2.5 py-2 text-left transition focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none ${
                           mi.available
                             ? `${saleCatBorderCls(catKey)} border-y-stone-200 border-r-stone-200 dark:border-y-stone-700 dark:border-r-stone-700 bg-white dark:bg-stone-800 shadow-sm hover:bg-stone-50 dark:hover:bg-stone-700 hover:shadow active:scale-[0.98] ${inCart > 0 ? 'ring-2 ring-emerald-600' : ''}`
                             : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 dark:border-y-red-900 dark:border-r-red-900 bg-red-50/70 dark:bg-red-950/40'
@@ -4926,7 +4926,7 @@ function DashboardInner() {
                       <button disabled={!mi.available} onClick={() => posAddClick('sale', mi)}
                         aria-label={`${catOverline ? `${catOverline} · ` : ''}${mi.name} ${fmtEUR(mi.price)}${hh ? ` · ${t('sale.hhAria', { price: fmtEUR(hh.price) })}` : ''}${inCart > 0 ? ` · ${inCart}× ${t('sale.inCart')}` : ''}${!mi.available ? ` · ${t('sale.soldOut')}` : ''}`}
                         title={hh ? hh.name : undefined}
-                        className={`group relative flex min-h-24 w-full rounded-lg flex-col justify-between border-l-4 px-3 py-2.5 text-left transition ${mi.available
+                        className={`group relative flex min-h-24 w-full rounded-lg flex-col justify-between border-l-4 px-3 py-2.5 text-left transition focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none ${mi.available
                           ? `${saleCatBorderCls(catKey)} border-y-stone-200 border-r-stone-200 dark:border-y-stone-700 dark:border-r-stone-700 bg-white dark:bg-stone-800 shadow-sm hover:bg-stone-50 dark:hover:bg-stone-700 hover:shadow active:scale-[0.98] ${inCart > 0 ? 'ring-2 ring-emerald-600' : ''}`
                           : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 dark:border-l-red-500 dark:border-y-red-900 dark:border-r-red-900 bg-red-50/70 dark:bg-red-950/40'}`}>
                         {inCart > 0 && (
@@ -4978,7 +4978,9 @@ function DashboardInner() {
                 </div>
                 )}
                 {saleItems.length === 0 && (
-                  <p className="text-sm text-stone-500">{saleCat === 'FAVS' && saleSearch.trim() === '' ? t('sale.favsEmpty') : t('sale.empty')}</p>
+                  <div data-region="sale-empty" role="status" className="mt-1 flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50/60 p-6 text-center">
+                    <p className="text-sm font-medium text-stone-500">{saleCat === 'FAVS' && saleSearch.trim() === '' ? t('sale.favsEmpty') : t('sale.empty')}</p>
+                  </div>
                 )}
               </div>
 
