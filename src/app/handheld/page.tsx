@@ -652,7 +652,7 @@ function HandheldInner() {
                   key={mi.id}
                   disabled={!mi.available}
                   onClick={() => inc(mi.id)}
-                  className={`flex min-h-20 flex-col justify-between rounded-xl border border-l-4 px-3 py-2 text-left transition ${mi.available
+                  className={`flex min-h-20 flex-col justify-between rounded-xl border border-l-4 px-3 py-2 text-left transition focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none ${mi.available
                     ? `${saleCatBorderCls(mi.categoryId || mi.name)} border-y-stone-200 border-r-stone-200 bg-white active:scale-[0.98] active:shadow`
                     : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 bg-stone-100'}`}
                 >

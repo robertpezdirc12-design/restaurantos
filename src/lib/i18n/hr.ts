@@ -223,7 +223,7 @@ export const hr: Record<string, string> = {
   'header.online': 'Online',
   // Issue #93 (QA): vidljiva oznaka demo sesije u zaglavlju dashboarda
   'header.demoBadge': 'DEMO',
-  'header.demoTitle': 'Demo sesija — testni podaci. Demo pristup se može isključiti s DEMO_LOGIN_ENABLED=0.',
+  'header.demoTitle': 'Demo sesija — prikazni podaci. Ne unosi prave poslovne podatke.',
   'header.offline': 'Offline',
   'header.syncing': 'Sinkroniziram…',
   'header.queued': '{n} u redu',
@@ -4134,7 +4134,7 @@ export const hr: Record<string, string> = {
 
   // P2-9 (v1.186.0) — AI uvidi (deterministički motor + AIConversation log)
   'ai.title': 'AI uvidi',
-  'ai.desc': 'Uvidi iz živih podataka: mrtvi artikli, promet, vrhunski opterećenosti, trošak rada. Svaki je poziv zapisan u AIConversation (model deterministic-v1).',
+  'ai.desc': 'Uvidi iz živih podataka: mrtvi artikli, promet, vrhunska opterećenja, trošak rada.',
   'ai.error': 'Uvide nije bilo moguće učitati:',
   'ai.severity.warning': 'Upozorenje',
   'ai.severity.info': 'Info',
@@ -4751,7 +4751,7 @@ export const hr: Record<string, string> = {
   'vir.typeTitle': 'Po tipu narudžbe',
   'vir.colType': 'Tip',
   'vir.campaignsTitle': 'Kampanje (UTM)',
-  'vir.campaignsOff': 'Kampanje čekaju na DDL (Order.utmJson) — Shema migracije → gapwave-utm.',
+  'vir.campaignsOff': 'Praćenje kampanja (UTM) još nije omogućeno za ovu lokaciju.',
   'vir.noCampaigns': 'Nema UTM kampanja u razdoblju (prvi kontakt preko web portala).',
   'vir.empty': 'Nema plaćenih narudžbi u razdoblju.',
   'vir.campaign': 'Kampanja',

@@ -112,7 +112,7 @@ import { DashboardSidebar, MobileBottomNav, MobileNavDrawer } from '@/components
 import { ThemeToggle } from '@/components/theme-toggle'
 import { I18nProvider, LanguageToggle, useI18n } from '@/components/i18n'
 import { downloadCSV } from '@/lib/client'
-import { printReceipt, receiptDisplayItems, type ReceiptDetailT } from '@/lib/receipt'
+import { printReceipt, receiptDisplayItems, type ReceiptDetailT, type ReceiptItemT } from '@/lib/receipt'
 import {
   flushQueue, getQueue, getDeviceId, isNetworkError, newOperationId, subscribeQueue, tryEnqueueOp,
   clearDeadOps, resetDeadOp,
@@ -2200,6 +2200,87 @@ function DashboardInner() {
   }
 
   /** Natisljivi FURS račun — prek konfiguriranega cilja (brskalnik / agent ESC-POS / simulator) */
+  /** Predračun (draft receipt) — natisne trenutno stanje naročila BREZ
+   * fiskalizacije (FURS/HR). Uporabno za pregled pred plačilom; račun se
+   * fiskalizira šele ob dejanskem plačilu. Samo odjemalski izpis. */
+  function printPreBill(o: OrderT) {
+    const items = (o.items || []).filter((it) => !it.voided).map((it) => {
+      const amount = (it.unitPrice || 0) * (it.qty || 1)
+      const vatRate = 22
+      const vat = amount - amount / (1 + vatRate / 100)
+      return {
+        name: it.name + (it.note ? ` (${it.note})` : ''),
+        qty: it.qty || 1,
+        price: it.unitPrice || 0,
+        vatRate,
+        amount,
+        priceOverride: it.priceOverride ?? undefined,
+      } as ReceiptItemT
+    })
+    const total = items.reduce((s, it) => s + it.amount, 0)
+    const totalVat = items.reduce((s, it) => s + (it.amount - it.amount / (1 + it.vatRate / 100)), 0)
+    const subtotal = total - totalVat
+    const r: ReceiptDetailT = {
+      id: o.id,
+      invoiceNumber: 'PREDRAČUN',
+      createdAt: o.createdAt || new Date().toISOString(),
+      printedAt: null,
+      businessName: settings?.name || 'RestaurantOS',
+      businessAddress: [settings?.address, settings?.postCode, settings?.city].filter(Boolean).join(', '),
+      businessId: settings?.businessId || '',
+      taxId: settings?.taxId || '',
+      registerId: settings?.registerNumber || '',
+      premisesId: null,
+      zoi: '',
+      eor: '',
+      fiscalVerified: false,
+      fiscalStatus: 'draft',
+      subtotal,
+      discount: 0,
+      totalVat,
+      total,
+      tip: 0,
+      totalWithTip: total,
+      paymentMethod: '—',
+      isCopy: false,
+      isStorno: false,
+      vatBreakdown: [{ rate: 22, base: subtotal, vat: totalVat }],
+      orderNumber: o.orderNumber ?? null,
+      tableName: o.table?.name || null,
+      operator: o.employee?.name || null,
+      items,
+      country: settings?.country || 'SI',
+    }
+    const cfg = getPrintConfig()
+    if (cfg.target === 'browser') {
+      if (!printReceipt(r, settings?.receiptFooter, locale)) {
+        toast({ title: t('print.popupBlocked'), variant: 'destructive' })
+      }
+      return
+    }
+    const displayItems = receiptDisplayItems(r)
+    const lines: PrintLine[] = [
+      { text: r.businessAddress || '' },
+      ...(r.taxId ? [{ text: t('print.taxIdLine', { tax: r.taxId }) } as PrintLine] : []),
+      { text: '· · · · · · · · · · · · · · · · · ·' },
+      ...(r.tableName ? [{ text: t('print.tableLine', { name: r.tableName }) } as PrintLine] : []),
+      { text: '--------------------------------' },
+      ...displayItems.flatMap((it) => ([
+        { text: `${it.qty}× ${it.name}` },
+        { text: `   ${fmtEUR(it.price)}  →  ${fmtEUR(it.amount)}` },
+      ] as PrintLine[])),
+      { text: '--------------------------------' },
+      { text: `SKUPAJ: ${fmtEUR(r.total)}` },
+      { text: 'PREDRAČUN — ni fiskalni dokument' },
+    ]
+    // best-effort: fire-and-forget agent print; reuse existing config path
+    void (async () => {
+      try {
+        await fetch('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, target: cfg.target }) })
+      } catch { /* ignore */ }
+    })()
+  }
+
   async function printInvoice(id: string) {
     setPrinting(true)
     try {
@@ -3198,6 +3279,7 @@ function DashboardInner() {
   const allergenLbl = (code: string) =>
     (ALLERGEN_CODES as readonly string[]).includes(code) ? allergenLabel(code, allergenLocale) : code
   const [saleCart, setSaleCart] = useState<Record<string, number>>({})
+  const [saleOrderType, setSaleOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('TAKEAWAY')
   /* v1.141.0 (Toast benchmark): način prikaza mreže — 'cards' (foto
      kartice, 1–2 na ekran) ali 'compact' (gost tekstovni grid, 12–20 ploščic
      hkrati, barvno kodirana kategorija) — persist v localStorage. */
@@ -3819,9 +3901,9 @@ function DashboardInner() {
         // v1.238.0 §15 (P1): 'TAKEOUT' → 'TAKEAWAY' — preslikava TYPE_TO_DB te vrednosti
         // NI poznala, zato je vsa hitra prodaja (šank) tiho pristala kot dine-in brez mize
         // in poročila po kanalih lažala; strežnik zdaj neznane tipe tudi zavre (400).
-        body: JSON.stringify({ items, type: 'TAKEAWAY', guests: 1, clientOperationId: newOperationId(), locationId: viewLoc || undefined }),
+        body: JSON.stringify({ items, type: saleOrderType, guests: 1, clientOperationId: newOperationId(), locationId: viewLoc || undefined }),
       })
-      setSaleCart({}); setSaleVariants([]); setSaleNotes({})
+      setSaleCart({}); setSaleVariants([]); setSaleNotes({}); setSaleOrderType('TAKEAWAY')
       // v1.128.0: uspešno plačilo zapre list košare (odpre se plačilni dialog naročila)
       setSaleCartOpen(false)
       // OSS-4 (v1.204.0): sveže pridobivanje vključi tudi zadržane (merge, kot v loadAll)
@@ -3976,6 +4058,15 @@ function DashboardInner() {
           <DashboardSidebar tabs={DASHBOARD_TABS} activeTab={activeTab} onSelect={setActiveTab} ctx={{ canManage, perms }} />
           <div id="dash-vsebina" tabIndex={-1} className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-6 outline-none">
             <h1 className="sr-only">{t('dash.h1')}</h1>
+            {/* P0 (2. 12. 2026): demo seja mora biti razložena na zaslonu, ne
+                samo v namigu značke — uporabnik mora vedeti, da so podatki
+                prikazni, preden vanje kaj vpiše. */}
+            {demoLogin && (
+              <div data-region="demo-strip" role="status" className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="text-sm font-medium text-amber-900">{t('header.demoTitle')}</p>
+              </div>
+            )}
             {/* ISSUE #72 B1: uporabnik brez dodeljene lokacije vidi ČISTO STANJE z razlogom
             (»pokličite vodjo«) namesto praznih seznamov brez sporočila — locationScope
             senčilo '__no_location__' vrne []/ničle, kar je brez tega videti kot prazen local. */}
@@ -4766,7 +4857,7 @@ function DashboardInner() {
                     aria-label={t('sale.viewCards')}
                     title={t('sale.viewCards')}
                     onClick={() => saleViewSet('cards')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleView === 'cards' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4779,7 +4870,7 @@ function DashboardInner() {
                     aria-label={t('sale.viewCompact')}
                     title={t('sale.viewCompact')}
                     onClick={() => saleViewSet('compact')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleView === 'compact' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4798,7 +4889,7 @@ function DashboardInner() {
                     aria-label={t('sale.cartSideLeft')}
                     title={t('sale.cartSideLeft')}
                     onClick={() => saleCartSideSet('left')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleCartSide === 'left' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4811,7 +4902,7 @@ function DashboardInner() {
                     aria-label={t('sale.cartSideRight')}
                     title={t('sale.cartSideRight')}
                     onClick={() => saleCartSideSet('right')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold transition min-h-11 ${
                       saleCartSide === 'right' ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
@@ -4859,7 +4950,7 @@ function DashboardInner() {
                       <button key={mi.id} disabled={!mi.available} onClick={() => posAddClick('sale', mi)}
                         aria-label={`${catOverline ? `${catOverline} · ` : ''}${mi.name} ${fmtEUR(mi.price)}${hh ? ` · ${t('sale.hhAria', { price: fmtEUR(hh.price) })}` : ''}${inCart > 0 ? ` · ${inCart}× ${t('sale.inCart')}` : ''}${!mi.available ? ` · ${t('sale.soldOut')}` : ''}`}
                         title={hh ? hh.name : undefined}
-                        className={`relative flex h-20 flex-col items-start justify-between border-l-4 px-2.5 py-2 text-left transition ${
+                        className={`relative flex h-20 rounded-lg flex-col items-start justify-between border-l-4 px-2.5 py-2 text-left transition focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none ${
                           mi.available
                             ? `${saleCatBorderCls(catKey)} border-y-stone-200 border-r-stone-200 dark:border-y-stone-700 dark:border-r-stone-700 bg-white dark:bg-stone-800 shadow-sm hover:bg-stone-50 dark:hover:bg-stone-700 hover:shadow active:scale-[0.98] ${inCart > 0 ? 'ring-2 ring-emerald-600' : ''}`
                             : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 dark:border-y-red-900 dark:border-r-red-900 bg-red-50/70 dark:bg-red-950/40'
@@ -4917,7 +5008,7 @@ function DashboardInner() {
                       <button disabled={!mi.available} onClick={() => posAddClick('sale', mi)}
                         aria-label={`${catOverline ? `${catOverline} · ` : ''}${mi.name} ${fmtEUR(mi.price)}${hh ? ` · ${t('sale.hhAria', { price: fmtEUR(hh.price) })}` : ''}${inCart > 0 ? ` · ${inCart}× ${t('sale.inCart')}` : ''}${!mi.available ? ` · ${t('sale.soldOut')}` : ''}`}
                         title={hh ? hh.name : undefined}
-                        className={`group relative flex min-h-24 w-full flex-col justify-between border-l-4 px-3 py-2.5 text-left transition ${mi.available
+                        className={`group relative flex min-h-24 w-full rounded-lg flex-col justify-between border-l-4 px-3 py-2.5 text-left transition focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:outline-none ${mi.available
                           ? `${saleCatBorderCls(catKey)} border-y-stone-200 border-r-stone-200 dark:border-y-stone-700 dark:border-r-stone-700 bg-white dark:bg-stone-800 shadow-sm hover:bg-stone-50 dark:hover:bg-stone-700 hover:shadow active:scale-[0.98] ${inCart > 0 ? 'ring-2 ring-emerald-600' : ''}`
                           : 'cursor-not-allowed border-l-red-400 border-y-red-200 border-r-red-200 dark:border-l-red-500 dark:border-y-red-900 dark:border-r-red-900 bg-red-50/70 dark:bg-red-950/40'}`}>
                         {inCart > 0 && (
@@ -4969,7 +5060,9 @@ function DashboardInner() {
                 </div>
                 )}
                 {saleItems.length === 0 && (
-                  <p className="text-sm text-stone-500">{saleCat === 'FAVS' && saleSearch.trim() === '' ? t('sale.favsEmpty') : t('sale.empty')}</p>
+                  <div data-region="sale-empty" role="status" className="mt-1 flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50/60 p-6 text-center">
+                    <p className="text-sm font-medium text-stone-500">{saleCat === 'FAVS' && saleSearch.trim() === '' ? t('sale.favsEmpty') : t('sale.empty')}</p>
+                  </div>
                 )}
               </div>
 
@@ -5042,6 +5135,15 @@ function DashboardInner() {
                     <div className="flex items-center justify-between text-base font-bold">
                       <span>{t('sale.total')}</span>
                       <span className="tabular-nums">{fmtEUR(saleTotal)}</span>
+                    </div>
+                    <div className="inline-flex w-full rounded-lg border border-stone-300 bg-white p-0.5" role="group" aria-label="Tip naročila">
+                      {(['DINE_IN', 'TAKEAWAY', 'DELIVERY'] as const).map((ty) => (
+                        <button key={ty} type="button" aria-pressed={saleOrderType === ty}
+                          onClick={() => setSaleOrderType(ty)}
+                          className={`flex-1 rounded-md px-2 py-2 text-xs font-semibold transition ${saleOrderType === ty ? 'bg-emerald-700 text-white shadow-sm' : 'text-stone-600 hover:text-stone-900'}`}>
+                          {orderTypeL(ty)}
+                        </button>
+                      ))}
                     </div>
                     <Button className="min-h-12 w-full bg-emerald-700 text-base font-bold hover:bg-emerald-800 disabled:bg-stone-200 disabled:text-stone-500 disabled:font-medium disabled:hover:bg-stone-200 dark:disabled:bg-stone-800 dark:disabled:text-stone-400 dark:disabled:hover:bg-stone-800" loading={saleSending} disabled={saleCartCount === 0} onClick={() => void submitSale()}>
                       {t('sale.payNow')}
@@ -7732,6 +7834,9 @@ function DashboardInner() {
             </Button>
             <Button variant="outline" className="h-9" onClick={() => { if (orderSheet) { const sp = orderSheet; setOrderSheet(null); void openPayment(sp, undefined, true) } }} title={t('sheet.split')}>
               <Split className="w-4 h-4" />
+            </Button>
+            <Button variant="outline" className="h-9" onClick={() => { if (orderSheet) printPreBill(orderSheet) }} title="Predračun (draft, brez fiskalizacije)">
+              <Printer className="w-4 h-4" /> Predračun
             </Button>
             <Button className="bg-emerald-700 hover:bg-emerald-800 h-9" onClick={() => { if (orderSheet) { const py = orderSheet; setOrderSheet(null); void openPayment(py) } }}>
               <Banknote className="w-4 h-4" /> {t('sheet.pay')}

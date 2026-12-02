@@ -455,7 +455,7 @@ export const en: Record<string, string> = {
   'header.allLocations': 'All locations',
   'header.commands': 'Commands',
   'header.demoBadge': 'DEMO',
-  'header.demoTitle': 'Demo session — test data. Demo entry can be disabled with DEMO_LOGIN_ENABLED=0.',
+  'header.demoTitle': 'Demo session — sample data. Do not enter real business data.',
   'header.inactive': '(inactive)',
   'header.logout': 'Sign out',
   'header.netDead': 'Needs attention: {n}',
